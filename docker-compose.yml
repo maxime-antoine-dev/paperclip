@@ -32,6 +32,9 @@ services:
       - "${PORT:-8787}:8080"
     environment:
       API_URL: http://api:8787
+      # The address or network of the reverse proxy in front, if any (docs/deploy.md).
+      REAL_IP_FROM: ${REAL_IP_FROM:-127.0.0.1/32}
+      MAX_BODY_SIZE: ${MAX_BODY_SIZE:-40m}
     depends_on:
       api:
         condition: service_healthy

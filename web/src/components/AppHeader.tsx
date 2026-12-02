@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router';
-import { BookOpen, Download, LogOut, Search, Settings, Users } from 'lucide-react';
+import { BookOpen, Download, LogOut, Search, Settings, Shield, Users } from 'lucide-react';
 import { t, tn } from '../lib/i18n.ts';
 import { useSession } from '../lib/session.tsx';
 import { promptInstall, useCanInstall } from '../lib/pwa.ts';
@@ -48,6 +48,7 @@ export function AppHeader({ children, actions }: { children?: ReactNode; actions
                   <div className="menu__label">{me.name || me.email}<br />{me.name && <span>{me.email}</span>}</div>
                   <div className="menu__sep" />
                   <MenuItem onClick={() => { close(); navigate('/settings'); }}><Settings size={16} /> {t('Settings')}</MenuItem>
+                  {me.admin && <MenuItem onClick={() => { close(); navigate('/admin'); }}><Shield size={16} /> {t('Admin')}</MenuItem>}
                   {canInstall && <MenuItem onClick={() => { close(); promptInstall(); }}><Download size={16} /> {t('Install the app')}</MenuItem>}
                   <MenuItem onClick={async () => { close(); await signOut(); navigate('/signin'); }}><LogOut size={16} /> {t('Sign out')}</MenuItem>
                 </>

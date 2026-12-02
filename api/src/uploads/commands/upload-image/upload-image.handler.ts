@@ -7,6 +7,7 @@ import { ApiError } from '../../../common/api-error';
 import { nowIso, serverId } from '../../../common/ids';
 import { CONFIG, type Config } from '../../../config/config';
 import { ProjectAccessService } from '../../../projects/project-access.service';
+import { QuotaService } from '../../../quota/quota.service';
 import { UploadEntity } from '../../entities/upload.entity';
 import { IMAGE_TYPES } from '../../image-types';
 import { UploadImageCommand } from './upload-image.command';
@@ -19,6 +20,7 @@ export class UploadImageHandler implements ICommandHandler<UploadImageCommand, U
     @Inject(CONFIG) private readonly config: Config,
     private readonly dataSource: DataSource,
     private readonly access: ProjectAccessService,
+    private readonly quota: QuotaService,
   ) {}
 
   async execute({ projectId, viewer, file }: UploadImageCommand): Promise<UploadedImage> {
@@ -28,6 +30,8 @@ export class UploadImageHandler implements ICommandHandler<UploadImageCommand, U
     if (file.size > this.config.maxUploadBytes) {
       throw new ApiError('TOO_LARGE', `Images are limited to ${Math.round(this.config.maxUploadBytes / 1048576)} MB.`);
     }
+    // An image counts for the project's owner, whoever adds it.
+    await this.quota.check(project.ownerId, file.size, project.ownerId === user!.id ? 'yours' : 'project');
     const name = (file.originalname || 'image').replace(/[^\w.\- ]+/g, '_').slice(0, 200);
     const id = serverId('f');
     await this.dataSource.transaction((m) =>

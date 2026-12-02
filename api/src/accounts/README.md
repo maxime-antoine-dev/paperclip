@@ -1,15 +1,17 @@
 # accounts
 
-Your account as paperclip sees it: who is signed in, the export of everything the account
-holds, and the files removed before the account is deleted. Signing up, signing in and
-out, and deleting the account itself are Better Auth's routes ([auth](../auth/README.md)).
-It has no table of its own.
+Your account as paperclip sees it: who is signed in, what it stores, the terms it
+accepted (lot 7), the export of everything the account holds, and the files removed before
+the account is deleted. Signing up, signing in and out, and deleting the account itself
+are Better Auth's routes ([auth](../auth/README.md)).
 
 ## Routes
 
 | Method | Path | Who | Dispatches |
 |---|---|---|---|
-| `GET` | `/api/me` | signed in | nothing: answers the session's user |
+| `GET` | `/api/me` | signed in | `GetMeQuery` |
+| `GET` | `/api/me/storage` | signed in | `GetStorageQuery` (lot 7) |
+| `POST` | `/api/me/terms` | signed in | `AcceptTermsCommand` (lot 7) |
 | `GET` | `/api/me/export` | signed in | `ExportAccountQuery` |
 
 ## Commands
@@ -20,12 +22,28 @@ It has no table of its own.
   no route: Better Auth's `beforeDelete` hook dispatches it and waits for it
   ([`../auth/auth.module.ts`](../auth/auth.module.ts)).
 
+- `AcceptTermsCommand` (lot 7): records that you accepted the server's terms, once per
+  version. Only the current version (`GET /api/config`: `terms.version`) is accepted, so
+  nobody accepts terms they were not shown.
+
 ## Queries
+
+- `GetMeQuery`: the session's user, with `admin` (moderation's `isAdmin`) and
+  `termsAccepted` (true when the server asks for no terms, or a `terms_acceptance` row has
+  the current version).
+- `GetStorageQuery` (lot 7): what the account stores, from [quota](../quota/README.md),
+  and its quota.
 
 - `ExportAccountQuery`: one JSON file, sent as a download named
   `paperclip-export-<date>.json`. It holds the user, the projects the account owns (not
   deleted) with their boards, the projects shared with it with its role in each, and its
   library sources.
+
+## Tables
+
+| Entity | Table | Notes |
+|---|---|---|
+| `TermsAcceptanceEntity` | `terms_acceptance` | Lot 7. Primary key `(user_id, version)`, cascading from `user`. When each account accepted each version of the terms. |
 
 ## Rules
 

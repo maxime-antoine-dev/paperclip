@@ -9,6 +9,9 @@ import { LANGS, lang, langChosen, setLang, t, type Lang } from '../lib/i18n.ts';
 import { isAppleDevice, isStandalone, promptInstall, useCanInstall } from '../lib/pwa.ts';
 import { clearAll } from '../lib/storage.ts';
 import { AiConnectionsCard, ConnectedAppsCard } from '../ai/AiSettings.tsx';
+import { useStorage } from '../server/account.ts';
+import { bytes } from '../lib/format.ts';
+import { legalLinks } from './LegalPage.tsx';
 
 export function SettingsPage() {
   const { me, refresh, config } = useSession();
@@ -121,6 +124,12 @@ export function SettingsPage() {
           <h2>{t('Your data')}</h2>
           <p className="muted">{t('Download every project you own, as JSON. Each project can also be exported on its own from its menu, and imported again.')}</p>
           <div><a className="btn" href="/api/me/export"><Download size={16} /> {t('Export everything')}</a></div>
+          <StorageUse />
+          {config?.terms && (
+            <p className="muted">
+              <a href={legalLinks(config.terms).terms}>{t('Terms of use')}</a>{' · '}<a href={legalLinks(config.terms).privacy}>{t('Privacy policy')}</a>
+            </p>
+          )}
         </section>
 
         <section className="card card--danger">
@@ -143,5 +152,28 @@ export function SettingsPage() {
         {config && <p className="muted settings__version">paperclip {config.version}</p>}
       </main>
     </>
+  );
+}
+
+/** What your account stores, against the server's quota (lot 7). */
+function StorageUse() {
+  const q = useStorage();
+  if (!q.data) return null;
+  const { use, quota } = q.data;
+  const share = quota ? Math.min(100, (100 * use.total) / quota) : null;
+  return (
+    <div className="storage">
+      <p>
+        {quota ? t('You use {used} of the {quota} this server gives each account.', { used: bytes(use.total), quota: bytes(quota) }) : t('You use {used}.', { used: bytes(use.total) })}
+      </p>
+      {share !== null && (
+        <span className={share >= 90 ? 'storage__meter is-full' : 'storage__meter'} role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share)} aria-label={t('Storage used')}>
+          <span style={{ width: `${share}%` }} />
+        </span>
+      )}
+      <p className="muted">{t('Images {images} · documents {documents} · boards and their history {boards} · published pieces {published}. Projects you deleted are not counted.', {
+        images: bytes(use.images), documents: bytes(use.documents), boards: bytes(use.boards), published: bytes(use.publications),
+      })}</p>
+    </div>
   );
 }

@@ -11,16 +11,17 @@ board has its own sync engine. The board's rules come from [core](../core/README
 | Path | Holds |
 |---|---|
 | `main.tsx`, `app.tsx`, `index.html` | The entry point, then the routes and the providers (query client, session, toasts). |
-| [`pages/`](src/pages) | One file per page: projects, a project (and `/s/:token` share links), the library, friends (`/friends`, lot 5), the search across projects (`/search`, lot 6), sign-in and sign-up, password reset, invitation, settings, an AI app's consent (`/consent`), the new-project dialog. |
+| [`pages/`](src/pages) | One file per page: projects, a project (and `/s/:token` share links), the library, friends (`/friends`, lot 5), the search across projects (`/search`, lot 6), sign-in and sign-up, password reset, invitation, settings, an AI app's consent (`/consent`), the new-project dialog, and lot 7's landing page (`/` signed out), terms and privacy (`/terms`, `/privacy`), report form (`/report/:id`) and admin page (`/admin`). |
 | [`board/`](src/board) | The board, its other views (`Views.tsx`, lot 6: list, table, timeline), the capsule panel, the share dialog, the trash, and lot 5's comments (`Comments.tsx`), activity dialog and the marks on a card (`marks.ts`: comment counts and who has it open). |
 | [`library/`](src/library) | The source library's pieces (lot 2): the source form and panel, the add-source dialog, the source picker of the capsule form, the import dialog with its preview, and `documents.ts`, which turns files and links brought to a board into sources and capsules. |
 | [`charts/`](src/charts) | Charts (lot 8): the graph maker and its steps editor, the chart in the capsule panel (`ChartView`), the small picture on a card (`ChartThumb`), ECharts loaded on demand (`echarts.ts`), the chart theme read from the tokens, and `dataset.ts`, which fetches a source's document and reads it. |
 | [`write/`](src/write) | Redact mode (lot 4): the piece beside its outline (`WriteView`), one block per capsule with its text editor and suggestions (`Block`), moving blocks (`moves.ts`), the prompts and writing settings dialogs, the exports (`export.ts`) and the print view (`PrintPiece`), `Markdown.tsx`, which renders core's Markdown tree, and publishing (lot 9): the dialog (`PublishDialog`) and the charts it sends (`publish.ts`). |
 | [`reader/`](src/reader) | The script and stylesheet of published pieces (lot 9), a second Vite entry built to `/reader/reader.js` and `/reader/reader.css`: it turns each chart's still picture into the interactive chart. No React. |
 | [`ai/`](src/ai) | AI (lot 3): the chat panel of a board, the AI cards of the settings page (connections, connected apps), and **Fill in with AI** / **Fix with AI** in the source form. |
-| [`components/`](src/components) | Small building blocks (`ui.tsx`), the header, the kind and status icons. |
+| [`components/`](src/components) | Small building blocks (`ui.tsx`), the header, the kind and status icons, and `TermsGate` (lot 7), which asks a signed-in person to accept the server's terms before any page that needs an account. |
+| [`legal/`](src/legal) | The built-in terms of use and privacy policy (lot 7), in English and French, as whole texts with the server's details filled in. A starting point for an operator, not legal advice. |
 | [`lib/`](src/lib) | The sync engine (`sync.ts`, with undo and redo), the interface's language (`i18n.ts`, lot 6), the session (`session.tsx`), device storage that never throws (`storage.ts`), the service worker and install prompt, the theme, date and size formatting. |
-| [`server/`](src/server) | The typed API client (`client.ts`), the query client and its keys (`query-client.ts`), the generated `schema.d.ts`, and shared queries and calls: `projects.ts` (the project list, a board for a dialog) `library.ts` (your library, a project's sources, and every change to a source) and `ai.ts` (AI connections, the chat and its stream, connected apps, chart help) and `writing.ts` (prompts, and drafts and checks of the piece) and `publishing.ts` (whether the piece is published, publishing and unpublishing) and, for lot 5, `friends.ts` (friends, requests, friends' sources and articles), `comments.ts` and `activity.ts`. |
+| [`server/`](src/server) | The typed API client (`client.ts`), the query client and its keys (`query-client.ts`), the generated `schema.d.ts`, and shared queries and calls: `projects.ts` (the project list, a board for a dialog) `library.ts` (your library, a project's sources, and every change to a source) and `ai.ts` (AI connections, the chat and its stream, connected apps, chart help) and `writing.ts` (prompts, and drafts and checks of the piece) and `publishing.ts` (whether the piece is published, publishing and unpublishing) and, for lot 5, `friends.ts` (friends, requests, friends' sources and articles), `comments.ts` and `activity.ts`, and, for lot 7, `account.ts` (storage, accepting the terms) and `admin.ts` (the admin page, and reporting a page). |
 | [`i18n/`](src/i18n) | The French interface (lot 6): `fr.ts` merges one dictionary per part of the app (`fr/common.ts` for the labels core defines). |
 | [`styles/`](src/styles) | `tokens.css`, then `base`, `ui`, `app`, `board`, `library`, `ai`, `charts` and `write`. |
 | [`public/`](src/public) | Icons, served at the site root. |
@@ -50,7 +51,7 @@ Outside the board, use TanStack Query with `queryClient` from
 most twice, and runs even when the browser says it is offline, so a failure becomes the
 page's own offline message. Query keys live in `keys` there (`projects`,
 `sharing(projectId)`, `invite(token)`, `library(owner)`, `projectSources(projectId, cited)`,
-`board(projectId)`, `aiSettings`, `aiModels(connection)`, `chat(projectId)`, `apps`), so a mutation invalidates exactly what it changed. Add a new key
+`board(projectId)`, `aiSettings`, `aiModels(connection)`, `chat(projectId)`, `apps`, `storage`, `admin(...)`), so a mutation invalidates exactly what it changed. A 503 `DATABASE_BUSY` (lot 7) is the one `ApiError` it retries, up to three times. Add a new key
 there, not inline.
 
 ## The library
@@ -224,7 +225,8 @@ second copy of the text exists.
   project page leaves you out of it for the avatars in its header and the initials on
   cards.
 - Offline, it retries with a backoff from 2 to 60 seconds. A 403 or 404 on sending drops
-  the queue and reloads.
+  the queue and reloads. A 503 `DATABASE_BUSY` (lot 7) keeps the batch and tries again
+  the same way: nothing was written.
 - Undo and redo (lot 6): `dispatch` keeps, for each change, the changes that undo it
   (core's `inverseOf`, from the board just before and after); changes made in the same task
   are one step. `undo()` dispatches them, and their own inverses become the redo step; a
@@ -277,6 +279,13 @@ Components and the other stylesheets use the tokens, never raw colours, so a des
 can swap the tokens.
 
 ## Lot notes
+
+- Lot 7 added the landing page for a signed-out visitor, the terms gate and the sign-up
+  checkbox (only when the server has terms), the terms and privacy pages, the report form
+  that published pages link to, the admin page and its header link for `ADMIN_EMAILS`, the
+  storage card in Settings, and the removed-page notice of the publish dialog. The app's
+  own Content-Security-Policy is set by nginx (`web/nginx.conf.template`): scripts,
+  styles, fonts and connections from the site only.
 
 - Lot 6 added undo and redo (toolbar and keys), the **List**, **Table** and **Timeline**
   views (`?view=`, and `?capsule=` to open one), tags and a date in the capsule form, on

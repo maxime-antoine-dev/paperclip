@@ -43,8 +43,28 @@ export type Config = {
    * MCP=off turns it off.
    */
   mcpUrl: string | null;
-  /** Publishing pieces at a public address (lot 9). Off unless PUBLISHING=on. */
+  /** Publishing pieces at a public address (lot 9). On unless PUBLISHING=off (off by default before lot 7). */
   publishing: boolean;
+  /** Bytes each account may store (lot 7, QUOTA_MB, 1,000 by default); null: no quota (QUOTA_MB=0). */
+  quotaBytes: number | null;
+  /** Accounts the server takes before open sign-up closes (lot 7, MAX_USERS); null: no limit. */
+  maxUsers: number | null;
+  /** Addresses that see the admin page (lot 7, ADMIN_EMAILS), lower case. */
+  adminEmails: string[];
+  /**
+   * Who runs this server, for the terms, the privacy policy and the landing page (lot 7).
+   * null on a server with no OPERATOR_NAME and no TERMS_URL: nobody is asked to accept terms.
+   */
+  terms: { version: string; operator: string; email: string; termsUrl: string | null; privacyUrl: string | null } | null;
+  /** Where the source code of this server is (SOURCE_URL), which the AGPL asks a public server to offer. */
+  sourceUrl: string;
+  /** One JSON object per log line (LOG_FORMAT=json), for a log collector. */
+  logJson: boolean;
+  /** Where `npm run backup` writes (BACKUP_DIR, DATA_DIR/backups by default), and how many it keeps. */
+  backupDir: string;
+  backupKeep: number;
+  /** Days a deleted project waits before `npm run purge` removes it for good (PURGE_AFTER_DAYS). */
+  purgeAfterDays: number;
   /**
    * Where a published page loads its reader script from: the built files (/reader/reader.js),
    * or Vite's sources while developing (READER_ASSETS=dev, set by npm run dev).
@@ -60,6 +80,27 @@ function mcpUrlOf(appUrl: string, env: NodeJS.ProcessEnv): string | null {
   if (url.protocol !== 'https:' && !(url.protocol === 'http:' && loopback)) return null;
   if (url.search || url.hash || url.username || url.password) return null;
   return `${appUrl}/api/mcp`;
+}
+
+/** The code paperclip is built from. A server running changed code points SOURCE_URL at its own. */
+export const SOURCE_URL = 'https://github.com/maxime-antoine-dev/paperclip';
+
+/** The version of the built-in terms and privacy policy: a new one asks everyone to accept again. */
+export const BUILT_IN_TERMS = '2026-12';
+
+const list = (v: string | undefined) => (v || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
+
+/** A public server names who runs it; then everyone accepts its terms once (lot 7). */
+function termsOf(env: NodeJS.ProcessEnv): Config['terms'] {
+  const termsUrl = env.TERMS_URL || null;
+  if (!env.OPERATOR_NAME && !termsUrl) return null;
+  return {
+    version: env.TERMS_VERSION || (termsUrl ? '1' : BUILT_IN_TERMS),
+    operator: env.OPERATOR_NAME || new URL(env.APP_URL || 'http://localhost').hostname,
+    email: env.OPERATOR_EMAIL || '',
+    termsUrl,
+    privacyUrl: env.PRIVACY_URL || null,
+  };
 }
 
 /** The injection token of the Config. */
@@ -100,7 +141,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     smtpUrl: env.SMTP_URL || null,
     mailFrom: env.MAIL_FROM || 'paperclip <no-reply@localhost>',
     signup: env.SIGNUP === 'invite-only' ? 'invite-only' : 'open',
-    allowedEmails: (env.ALLOWED_EMAILS || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean),
+    allowedEmails: list(env.ALLOWED_EMAILS),
     github: pair(env.GITHUB_CLIENT_ID, env.GITHUB_CLIENT_SECRET),
     google: pair(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET),
     maxUploadBytes: (Number(env.MAX_UPLOAD_MB) || 10) * 1024 * 1024,
@@ -114,7 +155,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       openrouter: env.OPENROUTER_BASE_URL || null,
     },
     mcpUrl: mcpUrlOf(appUrl, env),
-    publishing: env.PUBLISHING === 'on',
+    publishing: env.PUBLISHING !== 'off',
+    quotaBytes: env.QUOTA_MB === '0' ? null : (Number(env.QUOTA_MB) || 1000) * 1024 * 1024,
+    maxUsers: Number(env.MAX_USERS) > 0 ? Math.floor(Number(env.MAX_USERS)) : null,
+    adminEmails: list(env.ADMIN_EMAILS),
+    terms: termsOf(env),
+    sourceUrl: env.SOURCE_URL || SOURCE_URL,
+    logJson: env.LOG_FORMAT === 'json',
+    backupDir: path.resolve(dataDir, env.BACKUP_DIR || 'backups'),
+    backupKeep: Number(env.BACKUP_KEEP) > 0 ? Math.floor(Number(env.BACKUP_KEEP)) : 7,
+    purgeAfterDays: env.PURGE_AFTER_DAYS && Number(env.PURGE_AFTER_DAYS) >= 0 ? Number(env.PURGE_AFTER_DAYS) : 30,
     readerAssets: env.READER_ASSETS === 'dev' ? 'dev' : 'built',
   };
 }

@@ -353,8 +353,10 @@ export class ProjectSync {
             body: { since: this.version, ops: batch.map(({ id, op }) => ({ id, op: op as Record<string, unknown> })) },
           }));
         } catch (e) {
-          if (e instanceof NetworkError) {
-            this.emit({ save: 'offline' });
+          // No connection, or a database too busy to answer (lot 7): the changes wait and go again.
+          const busy = e instanceof ApiError && e.code === 'DATABASE_BUSY';
+          if (e instanceof NetworkError || busy) {
+            this.emit({ save: busy ? 'saving' : 'offline' });
             this.scheduleRetry();
             return;
           }

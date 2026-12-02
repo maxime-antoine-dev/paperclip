@@ -52,4 +52,15 @@ export class PublicationEntity {
 
   @Column('text', { name: 'unpublished_at', nullable: true })
   unpublishedAt!: string | null;
+
+  /**
+   * When the operator removed the page after a report (lot 7): it answers 410, and its owner
+   * cannot publish it again until the operator restores it. Null on every page before lot 7.
+   */
+  @Column('text', { name: 'removed_at', nullable: true })
+  removedAt!: string | null;
+
+  /** Bytes of the published files, for the storage quota (lot 7). 0 on pieces published before lot 7. */
+  @Column('integer', { name: 'files_size', default: 0 })
+  filesSize!: number;
 }

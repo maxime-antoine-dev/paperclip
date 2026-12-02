@@ -11,6 +11,7 @@ import type { Request, Response } from 'express';
 import { AppModule } from './app.module';
 import { AUTH, type Auth } from './auth/auth';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
+import { AppLogger } from './common/http/app-logger';
 import { securityHeaders, sameOriginWrites } from './common/http/security';
 import { JsonObjectBodyPipe, validationPipe } from './common/http/validation';
 import { sessionMiddleware } from './common/session/session.middleware';
@@ -39,11 +40,13 @@ export async function createApp(config: Config, opts: { logger?: LogLevel[] | fa
   const app = await NestFactory.create<NestExpressApplication>(AppModule.forRoot(config), {
     // Registered below, after Better Auth, which reads the raw body itself.
     bodyParser: false,
-    logger: opts.logger ?? ['log', 'warn', 'error'],
+    logger: opts.logger === false ? false : new AppLogger(opts.logger ?? ['log', 'warn', 'error'], config.logJson),
     abortOnError: false,
   });
   const auth = app.get<Auth>(AUTH);
   app.disable('x-powered-by');
+  // req.ip is the address the one proxy in front saw (the web container, or the host's).
+  if (config.trustProxy) app.set('trust proxy', 1);
   // Order matters: these run before any route, Better Auth's included.
   app.use(securityHeaders());
   app.use(sameOriginWrites(config.appUrl));

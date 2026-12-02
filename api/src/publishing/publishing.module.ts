@@ -23,5 +23,7 @@ import { ReaderController } from './reader.controller';
     PublishingService, PublicationFilesService, PublishHandler, UnpublishHandler, GetPublicationHandler, GetPublishedPageHandler,
     GetPublishedFileHandler, UnpublishDeletedProjectHandler, ListFriendArticlesHandler, MovePublicationWithProjectHandler,
   ],
+  // Moderation asks who may read a page before taking a report of it (lot 7).
+  exports: [PublishingService],
 })
 export class PublishingModule {}

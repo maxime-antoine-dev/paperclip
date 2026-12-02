@@ -213,4 +213,18 @@ export const common: Readonly<Record<string, string>> = {
   'OpenAI': 'OpenAI',
   'OpenRouter': 'OpenRouter',
   'Ollama on this server': 'Ollama sur ce serveur',
+
+  // Lot 7: the public server.
+  'Illegal content': 'Contenu illégal',
+  'Something against the law where you live.': 'Quelque chose de contraire à la loi là où vous vivez.',
+  'Harassment or hate': 'Harcèlement ou haine',
+  'It attacks or threatens a person or a group.': 'Elle attaque ou menace une personne ou un groupe.',
+  'Private information': 'Informations privées',
+  'It reveals someone’s personal details without their consent.': 'Elle révèle les informations personnelles de quelqu’un sans son accord.',
+  'Copyright': 'Droit d’auteur',
+  'It copies your work, or someone else’s, without permission.': 'Elle copie votre travail, ou celui de quelqu’un d’autre, sans autorisation.',
+  'Spam or fraud': 'Spam ou fraude',
+  'Advertising, scams or links to harmful sites.': 'De la publicité, des arnaques ou des liens vers des sites malveillants.',
+  'Something else': 'Autre chose',
+  'Say what in the details.': 'Précisez-le dans les détails.',
 };

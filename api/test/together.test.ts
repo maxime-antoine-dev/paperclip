@@ -57,7 +57,7 @@ describe('working together', () => {
 
   beforeAll(async () => {
     // Publishing to strangers stays off: everything here works without it.
-    t = await setup();
+    t = await setup({ PUBLISHING: 'off' });
     ann = (await t.signUp('ann@example.com', 'Ann')).cookie;
     bob = (await t.signUp('bob@example.com', 'Bob')).cookie;
     cat = (await t.signUp('cat@example.com', 'Cat')).cookie;

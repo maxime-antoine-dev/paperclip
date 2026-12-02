@@ -3,9 +3,10 @@
 Publishing a piece online (lot 9). The owner of a project publishes its piece (redact
 mode's text, figures and citations) at an address anyone can open, `<APP_URL>/a/<id>-<slug>`,
 as a **snapshot**: editing the project changes nothing online until the owner publishes
-again, at the same address. Publishing at a link or publicly is off unless the operator
-sets `PUBLISHING=on`; publishing for friends (lot 5) needs no setting, since only the
-author's friends, signed in, can read it.
+again, at the same address. Publishing at a link or publicly is on unless the operator
+sets `PUBLISHING=off` (it was off by default until lot 7, which gave the operator reports
+and removal); publishing for friends (lot 5) needs no setting, since only the author's
+friends, signed in, can read it.
 
 What goes into a snapshot is decided in [`core/src/publishing.ts`](../../../core/src/publishing.ts):
 the piece as core's `assemblePiece` builds it for an export, each chart with only the
@@ -65,10 +66,10 @@ development forward `/a/` to the API.
   `stale` when the board changed since (its version moved) or the project was renamed. The owner also gets
   `privateSources`, the sources the piece cites that are hidden from friends: publishing
   shows their citation to everyone. `enabled` says whether a link or public audience is
-  offered (`PUBLISHING=on`); `canPublish` is true for the owner, who can always publish for
+  offered (`PUBLISHING` is not `off`); `canPublish` is true for the owner, who can always publish for
   friends.
 - `GetPublishedPageQuery`: the page, as HTML: 200; 410 once unpublished or its project
-  deleted; 404 for an unknown address, or a link or public piece with publishing off. A
+  deleted, or removed by the operator (lot 7, a page that says so); 404 for an unknown address, or a link or public piece with publishing off. A
   piece for friends answers a signed-out visitor 401 with a page that links to sign-in
   (and back), or 410 when it is gone, and 404 to someone signed in who is neither the
   author's friend nor a member of the project, so it does not say a piece is there. It names its author ("By …"); the others do not. Error pages are
@@ -76,10 +77,12 @@ development forward `/a/` to the API.
   friends piece: `private, no-cache`), so taking a piece down takes effect at once.
 - `GetPublishedFileQuery`: a chart's still or a copied picture, while the piece is
   published, at its current or previous version, to whoever may read the page.
-  `Cache-Control: public, max-age=3600` (a friends piece: `private`).
+  `Cache-Control: public, max-age=3600` (a friends piece: `private`). None once the page
+  is removed (lot 7).
 - `ListFriendArticlesQuery` (lot 5): what your friends publish for friends, and publicly
   when publishing is on, newest first, with the author and an estimate of reading time.
-  Link pieces are not listed: their address is the whole of their privacy.
+  Link pieces are not listed: their address is the whole of their privacy. Nor are removed
+  ones (lot 7).
 
 ## Events
 
@@ -92,7 +95,7 @@ development forward `/a/` to the API.
 
 | Entity | Table | Notes |
 |---|---|---|
-| `PublicationEntity` | `publication` | One per project (`project_id` unique, cascades). `id` is the public id, 12 random letters and digits. `snapshot` is core's `Snapshot` as JSON, null once unpublished. `version` counts publishes and unpublishes and names the files' folder; `board_version` and `title` are the board's version and the project's title when published (for `stale`). `audience` is `link`, `public` or `friends` (lot 5), checked by the command, not the table, which is why lot 5 needed no table rebuild. `owner_id` is the project owner's, and the friends check reads it. |
+| `PublicationEntity` | `publication` | One per project (`project_id` unique, cascades). `id` is the public id, 12 random letters and digits. `snapshot` is core's `Snapshot` as JSON, null once unpublished. `version` counts publishes and unpublishes and names the files' folder; `board_version` and `title` are the board's version and the project's title when published (for `stale`). `audience` is `link`, `public` or `friends` (lot 5), checked by the command, not the table, which is why lot 5 needed no table rebuild. `owner_id` is the project owner's, and the friends check reads it. `removed_at` (lot 7) is set by [moderation](../moderation/README.md) when the operator removes the page; `files_size` (lot 7) is the bytes of its files, for the [quota](../quota/README.md). |
 
 ## Rules
 
@@ -115,5 +118,12 @@ development forward `/a/` to the API.
   `project.owner_id` again, so a transfer that lands while the charts are on their way
   makes the publish fail with `OWNER_ONLY` instead of leaving the piece with the old
   owner. Moving a publication on a transfer copies the project's owner as it is then.
+- **A removed page cannot be published again** (lot 7): `PublishCommand` answers
+  `PAGE_REMOVED`, checked before the charts are drawn and again in the transaction, until
+  the operator restores it. Its owner sees why in the publish dialog.
+- **Every page links to a report form** (lot 7), `<APP_URL>/report/<id>`, in the footer,
+  marked `nofollow`.
+- **Publishing counts against the owner's quota** (lot 7): the new snapshot and files,
+  minus the ones they replace.
 - **The snapshot never reads the board again**: a page shows what was published, even if
   the capsules, the sources or the data change or go.

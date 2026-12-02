@@ -26,7 +26,7 @@ export class GetPublishedFileHandler implements IQueryHandler<GetPublishedFileQu
     if (!/^[a-z0-9]{12}$/.test(id) || !/^\d{1,9}$/.test(version)) throw missing;
     const row = await this.dataSource.manager.findOneBy(PublicationEntity, { id });
     const v = Number(version);
-    if (!row || !row.snapshot || (v !== row.version && v !== row.version - 1)) throw missing;
+    if (!row || !row.snapshot || row.removedAt || (v !== row.version && v !== row.version - 1)) throw missing;
     if ((await this.publishing.readable(row, user)) !== 'yes') throw missing;
     const project = await this.dataSource.manager.findOneBy(ProjectEntity, { id: row.projectId });
     if (!project || project.deletedAt) throw missing;

@@ -203,8 +203,12 @@ export function renderPage(snap: Snapshot, page: PageContext): string {
     + `<header class="reader__head"><h1 class="piece__title">${e(snap.title)}</h1>`
     + `<p class="reader__meta">${ctx.author ? `${e(w.by)} ${e(ctx.author)} · ` : ''}${readingMinutes(snap.words)} ${e(w.minRead)} · ${e(w.published)} ${dayOf(ctx.publishedAt, lang)}${e(updated)}</p></header>`
     + `${sections}${notes}${refs}${annex}</article>`
-    + `<footer class="reader__foot">${e(w.publishedWith)} <a href="${e(ctx.appUrl)}/">paperclip</a>.</footer></main></body></html>\n`;
+    + `<footer class="reader__foot">${e(w.publishedWith)} <a href="${e(ctx.appUrl)}/">paperclip</a>. `
+    + `<a class="reader__report" href="${e(ctx.appUrl)}/report/${e(ctx.id)}" rel="nofollow">${e(REPORT[lang === 'fr' ? 'fr' : 'en'])}</a></footer></main></body></html>\n`;
 }
+
+/** Every page links to the app's form for reporting it to the operator (lot 7). */
+const REPORT = { en: 'Report this page', fr: 'Signaler cette page' };
 
 const SIGN_IN = {
   en: { title: 'Sign in to read this piece', text: 'Its author shared it with their friends on paperclip.', link: 'Sign in', after: 'to read it, if you are one of them.' },
@@ -224,11 +228,15 @@ export function renderSignIn(path: string, ctx: Pick<PageContext, 'assets' | 'ap
     + `<footer class="reader__foot"><a href="${e(ctx.appUrl)}/">paperclip</a></footer></main></body></html>\n`;
 }
 
+const NOT_THERE = {
+  none: ['Nothing here', 'No piece is published at this address. Check the link you were given.'],
+  unpublished: ['This piece was unpublished', 'Its author took it down. The address will not show it again unless they publish it again.'],
+  removed: ['This page was removed', 'The operator of this server removed it after a report.'],
+} as const;
+
 /** The page of an address that has nothing (404), or no longer has anything (410). */
-export function renderNotThere(gone: boolean, ctx: Pick<PageContext, 'assets' | 'appUrl'>): string {
-  const [title, text] = gone
-    ? ['This piece was unpublished', 'Its author took it down. The address will not show it again unless they publish it again.']
-    : ['Nothing here', 'No piece is published at this address. Check the link you were given.'];
+export function renderNotThere(why: keyof typeof NOT_THERE, ctx: Pick<PageContext, 'assets' | 'appUrl'>): string {
+  const [title, text] = NOT_THERE[why];
   return `${head(title, '<meta name="robots" content="noindex">', ctx)}<body class="reader-page"><main class="reader"><article class="piece piece--published">`
     + `<h1 class="piece__title">${e(title)}</h1><p>${e(text)}</p></article>`
     + `<footer class="reader__foot"><a href="${e(ctx.appUrl)}/">paperclip</a></footer></main></body></html>\n`;

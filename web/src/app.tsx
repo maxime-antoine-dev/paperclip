@@ -15,6 +15,11 @@ import { LibraryPage } from './pages/LibraryPage.tsx';
 import { FriendsPage } from './pages/FriendsPage.tsx';
 import { SearchPage } from './pages/SearchPage.tsx';
 import { ConsentPage } from './pages/ConsentPage.tsx';
+import { AdminPage } from './pages/AdminPage.tsx';
+import { LandingPage } from './pages/LandingPage.tsx';
+import { LegalPage } from './pages/LegalPage.tsx';
+import { ReportPage } from './pages/ReportPage.tsx';
+import { TermsGate } from './components/TermsGate.tsx';
 import { t } from './lib/i18n.ts';
 
 function Root() {
@@ -42,7 +47,15 @@ function RequireAuth({ children }: { children: ReactNode }) {
   const loc = useLocation();
   if (status === 'loading') return <div className="center"><Spinner /></div>;
   if (status === 'signed-out') return <Navigate to={`/signin?next=${encodeURIComponent(loc.pathname + loc.search)}`} replace />;
-  return <>{children}</>;
+  return <TermsGate>{children}</TermsGate>;
+}
+
+/** The projects, or for a signed-out visitor what paperclip is (lot 7). */
+function Home() {
+  const { status } = useSession();
+  if (status === 'loading') return <div className="center"><Spinner /></div>;
+  if (status === 'signed-out') return <LandingPage />;
+  return <RequireAuth><ProjectsPage /></RequireAuth>;
 }
 
 function NotFound() {
@@ -71,7 +84,7 @@ const router = createBrowserRouter([
     element: <Root />,
     errorElement: <ErrorPage />,
     children: [
-      { path: '/', element: <RequireAuth><ProjectsPage /></RequireAuth> },
+      { path: '/', element: <Home /> },
       { path: '/signin', element: <AuthPage mode="signin" /> },
       { path: '/signup', element: <AuthPage mode="signup" /> },
       { path: '/reset-password', element: <ResetPasswordPage /> },
@@ -83,6 +96,10 @@ const router = createBrowserRouter([
       { path: '/friends', element: <RequireAuth><FriendsPage /></RequireAuth> },
       { path: '/search', element: <RequireAuth><SearchPage /></RequireAuth> },
       { path: '/consent', element: <RequireAuth><ConsentPage /></RequireAuth> },
+      { path: '/admin', element: <RequireAuth><AdminPage /></RequireAuth> },
+      { path: '/terms', element: <LegalPage which="terms" /> },
+      { path: '/privacy', element: <LegalPage which="privacy" /> },
+      { path: '/report/:id', element: <ReportPage /> },
       { path: '*', element: <NotFound /> },
     ],
   },

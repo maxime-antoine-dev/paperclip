@@ -11,6 +11,7 @@ import { BoardService } from '../../../board/board.service';
 import { BoardChangedEvent } from '../../../board/events/board-changed.event';
 import { ProjectAccessService } from '../../../projects/project-access.service';
 import { ProjectsService, projectTitle } from '../../../projects/projects.service';
+import { QuotaService } from '../../../quota/quota.service';
 import { SourceLibraryService } from '../../../sources/source-library.service';
 import { readImportRequest } from '../../import-request';
 import { ApplyImportCommand } from './apply-import.command';
@@ -24,6 +25,7 @@ export class ApplyImportHandler implements ICommandHandler<ApplyImportCommand, I
     private readonly board: BoardService,
     private readonly library: SourceLibraryService,
     private readonly events: EventBus,
+    private readonly quota: QuotaService,
   ) {}
 
   async execute({ user, viewer, body }: ApplyImportCommand): Promise<ImportResult> {
@@ -32,6 +34,9 @@ export class ApplyImportHandler implements ICommandHandler<ApplyImportCommand, I
     const { target } = req;
     const project = target.kind === 'project' ? (await this.access.check(target.projectId, viewer, 'editor')).project : null;
     const newTitle = target.kind === 'new-project' ? projectTitle(target.title) : '';
+    // A new project is something new to store, about the size of what is imported; an import
+    // into a board is an edit.
+    if (target.kind === 'new-project') await this.quota.check(user.id, Buffer.byteLength(JSON.stringify(req)), 'yours');
     const result = await this.dataSource.transaction(async (m): Promise<ImportResult & { version: number }> => {
       const ids = new Map<string, string>();
       let sourcesAdded = 0;

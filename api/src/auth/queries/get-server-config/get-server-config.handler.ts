@@ -14,8 +14,16 @@ export type ServerConfig = {
   providers: ('github' | 'google')[];
   /** Upload limits in bytes, so the app can refuse a file before sending it. */
   limits: { image: number; document: number };
-  /** Pieces can be published at a public address (lot 9, PUBLISHING=on). */
+  /** Pieces can be published at a public address (lot 9; on unless PUBLISHING=off since lot 7). */
   publishing: boolean;
+  /** Bytes each account may store (lot 7, QUOTA_MB), null for no limit. */
+  quota: number | null;
+  /** Who runs the server and its terms (lot 7), null when it asks nobody to accept terms. */
+  terms: { version: string; operator: string; email: string; termsUrl: string | null; privacyUrl: string | null } | null;
+  /** The source code of this server (SOURCE_URL). */
+  sourceUrl: string;
+  /** Days a deleted project is kept before it is removed for good (PURGE_AFTER_DAYS), for the privacy policy. */
+  purgeAfterDays: number;
 };
 
 /** api/package.json, from src/ in the tests and from dist/ once built. */
@@ -40,6 +48,10 @@ export class GetServerConfigHandler implements IQueryHandler<GetServerConfigQuer
       providers,
       limits: { image: this.config.maxUploadBytes, document: this.config.maxDocumentBytes },
       publishing: this.config.publishing,
+      quota: this.config.quotaBytes,
+      terms: this.config.terms,
+      sourceUrl: this.config.sourceUrl,
+      purgeAfterDays: this.config.purgeAfterDays,
     });
   }
 }

@@ -28,8 +28,8 @@ stripping does not run). The web app is built by Vite.
 
 Each domain module lives in `api/src/<module>/`: `projects`, `board`, `sharing`,
 `uploads`, `sources`, `exchange`, `accounts`, `ai`, `writing`, `publishing`, `friends`, `comments`,
-`activity`, `search`, `mcp`, `auth`, `health`, plus
-`live-events` and `mail`, which other modules use. Writes are **commands** and reads are **queries**
+`activity`, `search`, `moderation`, `mcp`, `auth`, `health`, plus
+`live-events`, `mail` and `quota`, which other modules use. Writes are **commands** and reads are **queries**
 ([`@nestjs/cqrs`](https://docs.nestjs.com/recipes/cqrs)), one folder per use case:
 
 ```
@@ -352,7 +352,8 @@ Lot 8 puts charts on capsules, drawn in the browser from a dataset the capsule c
 ## Publishing
 
 Lot 9 publishes a project's piece at `<APP_URL>/a/<id>-<slug>`, readable by anyone with
-the link, or public, when the operator sets `PUBLISHING=on`. Lot 5 added a third audience,
+the link, or public, unless the operator sets `PUBLISHING=off` (off by default until
+lot 7 gave the operator reports and removal). Lot 5 added a third audience,
 **friends**, which needs no setting: the page answers only the author's friends and the
 project's members, signed in (401 with a sign-in page otherwise, 404 to anyone else
 signed in), names the author,
@@ -378,6 +379,36 @@ and is listed on their friends' Friends page.
   public, `no-cache` so unpublishing takes effect at once (`private` too for friends). Unpublished pages and deleted
   projects answer 410. A version's files stay one publish longer, so a reader who opened
   the page just before still gets its pictures.
+- **Reports and removal** (lot 7): every page links to a report form. The operator removes
+  a page from the admin page (`publication.removed_at`): it answers 410 saying so, its
+  pictures 404, it leaves friends' lists, and its owner cannot publish it again until the
+  operator restores it. The snapshot stays, so restoring brings the same page back.
+
+## A public server (lot 7)
+
+What a server open to strangers needs, each piece in the module that owns it:
+
+- **Storage quota** ([quota](../api/src/quota/README.md)): counted from what an account
+  owns (images, documents, boards with their history, published pieces), checked before
+  anything new is stored and never on edits. No running total: a few `sum()` queries.
+- **Who gets in** ([auth](../api/src/auth/README.md)): `MAX_USERS`, tighter Better Auth
+  rate limits on sign-up and emails, and per-address mail limits (3 an hour per visitor
+  asking, 20 in all), so the server cannot be used to flood someone's inbox or keep them
+  from their own sign-in link.
+- **Moderation** ([moderation](../api/src/moderation/README.md)): reports, removal,
+  suspension (no session, no MCP token, pages removed), and the admin page, for the
+  addresses in `ADMIN_EMAILS`.
+- **Terms**: only when the operator names themselves (`OPERATOR_NAME`) or gives their own
+  pages (`TERMS_URL`), so a private install asks nothing. The built-in texts are in the
+  web app (`web/src/legal/`); acceptance is a row per version (`terms_acceptance`), and the
+  web app's `TermsGate` asks again when the version changes.
+- **Operations**, outside the API process: `npm run backup` (SQLite's online backup and the
+  files, unchanged files hard-linked to the previous backup), `npm run restore`, and
+  `npm run purge` (deleted projects after `PURGE_AFTER_DAYS`, orphan folders). The
+  operator runs them from cron; [docs/deploy.md](deploy.md) says how.
+- **Monitoring**: `GET /api/health/ready` (database and disk), quiet start-up logs, JSON
+  lines with `LOG_FORMAT=json`, and a busy database answered 503 `DATABASE_BUSY`, which
+  the web app retries.
 
 ## Security
 
@@ -389,12 +420,17 @@ and is listed on their friends' Friends page.
   limit are refused from `Content-Length`, before the body is read.
 - **Headers**: `X-Content-Type-Options: nosniff`, `Referrer-Policy` and
   `X-Frame-Options: DENY` on every API response, and on the app's files in the `web`
-  container. The app has no Content-Security-Policy yet (lot 7); published pages (lot 9)
-  have a strict one: scripts, styles and pictures from the site only, no inline script, no
+  container. Since lot 7 the app has a Content-Security-Policy, set by nginx: scripts,
+  styles, fonts, workers and connections from the site only, pictures from the site and
+  `https:`, no framing. Published pages (lot 9) have a stricter one: scripts, styles and pictures from the site only, no inline script, no
   framing, no forms (style attributes are allowed for the charts' tooltips).
-- **Rate limits**: Better Auth limits sign-in attempts per client address. Invitations are
-  limited to 40 per hour per user, in memory. The client address is the socket address,
-  or `X-Forwarded-For` when `TRUST_PROXY=true`.
+- **Rate limits**: Better Auth limits sign-in attempts per client address, and since
+  lot 7 sign-ups and the emails it sends to any one address (3 an hour per visitor, 20 in
+  all).
+  Invitations are limited to 40 per hour per user, reports to 5 an hour per address, all
+  in memory. The client address is the socket address, or `X-Forwarded-For` when
+  `TRUST_PROXY=true`. In Docker, nginx takes the visitor's address from the HTTPS proxy
+  named in `REAL_IP_FROM`.
 - **Secrets**: `AUTH_SECRET`, or a random secret generated once into `DATA_DIR/secret`
   with mode 0600. AI keys are sealed with AES-256-GCM under a key derived from it, bound
   to their row, and never sent back.
@@ -419,18 +455,22 @@ and is listed on their friends' Friends page.
   the MCP connector's discovery and `/a/` for published pieces, and serves the reader's
   files under `/reader/` unhashed and checked on every visit. Only `web` is published. Data lives in the
   `paperclip-data` volume.
+- **A public server**: [docs/deploy.md](deploy.md) covers the HTTPS proxy, the settings,
+  cron for backups and the purge, uptime checks, upgrades and restores.
 
 ## Limits of this design
 
 These are deliberate. Each lifts when the need is real.
 
 - **One API process.** Live events go through an in-memory emitter
-  (`LiveEventsService`), and presence, the invitation rate limit, the one-answer-at-a-time AI
-  lock and the one-publish-at-a-time lock are in memory too. Running two
+  (`LiveEventsService`), and presence, the rate limits (invitations, reports, sign-up and
+  emails), the one-answer-at-a-time AI lock and the one-publish-at-a-time lock are in
+  memory too. Running two
   instances needs a shared bus (Redis or Postgres `LISTEN`/`NOTIFY`) and a shared limiter.
 - **SQLite.** In WAL mode it takes far more traffic than a writing tool sees. Postgres
-  becomes worth it with several instances or managed backups (lot 7).
+  becomes worth it with several instances or managed backups. Lot 7's `npm run backup`
+  covers one server.
 - **Whole-board documents.** Fine up to the 5 MB cap. Larger projects would need the board
   split by topic.
-- **Soft delete without purge.** Deleted projects stay in the database. A purge job is a
-  follow-up.
+- **Purge from cron.** Deleted projects stay for `PURGE_AFTER_DAYS`, until the operator's
+  `npm run purge` removes them: the API never deletes on a timer itself.

@@ -17,7 +17,7 @@ RUN npm run build -w web
 
 FROM ${NGINX_IMAGE}
 # Filled into the template when the container starts (see nginx.conf.template).
-ENV API_URL=http://api:8787 MAX_BODY_SIZE=40m
+ENV API_URL=http://api:8787 MAX_BODY_SIZE=40m REAL_IP_FROM=127.0.0.1/32
 COPY web/nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/web/dist /usr/share/nginx/html
 EXPOSE 8080

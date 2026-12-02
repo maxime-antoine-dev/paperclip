@@ -23,12 +23,17 @@ ones the web app uses are listed in [docs/API.md](../../../docs/API.md).
   delivery (`smtp` or `console`), whether email confirmation is required, the social
   providers that are set up, and `limits`: the largest capsule image and source document,
   in bytes (`MAX_UPLOAD_MB`, `MAX_DOCUMENT_MB`), so the app refuses a file before sending it.
+  Since lot 7 also `quota` (bytes per account, or null), `terms` (null when the operator
+  set neither `OPERATOR_NAME` nor `TERMS_URL`; otherwise the version to accept, the
+  operator's name and address, and their own pages if any), `sourceUrl` (the AGPL source
+  link) and `purgeAfterDays`.
 
 ## Hooks
 
 Better Auth calls other modules through the buses ([`auth.module.ts`](auth.module.ts)):
 
-- When an account is created on an invite-only server: sharing's `HasPendingInviteQuery`.
+- When an account is created on an invite-only server, or on a full one (`MAX_USERS`):
+  sharing's `HasPendingInviteQuery`.
 - Before an account is deleted: accounts' `RemoveAccountFilesCommand`. It is awaited, not
   an event, so the files go before the rows that point to them.
 
@@ -53,11 +58,20 @@ All in [`auth.ts`](auth.ts) unless named.
   email in `ALLOWED_EMAILS` (an address, or `@domain`) or one with a pending invitation.
   The check runs in Better Auth's `user.create.before` hook, so it covers every way an
   account is made.
+- **A full server** (lot 7). With `MAX_USERS`, `user.create.before` refuses a new account
+  once the server has that many, unless the address is invited or in `ALLOWED_EMAILS`.
+- **A suspended account has no session** (lot 7). `session.create.before` refuses any
+  account with an `account_suspension` row, whatever the way of signing in. Suspending
+  deletes its sessions ([moderation](../moderation/README.md)).
 - Passwords have at least 8 characters. A sign-in link works once, for 15 minutes.
 - **Rate limits.** Better Auth limits sign-in attempts per client address, except when
   `PAPERCLIP_TESTING=true`. The address is the socket's unless `TRUST_PROXY=true`: the
   handler overwrites `X-Forwarded-For`, so a client cannot choose its own.
-  ([`../app.factory.ts`](../app.factory.ts))
+  ([`../app.factory.ts`](../app.factory.ts)) Since lot 7, tighter rules for sign-up (10 an
+  hour per address), sign-in links, password resets and confirmation emails (5 every 15
+  minutes), and, once the server sends real email, at most 3 emails an hour to one email
+  address per client address asking and 20 in all (`MailLimits`,
+  [`mail-limits.ts`](mail-limits.ts)), all in memory.
 - `APP_URL` is the only trusted origin, on top of the same-origin check in
   [common](../common/README.md).
 - Better Auth has its own connection to the database file, with foreign keys on, closed

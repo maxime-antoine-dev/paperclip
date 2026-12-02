@@ -4,7 +4,8 @@ Every route, with its inputs and answers, is in the OpenAPI file
 [api/openapi.json](../api/openapi.json). A running API also shows it at `/api/docs`
 (Swagger UI) and `/api/docs-json`. This page covers what the OpenAPI file does not say:
 the conventions every route follows, the error codes, the live events, the chat stream,
-the account routes that Better Auth serves, the MCP connector, and published pages.
+the account routes that Better Auth serves, the public server's routes, the MCP connector,
+and published pages.
 
 `npm run openapi:export` rewrites the OpenAPI file from the code, and then the web app's
 types from it. `npm run check` fails when either is out of date, so a route or payload
@@ -26,6 +27,9 @@ change always shows up in a pull request.
   events). It gives the link's role, except that an anonymous visitor is always a viewer.
 - **A project you cannot see does not exist.** Without access, every project route answers
   404 `PROJECT_NOT_FOUND`, never 403, so the answer does not reveal that the project exists.
+- **A busy database** (lot 7): a write that waited too long for SQLite's lock answers 503
+  `DATABASE_BUSY` with `Retry-After: 1`. Nothing was written; the web app tries again by
+  itself (the board keeps the change pending, other requests retry up to three times).
 - **Bodies** are JSON objects, up to 10 MB. Image and document uploads are
   `multipart/form-data` with the file in a `file` field. Uploads over the size limit are
   refused from their `Content-Length`, before the body is read.
@@ -33,6 +37,7 @@ change always shows up in a pull request.
   document can be replaced, so it carries an `ETag` and answers 304 when it matches.
 - **Published pages** (lot 9) are the one place the API answers with HTML: `/a/<id>-<slug>`
   (served under `/api/a/`) is a page, and its 401, 404 and 410 are pages too, not JSON. A
+  page the operator removed after a report (lot 7) answers 410 too, saying so. A
   piece for friends (lot 5) answers 401 with a sign-in page to a signed-out visitor, and
   404 to someone signed in who is neither the author's friend nor a member of the project.
   A page is in the piece's language (lot 6), not the visitor's. See
@@ -71,8 +76,10 @@ everything thrown into this shape. An unexpected error is logged on the server a
 | `READ_ONLY` | 403 | You can view this project but not change it. |
 | `OWNER_ONLY` | 403 | Only the project's owner can do this. |
 | `NOT_AUTHOR` | 403 | Only the author of a comment can edit it (lot 5). |
-| `PUBLISHING_OFF` | 403 | Publishing at a link or publicly is off on this server (lot 9): the operator has not set `PUBLISHING=on`. A piece for friends (lot 5) publishes either way. |
+| `PUBLISHING_OFF` | 403 | Publishing at a link or publicly is off on this server (lot 9): the operator set `PUBLISHING=off` (it is on by default since lot 7). A piece for friends (lot 5) publishes either way. |
 | `WRONG_ACCOUNT` | 403 | The invitation was sent to another email address than the one you are signed in with. |
+| `PAGE_REMOVED` | 403 | The operator removed this piece's published page after a report (lot 7). It cannot be published again until they restore it. |
+| `ADMIN_ONLY` | 403 | The admin routes are for the addresses in `ADMIN_EMAILS`, once confirmed (lot 7): by the confirmation email, or by signing in once with a sign-in link. |
 | `EMAIL_NOT_VERIFIED` | 403 | Accepting an invitation, or sending a friend request (lot 5), needs a confirmed email address (only when the server sends email). |
 | `NOT_FOUND` | 404 | No such route, image, document, source, invitation, link, friend request, comment or capsule, or no such person among the members of your projects. |
 | `PROJECT_NOT_FOUND` | 404 | The project does not exist, was deleted, or you have no access to it. |
@@ -85,13 +92,16 @@ everything thrown into this shape. An unexpected error is logged on the server a
 | `INVITE_CLOSED` | 410 | The invitation was accepted, revoked or has expired. |
 | `TOO_LARGE` | 413 | The body, image or document is over its limit (`MAX_UPLOAD_MB`, `MAX_DOCUMENT_MB`). |
 | `BOARD_FULL` | 413 | The board reached its size limit (5 MB). |
+| `QUOTA_EXCEEDED` | 413 | Storing this would take the account over its storage quota (`QUOTA_MB`, lot 7). In someone else's project, the quota is the owner's. |
 | `UNSUPPORTED_FILE` | 415 | Not an image type the board accepts (PNG, JPEG, GIF, WebP, AVIF; never SVG). |
 | `AI_KEY_REFUSED` | 422 | The AI provider refused the API key (when connecting it, or later). |
-| `RATE_LIMITED` | 429 | Too many invitations sent in the last hour (40 per person), or 100 friend requests waiting for an answer (lot 5). |
+| `RATE_LIMITED` | 429 | Too many invitations sent in the last hour (40 per person), 100 friend requests waiting for an answer (lot 5), or more than 5 reports in an hour from one address (lot 7). |
 | `AI_RATE_LIMITED` | 429 | The AI provider says the key is over its rate or spending limit. |
 | `SERVER_ERROR` | 500 | Something unexpected went wrong. |
 | `AI_BAD_REQUEST` | 502 | The AI provider refused the request (a model the key cannot use, an answer it declined), or its answer could not be used (no chart that reads, for `POST /api/ai/chart`; no text for any of the blocks asked, for `POST /api/projects/:id/write`). |
 | `AI_UNAVAILABLE` | 502 | The AI provider could not be reached, answered with an error, or did not answer in time. |
+| `DATABASE_BUSY` | 503 | The database stayed locked longer than the wait allows (lot 7). Nothing was written: try again; the answer carries `Retry-After: 1`. |
+| `NOT_READY` | 503 | `GET /api/health/ready` only: the database does not answer, or the disk is nearly full (lot 7). |
 
 Better Auth's own routes (below) answer with Better Auth's error shape,
 `{ "message": "...", "code": "..." }`, not this one.
@@ -158,6 +168,54 @@ through `better-auth/react`. The full list is in
 
 Sign-in attempts are rate-limited per client address. Behind a proxy, set
 `TRUST_PROXY=true` so the address comes from `X-Forwarded-For`; Docker Compose sets it.
+
+Since lot 7, a public server adds these limits to Better Auth's routes. They answer with
+Better Auth's error shape:
+
+- Per client address: 10 sign-ups an hour, and 5 magic links, password resets or
+  confirmation emails every 15 minutes (status 429).
+- Per email address, once the server sends real email: sign-in links, resets and
+  confirmations together, at most 3 an hour for each client address asking and 20 an hour
+  in all. One visitor cannot keep someone from getting their own link, and nobody can fill
+  an inbox. Over the limit, no email is sent, and the answer looks the same as when one is,
+  so the limit does not tell anyone which addresses have accounts.
+- `MAX_USERS`: once the server has that many accounts, sign-up answers 403 "This server is
+  not taking new accounts for now." People with a pending invitation, or in
+  `ALLOWED_EMAILS`, can still sign up.
+- A suspended account (lot 7) cannot open a session: sign-in answers 403 "This account is
+  suspended."
+
+The limits are kept in the API's memory: they start again when it restarts, and hold for
+one API process (which is all paperclip runs).
+
+## The public server (lot 7)
+
+| Route | Who | What it does |
+|---|---|---|
+| `GET /api/config` | anyone | Adds `quota` (bytes per account, or null), `terms` (null, or `{ version, operator, email, termsUrl, privacyUrl }`), `sourceUrl` and `purgeAfterDays`. |
+| `GET /api/me` | signed in | Adds `admin` (sees the admin page) and `termsAccepted` (accepted the current terms, or the server asks for none). |
+| `GET /api/me/storage` | signed in | `{ use: { images, documents, boards, publications, total }, quota }`, in bytes. |
+| `POST /api/me/terms` | signed in | `{ "version": "..." }` records that you accepted the server's terms. Only the current version is accepted (`INVALID_REQUEST` otherwise). |
+| `POST /api/reports` | anyone | `{ "page", "reason", "details", "email" }` reports a published page to the operator. `page` is its address or id; `reason` is one of `REPORT_REASONS` (`core/src/moderation.ts`); `details` is needed for `other`. 5 an hour per address (`RATE_LIMITED`). Only a page that is up, and that you may read, can be reported (`NOT_FOUND` otherwise, as for no page). Answers 201. |
+| `GET /api/health/ready` | anyone | `{ ok, diskFree }` when the database answers and the disk has room; 503 `NOT_READY` otherwise. For uptime checks; `/api/health` stays the plain "is the process up". |
+
+The admin routes, under `/api/admin/`, answer 401 without a session and 403 `ADMIN_ONLY` to
+anyone whose address is not in `ADMIN_EMAILS`, or is not confirmed. Without SMTP, the
+operator confirms theirs by signing in once with a sign-in link, which only the API's log
+shows:
+
+| Route | What it does |
+|---|---|
+| `GET /api/admin/overview` | Accounts, projects, open reports, storage by kind, the disk, and the server's limits. |
+| `GET /api/admin/accounts?q=` | The newest 200 accounts matching `q` (address or name), with their storage, last session and suspension; `more` says there are others. |
+| `POST /api/admin/accounts/:id/suspend` | `{ "reason" }`: signs the account out everywhere, refuses its sign-ins and MCP tokens, and removes the pages of the projects it owns. Not yourself, nor another admin address (`INVALID_REQUEST`). |
+| `POST /api/admin/accounts/:id/unsuspend` | Lets it sign in again. Its removed pages stay removed. |
+| `GET /api/admin/reports?all=true` | Reports, open ones first; `all` adds the closed ones. |
+| `POST /api/admin/reports/:id/dismiss` | Closes a report and leaves the page up. |
+| `POST /api/admin/pages/:id/remove` | The page answers 410 "This page was removed", its pictures 404, it leaves friends' lists, and its open reports close. Its owner cannot publish it again (`PAGE_REMOVED`). |
+| `POST /api/admin/pages/:id/restore` | Puts the page back as it was. |
+
+Every published page carries a "Report this page" link to `<APP_URL>/report/<id>`.
 
 ## The MCP connector (lot 3)
 

@@ -13,6 +13,7 @@ import { nowIso } from '../../../common/ids';
 import { CONFIG, type Config } from '../../../config/config';
 import { ProjectEntity } from '../../../projects/entities/project.entity';
 import { ProjectAccessService } from '../../../projects/project-access.service';
+import { QuotaService } from '../../../quota/quota.service';
 import { UploadEntity } from '../../../uploads/entities/upload.entity';
 import { IMAGE_TYPES } from '../../../uploads/image-types';
 import type { PublicationStatus } from '../../dto/publication.dto';
@@ -23,6 +24,8 @@ import { PublishCommand } from './publish.command';
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
+
+const removed = () => new ApiError('PAGE_REMOVED', 'The operator of this server removed this page after a report. Write to them to have it restored.');
 
 type SentChart = { table: unknown; still: Buffer | null };
 
@@ -62,6 +65,7 @@ export class PublishHandler implements ICommandHandler<PublishCommand, Publicati
     private readonly access: ProjectAccessService,
     private readonly publishing: PublishingService,
     private readonly files: PublicationFilesService,
+    private readonly quota: QuotaService,
   ) {}
 
   async execute({ projectId, user, body }: PublishCommand): Promise<PublicationStatus> {
@@ -84,6 +88,7 @@ export class PublishHandler implements ICommandHandler<PublishCommand, Publicati
         throw new ApiError('INVALID_REQUEST', 'There is nothing to publish yet: write in a section, or add a picture or a chart to one.');
       }
       const existing = await this.publishing.publicationOf(project.id);
+      if (existing?.removedAt) throw removed();
       const id = existing?.id ?? publicId();
       const version = (existing?.version ?? 0) + 1;
 
@@ -120,12 +125,16 @@ export class PublishHandler implements ICommandHandler<PublishCommand, Publicati
           figures.set(c.id, { kind: 'link', href: c.image, alt: c.title, caption: b.figure.caption });
         }
       }
-      const snapshot = snapshotOf(piece, current.title, (b) => figures.get(b.capsule.id) ?? null);
+      const snapshot = JSON.stringify(snapshotOf(piece, current.title, (b) => figures.get(b.capsule.id) ?? null));
+      // The new version replaces the old one in the owner's storage.
+      const filesSize = [...files.values()].reduce((n, b) => n + b.length, 0);
+      const before = existing ? Buffer.byteLength(existing.snapshot ?? '') + existing.filesSize : 0;
+      await this.quota.check(user.id, Buffer.byteLength(snapshot) + filesSize - before, 'yours');
 
       await this.files.write(id, version, files);
       const at = nowIso();
       const fields = {
-        ownerId: user.id, title: current.title, audience, snapshot: JSON.stringify(snapshot), boardVersion: current.version, version, updatedAt: at, unpublishedAt: null,
+        ownerId: user.id, title: current.title, audience, snapshot, filesSize, boardVersion: current.version, version, updatedAt: at, unpublishedAt: null,
         // Publishing again after taking it down starts it over.
         ...(existing?.snapshot === null ? { publishedAt: at } : {}),
       };
@@ -139,12 +148,14 @@ export class PublishHandler implements ICommandHandler<PublishCommand, Publicati
           // A transfer committed while the charts were sent: the piece is no longer yours to publish.
           if (still.ownerId !== user.id) throw new ApiError('OWNER_ONLY', 'Only the owner can do this.');
           if (existing) {
+            // Removed by the operator while this was prepared.
+            if ((await m.findOneBy(PublicationEntity, { id }))?.removedAt) throw removed();
             const r = await m.createQueryBuilder().update(PublicationEntity).set(fields)
               .where('id = :id and version = :was', { id, was: existing.version }).execute();
             if (!r.affected) throw new ApiError('PUBLISHING_BUSY', 'The piece was published from somewhere else at the same time. Try again.');
             return { ...existing, ...fields };
           }
-          const row: PublicationEntity = { id, projectId: project.id, slug: slugOf(current.title), publishedAt: at, ...fields };
+          const row: PublicationEntity = { id, projectId: project.id, slug: slugOf(current.title), publishedAt: at, removedAt: null, ...fields };
           await m.insert(PublicationEntity, row);
           return row;
         });

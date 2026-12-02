@@ -62,4 +62,10 @@ Each domain table is described in the README of the module that owns its entity.
   sources, and through them to members, links, invitations, the op log, uploads and
   `project_source`.
 - Better Auth writes through its own connection, which the serializer does not cover. The
-  busy timeout is what makes the two connections wait for each other.
+  busy timeout is what makes the two connections wait for each other. When it runs out,
+  the request answers 503 `DATABASE_BUSY` (lot 7, [common](../common/README.md)) and the
+  web app tries again.
+- **Backups copy the file while the API runs**, with SQLite's online backup, never with
+  `cp` (which could catch a half-written page). `npm run backup`
+  ([`../operations/backup.ts`](../operations/backup.ts), lot 7) does it; see
+  [docs/deploy.md](../../../docs/deploy.md).

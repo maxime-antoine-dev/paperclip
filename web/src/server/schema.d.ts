@@ -38,6 +38,142 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The accounts, newest first, with their storage */
+        get: operations["AdminController_accounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/accounts/{id}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Suspend an account: it is signed out, cannot sign in, and its pages are removed */
+        post: operations["AdminController_suspend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/accounts/{id}/unsuspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Let a suspended account sign in again (its removed pages stay removed) */
+        post: operations["AdminController_unsuspend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The server at a glance: accounts, storage, disk, open reports */
+        get: operations["AdminController_overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/pages/{id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove a published page: it answers 410, and its open reports close */
+        post: operations["AdminController_remove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/pages/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Put a removed page back, as it was */
+        post: operations["AdminController_restore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reports of published pages, open ones first */
+        get: operations["AdminController_reports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/reports/{id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close a report and leave the page up */
+        post: operations["AdminController_dismiss"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ai/chart": {
         parameters: {
             query?: never;
@@ -295,6 +431,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/health/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The API can work: the database answers and the disk has room (for uptime checks) */
+        get: operations["HealthController_ready"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/import": {
         parameters: {
             query?: never;
@@ -374,6 +527,40 @@ export interface paths {
         get: operations["AccountsController_export"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What your account stores, against its quota */
+        get: operations["AccountsController_storage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept the server's terms of use and privacy policy */
+        post: operations["AccountsController_acceptTerms"];
         delete?: never;
         options?: never;
         head?: never;
@@ -886,6 +1073,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Report a published page to the operator (anyone; 5 an hour per address) */
+        post: operations["ReportsController_report"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/search": {
         parameters: {
             query?: never;
@@ -1047,6 +1251,10 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AcceptTermsDto: {
+            /** @description The version shown (GET /api/config: terms.version). */
+            version: string;
+        };
         AcceptedDto: {
             projectId: string;
         };
@@ -1117,6 +1325,62 @@ export interface components {
             /** @description True when an existing source was returned instead of a new one (status 200 rather than 201). */
             reused: boolean;
             source: components["schemas"]["SourceDto"];
+        };
+        AdminAccountDto: {
+            createdAt: string;
+            email: string;
+            emailVerified: boolean;
+            id: string;
+            lastSeenAt: string | null;
+            name: string;
+            /** @description Projects it owns, not deleted. */
+            projects: number;
+            storage: components["schemas"]["StorageUseDto"];
+            suspension: components["schemas"]["SuspensionDto"] | null;
+        };
+        AdminAccountListDto: {
+            /** @description Newest first, 200 at most. */
+            accounts: components["schemas"]["AdminAccountDto"][];
+            /** @description There are more: search to narrow. */
+            more: boolean;
+        };
+        AdminLimitsDto: {
+            /** @description MAX_USERS, null for none. */
+            maxUsers: number | null;
+            publishing: boolean;
+            /** @description Bytes per account (QUOTA_MB), null for none. */
+            quota: number | null;
+            /** @enum {string} */
+            signup: "open" | "invite-only";
+        };
+        AdminOverviewDto: {
+            accounts: number;
+            /** @description Deleted, waiting for `npm run purge`. */
+            deletedProjects: number;
+            /** @description The disk that holds DATA_DIR. */
+            disk: components["schemas"]["DiskDto"] | null;
+            limits: components["schemas"]["AdminLimitsDto"];
+            openReports: number;
+            projects: number;
+            /** @description Everything stored, deleted projects included. */
+            storage: components["schemas"]["StorageUseDto"];
+            suspended: number;
+        };
+        AdminReportDto: {
+            createdAt: string;
+            details: string;
+            email: string | null;
+            id: string;
+            page: components["schemas"]["ReportedPageDto"];
+            /** @enum {string} */
+            reason: "illegal" | "harassment" | "privacy" | "copyright" | "spam" | "other";
+            /** @enum {string|null} */
+            resolution: "removed" | "dismissed" | null;
+            resolvedAt: string | null;
+        };
+        AdminReportListDto: {
+            /** @description Open ones first, newest first, 200 at most. */
+            reports: components["schemas"]["AdminReportDto"][];
         };
         AiConnectionDto: {
             createdAt: string;
@@ -1271,6 +1535,10 @@ export interface components {
         DecideProposalDto: {
             accept: boolean;
         };
+        DiskDto: {
+            free: number;
+            size: number;
+        };
         DocumentFormDto: {
             /** Format: binary */
             file: string;
@@ -1283,7 +1551,7 @@ export interface components {
              * @description A stable code for clients to branch on.
              * @enum {string}
              */
-            code: "INVALID_JSON" | "INVALID_REQUEST" | "INVALID_CHANGE" | "INVALID_SOURCE" | "INVALID_IMPORT" | "INVALID_PROMPT" | "SIGN_IN_REQUIRED" | "CROSS_SITE" | "READ_ONLY" | "OWNER_ONLY" | "NOT_AUTHOR" | "PUBLISHING_OFF" | "WRONG_ACCOUNT" | "EMAIL_NOT_VERIFIED" | "NOT_FOUND" | "PROJECT_NOT_FOUND" | "ALREADY_MEMBER" | "AI_NOT_CONNECTED" | "AI_KEY_UNREADABLE" | "AI_BUSY" | "PROPOSAL_CLOSED" | "PUBLISHING_BUSY" | "INVITE_CLOSED" | "TOO_LARGE" | "BOARD_FULL" | "UNSUPPORTED_FILE" | "AI_KEY_REFUSED" | "RATE_LIMITED" | "AI_RATE_LIMITED" | "SERVER_ERROR" | "AI_BAD_REQUEST" | "AI_UNAVAILABLE";
+            code: "INVALID_JSON" | "INVALID_REQUEST" | "INVALID_CHANGE" | "INVALID_SOURCE" | "INVALID_IMPORT" | "INVALID_PROMPT" | "SIGN_IN_REQUIRED" | "CROSS_SITE" | "READ_ONLY" | "OWNER_ONLY" | "NOT_AUTHOR" | "PUBLISHING_OFF" | "WRONG_ACCOUNT" | "PAGE_REMOVED" | "ADMIN_ONLY" | "EMAIL_NOT_VERIFIED" | "NOT_FOUND" | "PROJECT_NOT_FOUND" | "ALREADY_MEMBER" | "AI_NOT_CONNECTED" | "AI_KEY_UNREADABLE" | "AI_BUSY" | "PROPOSAL_CLOSED" | "PUBLISHING_BUSY" | "INVITE_CLOSED" | "TOO_LARGE" | "BOARD_FULL" | "QUOTA_EXCEEDED" | "UNSUPPORTED_FILE" | "AI_KEY_REFUSED" | "RATE_LIMITED" | "AI_RATE_LIMITED" | "SERVER_ERROR" | "AI_BAD_REQUEST" | "AI_UNAVAILABLE" | "DATABASE_BUSY" | "NOT_READY";
             /** @description A sentence for people. Clients show it, and never branch on it. */
             error: string;
         };
@@ -1694,6 +1962,8 @@ export interface components {
             /** @description False once unpublished: the address answers 410 until it is published again. */
             live: boolean;
             publishedAt: string;
+            /** @description The operator removed it after a report: it cannot be published again until they restore it. */
+            removed: boolean;
             /** @description The board changed since it was published. */
             stale: boolean;
             unpublishedAt: string | null;
@@ -1738,8 +2008,41 @@ export interface components {
             /** @description Cells: text, a number or null. */
             rows: unknown[][];
         };
+        ReadyDto: {
+            /** @description Bytes free on the disk that holds DATA_DIR. */
+            diskFree: number | null;
+            /** @example true */
+            ok: boolean;
+        };
         RenameProjectDto: {
             title: string;
+        };
+        ReportOwnerDto: {
+            email: string;
+            id: string;
+            name: string;
+            suspended: boolean;
+        };
+        ReportPageDto: {
+            /** @description What is wrong, at most 2,000 characters. Needed with "other". */
+            details?: string;
+            /** @description Where the operator can answer. A signed-in reader's own address by default. */
+            email?: string;
+            /** @description The page: its address (<APP_URL>/a/<id>-<slug>) or its id. */
+            page: string;
+            /** @enum {string} */
+            reason: "illegal" | "harassment" | "privacy" | "copyright" | "spam" | "other";
+        };
+        ReportedPageDto: {
+            /** @enum {string} */
+            audience: "link" | "public" | "friends";
+            id: string;
+            /** @description The owner of its project. */
+            owner: components["schemas"]["ReportOwnerDto"];
+            /** @enum {string} */
+            state: "up" | "unpublished" | "removed";
+            title: string;
+            url: string;
         };
         ResolveCommentDto: {
             resolved: boolean;
@@ -1802,18 +2105,30 @@ export interface components {
             emailVerification: boolean;
             limits: components["schemas"]["UploadLimitsDto"];
             providers: ("github" | "google")[];
-            /** @description Pieces can be published at a public address (PUBLISHING=on). */
+            /** @description Pieces can be published at a public address (on unless PUBLISHING=off). */
             publishing: boolean;
+            /** @description Days a deleted project is kept before it is removed for good (PURGE_AFTER_DAYS). */
+            purgeAfterDays: number;
+            /** @description Bytes each account may store (QUOTA_MB), null for no limit. */
+            quota: number | null;
             /** @enum {string} */
             signup: "open" | "invite-only";
+            /** @description The source code this server runs (SOURCE_URL). */
+            sourceUrl: string;
+            /** @description The terms everyone accepts, null on a server that asks for none. */
+            terms: components["schemas"]["TermsDto"] | null;
             version: string;
         };
         SessionUserDto: {
+            /** @description Sees the admin page (ADMIN_EMAILS, lot 7). */
+            admin: boolean;
             email: string;
             emailVerified: boolean;
             id: string;
             image: string | null;
             name: string;
+            /** @description Accepted the server's current terms, or the server asks for none (lot 7). */
+            termsAccepted: boolean;
         };
         SetLinkDto: {
             /**
@@ -1925,6 +2240,22 @@ export interface components {
             todo: number;
             written: number;
         };
+        StorageDto: {
+            /** @description Bytes the account may store (QUOTA_MB), null for no limit. */
+            quota: number | null;
+            use: components["schemas"]["StorageUseDto"];
+        };
+        StorageUseDto: {
+            /** @description Boards and their history, in bytes. */
+            boards: number;
+            /** @description Documents of the source library, in bytes. */
+            documents: number;
+            /** @description Capsule images, in bytes. */
+            images: number;
+            /** @description Published pieces and their files, in bytes. */
+            publications: number;
+            total: number;
+        };
         SummaryDto: {
             /** @description Capsules with an AI request waiting. */
             aiWaiting: number;
@@ -1934,6 +2265,30 @@ export interface components {
             toCheck: number;
             /** @description Topics on the board, counting the built-in "No topic". */
             topics: number;
+        };
+        SuspendAccountDto: {
+            /** @description A note for the operator, at most 500 characters. */
+            reason?: string;
+        };
+        SuspendedDto: {
+            /** @description Published pages removed with the suspension. */
+            pagesRemoved: number;
+        };
+        SuspensionDto: {
+            at: string;
+            reason: string;
+        };
+        TermsDto: {
+            /** @description How to reach them (OPERATOR_EMAIL); may be empty. */
+            email: string;
+            /** @description Who runs this server (OPERATOR_NAME). */
+            operator: string;
+            /** @description The operator's own privacy policy (PRIVACY_URL). */
+            privacyUrl: string | null;
+            /** @description The operator's own terms (TERMS_URL), instead of the built-in ones. */
+            termsUrl: string | null;
+            /** @description Changes when the terms do: everyone accepts again (TERMS_VERSION). */
+            version: string;
         };
         TransferDto: {
             /** @description A member of the project: they become the owner, and you an editor. */
@@ -2064,6 +2419,178 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    AdminController_accounts: {
+        parameters: {
+            query?: {
+                /** @description Part of an address or a name. */
+                q?: unknown;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAccountListDto"];
+                };
+            };
+        };
+    };
+    AdminController_suspend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuspendAccountDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuspendedDto"];
+                };
+            };
+        };
+    };
+    AdminController_unsuspend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkDto"];
+                };
+            };
+        };
+    };
+    AdminController_overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOverviewDto"];
+                };
+            };
+        };
+    };
+    AdminController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkDto"];
+                };
+            };
+        };
+    };
+    AdminController_restore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkDto"];
+                };
+            };
+        };
+    };
+    AdminController_reports: {
+        parameters: {
+            query?: {
+                /** @description "true" lists the closed ones too. */
+                all?: unknown;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminReportListDto"];
+                };
+            };
+        };
+    };
+    AdminController_dismiss: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkDto"];
+                };
             };
         };
     };
@@ -2424,6 +2951,34 @@ export interface operations {
             };
         };
     };
+    HealthController_ready: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadyDto"];
+                };
+            };
+            /** @description `NOT_READY`, saying what is wrong. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorDto"];
+                };
+            };
+        };
+    };
     ExchangeController_apply: {
         parameters: {
             query?: never;
@@ -2526,6 +3081,48 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    AccountsController_storage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageDto"];
+                };
+            };
+        };
+    };
+    AccountsController_acceptTerms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptTermsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkDto"];
                 };
             };
         };
@@ -3484,6 +4081,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FriendArticlesDto"];
+                };
+            };
+        };
+    };
+    ReportsController_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportPageDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkDto"];
                 };
             };
         };

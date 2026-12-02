@@ -32,7 +32,8 @@ Built per request for the person and the app the token names
 ## Commands and queries
 
 - `GetAppUserQuery`: the person and app a token speaks for, or null when the app was
-  disconnected or the account deleted. Every request runs it.
+  disconnected, the account deleted, or (lot 7) the account suspended. Every request runs
+  it, so a suspension cuts AI apps off at once.
 - `ChangeBoardCommand`, `ReadBoardQuery`, `SearchLibraryQuery`: the tools above, on
   [ai](../ai/README.md)'s `AiBoardService`.
 - `ListAppsQuery`: the apps a person connected, and the address to give a new one.

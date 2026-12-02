@@ -2,6 +2,7 @@ import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { DataSource } from 'typeorm';
 import { completeSource, duplicateIndex, findDuplicate, titleFromFileName, type Source } from '@paperclip/core/sources';
 import { ApiError } from '../../../common/api-error';
+import { QuotaService } from '../../../quota/quota.service';
 import { SourceDocumentsService, type DocumentUpload } from '../../source-documents.service';
 import { SourceLibraryService, sourceOf } from '../../source-library.service';
 import { AddSourceCommand } from './add-source.command';
@@ -14,6 +15,7 @@ export class AddSourceHandler implements ICommandHandler<AddSourceCommand, { sou
     private readonly dataSource: DataSource,
     private readonly library: SourceLibraryService,
     private readonly documents: SourceDocumentsService,
+    private readonly quota: QuotaService,
   ) {}
 
   async execute({ user, body, form, file }: AddSourceCommand): Promise<{ source: Source; reused: boolean }> {
@@ -40,6 +42,7 @@ export class AddSourceHandler implements ICommandHandler<AddSourceCommand, { sou
       const dup = byKeys ? await this.library.get(byKeys.id) : up ? await this.library.byFileHash(user.id, up.hash) : null;
       if (dup) return { source: sourceOf(dup), reused: true };
     }
+    if (up) await this.quota.check(user.id, up.size, 'yours');
     const sid = this.library.newId();
     // The file first, outside the transaction: a transaction awaits the database and nothing else.
     if (up) await this.documents.save(user.id, sid, up);

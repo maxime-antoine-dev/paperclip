@@ -63,9 +63,25 @@ export async function setup(env: Record<string, string> = {}) {
     return { status: 200, cookie: res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; '), body: null };
   }
 
+  /**
+   * Signs in with a sign-in link, read from the printed emails, as the operator of a server
+   * without SMTP does: it confirms the address. Answers the session cookie.
+   */
+  async function signInWithLink(email: string) {
+    const before = app.get(MailService).sent.length;
+    await call('POST', '/api/auth/sign-in/magic-link', { body: { email, callbackURL: '/' } });
+    const mail = app.get(MailService).sent.slice(before).find((m) => m.to === email);
+    const link = /https?:\/\/\S+magic-link\/verify\S+/.exec(mail?.text ?? '')?.[0];
+    if (!link) throw new Error(`no sign-in link was sent to ${email}`);
+    const u = new URL(link);
+    const res = await request(`${u.pathname}${u.search}`, { redirect: 'manual' });
+    return res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
+  }
+
   return {
     call,
     signUp,
+    signInWithLink,
     request,
     /** The server's own address (APP is the address people and tokens use). */
     base,

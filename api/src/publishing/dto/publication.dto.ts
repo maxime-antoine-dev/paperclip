@@ -11,6 +11,8 @@ export type PublicationStatus = {
     audience: Audience;
     /** False once unpublished: the address answers 410 until it is published again. */
     live: boolean;
+    /** The operator removed it after a report (lot 7): it cannot be published again until they restore it. */
+    removed: boolean;
     publishedAt: string;
     updatedAt: string;
     unpublishedAt: string | null;
@@ -24,6 +26,7 @@ class PublicationDto {
   @ApiProperty({ description: 'The public address: <APP_URL>/a/<id>-<slug>.' }) url!: string;
   @ApiProperty({ enum: ['link', 'public', 'friends'] }) audience!: string;
   @ApiProperty({ description: 'False once unpublished: the address answers 410 until it is published again.' }) live!: boolean;
+  @ApiProperty({ description: 'The operator removed it after a report: it cannot be published again until they restore it.' }) removed!: boolean;
   @ApiProperty() publishedAt!: string;
   @ApiProperty() updatedAt!: string;
   @ApiProperty({ type: String, nullable: true }) unpublishedAt!: string | null;

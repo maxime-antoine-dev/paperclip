@@ -78,6 +78,7 @@ export const write: Readonly<Record<string, string>> = {
   'The board changed since you published. Readers see the published version: publish again to update it.': 'Le tableau a changé depuis votre publication. Les lecteurs voient la version publiée : publiez à nouveau pour la mettre à jour.',
   'The board changed since it was published. Readers see the published version.': 'Le tableau a changé depuis sa publication. Les lecteurs voient la version publiée.',
   'Unpublished on {date}.': 'Dépublié le {date}.',
+  'The operator of this server removed this page after a report. It cannot be published again until they restore it.': 'L’exploitant de ce serveur a retiré cette page après un signalement. Elle ne peut pas être republiée tant qu’il ne l’a pas rétablie.',
   'Publishing again brings it back at the same address.': 'Le publier à nouveau le remet en ligne à la même adresse.',
   'This piece is not published.': 'Ce texte n’est pas publié.',
   'Readers get a copy of the piece as it is now: its text, notes and references, its pictures, and each chart with only the columns it draws. The board, your notes and the rest of your data stay private.': 'Les lecteurs reçoivent une copie du texte tel qu’il est maintenant : ses paragraphes, ses notes et références, ses images, et chaque graphique avec les seules colonnes qu’il trace. Le tableau, vos notes et le reste de vos données restent privés.',

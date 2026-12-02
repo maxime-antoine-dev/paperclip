@@ -46,5 +46,8 @@ export function bytes(n: number): string {
   if (n < 1024 * 1024) return t('{n} KB', { n: Math.round(n / 1024) });
   const digits = n < 10 * 1024 * 1024 ? 1 : 0;
   const mb = new Intl.NumberFormat(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false });
-  return t('{n} MB', { n: mb.format(n / (1024 * 1024)) });
+  if (n < 1024 ** 3) return t('{n} MB', { n: mb.format(n / (1024 * 1024)) });
+  // Disks and whole servers (the admin page, lot 7).
+  const gb = new Intl.NumberFormat(lang, { maximumFractionDigits: n < 10 * 1024 ** 3 ? 1 : 0, useGrouping: false });
+  return t('{n} GB', { n: gb.format(n / 1024 ** 3) });
 }

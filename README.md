@@ -88,8 +88,8 @@ version or run your own.
   annex of sources for an investigation, a script with timings and show notes for a
   podcast.
 - **Publish the piece online**: the owner publishes it at an address that never changes,
-  for their friends, signed in (always), or, when the server allows it (`PUBLISHING=on`),
-  for anyone with the link or listed by search engines. Readers get a page made for reading, light or dark, with its notes and
+  for their friends, signed in (always), or, unless the server turns it off
+  (`PUBLISHING=off`), for anyone with the link or listed by search engines. Readers get a page made for reading, light or dark, with its notes and
   references, and charts that become interactive as they scroll by. Only what each chart
   draws is published, never the rest of the data. It is a copy: publish again to update
   it, or unpublish and the address says the piece is gone.
@@ -98,6 +98,12 @@ version or run your own.
 - **Export**: any project downloads as JSON, with the sources it cites, and imports back.
   The library exports whole or in part, and your account export includes it.
 - **English or French**: the interface in either (Settings, by default the browser's).
+- **Open it to others**: a storage quota per account, a cap on accounts, limits on
+  sign-up and sign-in emails, a "Report this page" link on every published page, and an
+  admin page where the operator removes or restores pages and suspends accounts. Terms of
+  use and a privacy policy (built in, or the operator's own) that people accept, backups
+  that link unchanged files, and a purge of deleted projects. See
+  [docs/deploy.md](docs/deploy.md).
   Each piece has its own language (English, French, German, Spanish, Italian, Dutch or
   Portuguese), used by its published page, its exports, new charts and the AI.
 - Light and dark themes, responsive down to phone width.
@@ -134,11 +140,13 @@ This runs two containers. `web` serves the app with nginx and forwards `/api` to
 the API, which keeps everything in the `paperclip-data` volume. Only `web` is published,
 on port 8787 (or `PORT`). The API runs its migrations each time it starts.
 
-Put it behind a reverse proxy that serves HTTPS (Caddy, nginx, Traefik). The `web`
-container passes the address it sees to the API, so behind your proxy every visitor shares
-your proxy's address for sign-in rate limits (a follow-up in [STATUS.md](STATUS.md)).
-To accept documents larger than 30 MB, raise `MAX_DOCUMENT_MB` in `.env` and
-`MAX_BODY_SIZE` on the `web` service together.
+Put it behind a reverse proxy that serves HTTPS (Caddy, nginx, Traefik), and set
+`REAL_IP_FROM` to your proxy's address as the `web` container sees it, so rate limits and
+reports count per visitor rather than per proxy. To accept documents larger than 30 MB,
+raise `MAX_DOCUMENT_MB` in `.env` and `MAX_BODY_SIZE` on the `web` service together.
+
+Opening a server to people you do not know (an operator, terms, admin, backups, uptime
+checks, upgrades) is described step by step in [docs/deploy.md](docs/deploy.md).
 
 ### Without Docker
 
@@ -155,9 +163,13 @@ the API. [web/nginx.conf.template](web/nginx.conf.template) is a working nginx s
 
 ### Backups
 
-Everything lives in `DATA_DIR`: the database `paperclip.db`, the `uploads/` folder and the
-generated `secret`. To back up a live server, copy the database with SQLite's own backup,
-`sqlite3 data/paperclip.db ".backup backup.db"`, and copy `uploads/` alongside it.
+Everything lives in `DATA_DIR`: the database `paperclip.db`, the `uploads/`, `sources/` and
+`published/` folders, and the generated `secret`. `npm run backup` copies all of it while
+the server runs, into `DATA_DIR/backups/paperclip-<time>/` (or `BACKUP_DIR`), linking the
+files that did not change since the previous backup, and keeps the last 7 (`BACKUP_KEEP`).
+`npm run restore -- <folder> --replace`, with the API stopped, puts one back and moves the
+current data aside. With Docker, `docker compose exec api npm run backup`. Copy the backups
+off the machine too: [docs/deploy.md](docs/deploy.md) shows how.
 
 ## Configuration
 
@@ -179,8 +191,18 @@ Every setting is optional. See [.env.example](.env.example) for details.
 | `OLLAMA_URL` | none | An Ollama server everyone on this paperclip may use (e.g. `http://localhost:11434`). Without it, Ollama is not offered. |
 | `ANTHROPIC_BASE_URL`, `OPENAI_BASE_URL`, `OPENROUTER_BASE_URL` | the providers' own | Send those providers' requests through a proxy or gateway. |
 | `MCP` | on | `off` turns off the MCP connector. It is on only when `APP_URL` is HTTPS (or `localhost`). |
-| `PUBLISHING` | off | `on` lets project owners publish their piece at a public address (`<APP_URL>/a/...`), for anyone with the link or publicly. Off by default: on a server open to strangers, anything published is yours to answer for. Publishing for friends, who must sign in to read, works either way. |
+| `PUBLISHING` | on | `off` stops project owners publishing their piece at a public address (`<APP_URL>/a/...`), for anyone with the link or publicly. Publishing for friends, who must sign in to read, works either way. |
 | `TRUST_PROXY` | `false` | Read the visitor's address from `X-Forwarded-For` (only behind a proxy). Docker Compose sets it, since the API sits behind the `web` container. |
+| `REAL_IP_FROM` | `127.0.0.1/32` | Docker only, on the `web` service: the address of your HTTPS proxy, whose `X-Forwarded-For` nginx trusts. |
+| `QUOTA_MB` | `1000` | Storage per account, in MB: images, documents, boards and published pieces. `0` for no limit. |
+| `MAX_USERS` | none | Stop sign-ups once the server has this many accounts. Invited people still get in. |
+| `ADMIN_EMAILS` | none | Comma-separated addresses that see the admin page and get reports by email, once confirmed (without SMTP, by signing in once with a sign-in link from the log). |
+| `OPERATOR_NAME`, `OPERATOR_EMAIL` | none | Who runs the server, for the terms and privacy policy. Setting `OPERATOR_NAME` turns on the built-in terms, which everyone accepts before going on. |
+| `TERMS_URL`, `PRIVACY_URL`, `TERMS_VERSION` | none | Your own terms and privacy pages instead of the built-in ones; raise `TERMS_VERSION` when they change, so everyone accepts them again. |
+| `SOURCE_URL` | this repository | Where the landing page says the source code is (the AGPL asks you to offer yours if you change it). |
+| `LOG_FORMAT` | text | `json` writes one JSON object per log line, for a log collector. |
+| `BACKUP_DIR`, `BACKUP_KEEP` | `DATA_DIR/backups`, `7` | Where `npm run backup` writes, and how many backups it keeps. |
+| `PURGE_AFTER_DAYS` | `30` | How long a deleted project waits before `npm run purge` removes it for good. |
 
 ## Importing an old board
 
@@ -197,6 +219,9 @@ to their capsules.
 | `npm run build` | Builds `core`, the API into `api/dist` and the web app into `web/dist`. |
 | `npm start` | Migrates, then starts the built API. |
 | `npm run db:migrate` | Runs the database migrations. Safe to run again. |
+| `npm run backup` | Backs up the database and files while the server runs (from `api/dist`, so build first). |
+| `npm run restore -- <folder> [--replace]` | Puts a backup back, with the API stopped. `--replace` moves the current data aside first. |
+| `npm run purge` | Removes for good the projects deleted more than `PURGE_AFTER_DAYS` ago, and files no row points to. |
 | `npm test` | Runs the tests of `core` and the API (Vitest). |
 | `npm run typecheck` | Type-checks the three workspaces. |
 | `npm run lint` | Lints the API (ESLint), including the rule that controllers only dispatch. |

@@ -25,7 +25,8 @@ that take a file, and this module has none.
 
 ## Commands
 
-- `CreateProjectCommand`: a project from a template (the first one, *Blank*, when the id
+- `CreateProjectCommand`: a project from a template (its board counted against the
+  owner's quota since lot 7) (the first one, *Blank*, when the id
   is unknown), with its owner as a member, in one transaction. `language` (lot 6) is the
   piece's (`writing.language`; the web app sends the interface's). Without a known one,
   none is chosen: the AI follows the material's language and the piece reads as English,
@@ -35,6 +36,13 @@ that take a file, and this module has none.
 - `DeleteProjectCommand`: sets `deleted_at`, which hides the project from everyone at
   once. Publishes `ProjectDeletedEvent`.
 - `LeaveProjectCommand`: removes your own membership.
+- `PurgeDeletedProjectsCommand` (lot 7): removes for good the projects deleted more than
+  `PURGE_AFTER_DAYS` ago (30 by default), with their rows (members, links, invitations,
+  op log, uploads, publication, by cascade), their images and their published files. Then
+  it sweeps folders of images or published pages whose row is gone, leaving any changed in
+  the last hour (a first publish writes its files before its row). Answers
+  `{ projects, folders }`. No route: `npm run purge` ([`../purge.ts`](../purge.ts))
+  dispatches it, from cron (docs/deploy.md).
 
 ## Queries
 
@@ -76,8 +84,11 @@ that take a file, and this module has none.
   `syncProjectSources` runs at creation and after every change.
   ([`projects.service.ts`](projects.service.ts))
 - `addMember` inserts or updates a member. An update keeps the date the person joined.
-- **Deleting is soft.** The row, its log and its images stay until a purge job exists (a
-  follow-up in [STATUS.md](../../../STATUS.md)). The images go only with the owner's account.
+- **Deleting is soft, then the purge.** The row, its log and its images stay for
+  `PURGE_AFTER_DAYS`, so an operator can bring a project back by hand, and are not counted
+  in the quota. `npm run purge` then removes them: one project per transaction, the rows
+  first (a guarded `delete ... where deleted_at <= ?`), the files after, outside it.
+  ([`commands/purge-deleted-projects/purge-deleted-projects.handler.ts`](commands/purge-deleted-projects/purge-deleted-projects.handler.ts))
 
 ## Lot notes
 

@@ -31,7 +31,7 @@ export class ListFriendArticlesHandler implements IQueryHandler<ListFriendArticl
        from publication p join project pr on pr.id = p.project_id and pr.deleted_at is null
        join "user" u on u.id = p.owner_id
        join friendship f on (f.user_a = ? and f.user_b = p.owner_id) or (f.user_b = ? and f.user_a = p.owner_id)
-       where p.snapshot is not null and p.audience in (${audiences.map(() => '?').join(', ')})
+       where p.snapshot is not null and p.removed_at is null and p.audience in (${audiences.map(() => '?').join(', ')})
        order by p.updated_at desc, p.id limit 100`,
       [user.id, user.id, ...audiences],
     );

@@ -193,7 +193,7 @@ describe('publishing', () => {
   });
 
   it('serves nothing, and publishes nothing for strangers, with publishing off', async () => {
-    const off = await setup();
+    const off = await setup({ PUBLISHING: 'off' });
     const cookie = (await off.signUp('zed@example.com', 'Zed')).cookie;
     const p = (await off.call('POST', '/api/projects', { cookie, body: { title: 'Off' } })).json.project.id;
     expect((await off.call('GET', '/api/config')).json.publishing).toBe(false);

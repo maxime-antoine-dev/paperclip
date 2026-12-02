@@ -40,6 +40,9 @@ The bytes are on disk at `DATA_DIR/uploads/<project id>/<id>`.
   refused, because it can carry scripts. ([`image-types.ts`](image-types.ts))
 - **Size.** An image over `MAX_UPLOAD_MB` (10) is a 413 `TOO_LARGE`: by its
   `Content-Length` before reading, then while reading, then once more in the handler.
+- **Quota** (lot 7). The image counts against the project owner's storage, not the
+  uploader's: 413 `QUOTA_EXCEEDED` when it would take them over `QUOTA_MB`
+  ([quota](../quota/README.md)).
 - **The row first, then the file.** The row is inserted in a transaction, and the file is
   written after it, outside.
   ([`commands/upload-image/upload-image.handler.ts`](commands/upload-image/upload-image.handler.ts))
@@ -49,8 +52,10 @@ The bytes are on disk at `DATA_DIR/uploads/<project id>/<id>`.
   `Cache-Control: private, max-age=31536000, immutable` (an image never changes), and
   `nosniff` like every response.
   ([`queries/get-image/get-image.handler.ts`](queries/get-image/get-image.handler.ts))
-- Nothing removes an image when a capsule drops it or the project is deleted. The project's
-  folder goes when its owner's account is deleted ([accounts](../accounts/README.md)).
+- Nothing removes an image when a capsule drops it. The project's folder goes when the
+  project is purged, `PURGE_AFTER_DAYS` after it was deleted (lot 7,
+  [projects](../projects/README.md)), or when its owner's account is deleted
+  ([accounts](../accounts/README.md)).
 
 ## Lot notes
 

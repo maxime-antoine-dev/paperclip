@@ -68,6 +68,9 @@ A document is stored on disk at `DATA_DIR/sources/<owner id>/<source id>`.
 
 ## Rules
 
+- **Quota** (lot 7). A document counts against its owner's storage: adding one, or
+  replacing one with a larger one (the difference), answers 413 `QUOTA_EXCEEDED` over
+  `QUOTA_MB` ([quota](../quota/README.md)).
 - **A library is yours.** Every `/api/sources/:sid` route answers 404 for a source that
   is not yours, as if it did not exist ([`own-source.ts`](own-source.ts)), except the copy,
   which answers 404 for a source that is hidden from friends or whose owner is not your

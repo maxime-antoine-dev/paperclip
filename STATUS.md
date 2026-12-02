@@ -8,15 +8,200 @@
 | 4 | Writing: redact mode (capsules and running text kept in step), a redacted text per capsule, section and full drafts, built-in and custom prompts, presets with their own export modes | **Done**, not yet deployed anywhere |
 | 5 | Working together: friends and their source libraries, comments, presence, activity, ownership transfer | **Done**, not yet deployed anywhere |
 | 6 | Everyday comfort: undo, views, tags, languages | **Done** |
-| 7 | The public server: free, no billing; deployment on the owner's server, quotas and abuse limits, email, terms, admin, CSP, monitoring, backups | Proposed |
+| 7 | The public server: free, no billing; deployment on the owner's server, quotas and abuse limits, email, terms, admin, CSP, monitoring, backups | **Done**, not yet deployed anywhere: deploying it on the owner's server waits for their go-ahead (see follow-ups) |
 | 8 | Data and charts: graph capsules from CSV or JSON, table steps, a graph maker with kinds that fit the data, columns to roles, colours, interactive charts, AI chart help | **Done**, not yet deployed anywhere |
 | 9 | Publishing online: a public link to a finished piece, with interactive charts, as a snapshot you republish, safe to show strangers | **Done**, not yet deployed anywhere |
 | 10 | An API and a web app, on CQRS: a NestJS API with commands and queries, TypeORM on SQLite, OpenAPI, and the React app typed from it; a refactor with no change for users | **Done**, not yet deployed anywhere |
 
-Now: lot 6, then 7. Decisions so far are listed
-in [docs/brainstorm.md](docs/brainstorm.md#decided).
+Every lot in the brainstorm is done; what comes next is the follow-up lists below, and
+deploying on the owner's server. Decisions so far are listed in
+[docs/brainstorm.md](docs/brainstorm.md#decided).
 
 The scope of each proposed lot is in [docs/brainstorm.md](docs/brainstorm.md).
+
+## Lot 7: the boundary
+
+Fixed before any code was written. Scope that shows up during the lot goes on the
+follow-up list below, not into the diff.
+
+**In:**
+
+- **A storage quota per account** (`QUOTA_MB`, 1,000 by default, `0` for none): images in
+  the projects you own, documents in your library, your boards and your published pieces.
+  At the quota, new files, projects and publishes are refused with a `QUOTA_EXCEEDED`
+  (413) that says what to remove; editing what exists still works. A transferred project
+  counts for its new owner (`owner_id`). Settings shows what you use.
+- **Limits on sign-ups and the mail they send**: `MAX_USERS` closes open sign-up once the
+  server has that many accounts (invited and `ALLOWED_EMAILS` addresses still get in), and
+  per-address limits on creating accounts and asking for sign-in links, password resets
+  and confirmation emails, so the server cannot be used to mail strangers.
+- **Reporting a published page, and removing it**: every published page links to a
+  report form in the app (no sign-in needed, limited per address). The operator is
+  emailed. They can remove the page (it answers 410 with a short notice, and its owner
+  cannot publish it again until the operator restores it), dismiss the report, or
+  suspend the account behind it. Publishing to strangers is now on by default
+  (`PUBLISHING=off` turns it off).
+- **Suspending an account**: its sessions end, it cannot sign in (password, link,
+  GitHub, Google or an AI app's token), and its published pages are removed. Lifting the
+  suspension lets it sign in again; the pages stay removed until restored one by one.
+- **An admin page** for the addresses in `ADMIN_EMAILS` (confirmed addresses only:
+  without SMTP, by signing in once with the link printed in the log): the accounts with their storage and projects, the reports, and
+  the server's totals and free disk space.
+- **Terms of use and a privacy policy**: pages in the app, in English and French, filled
+  with the operator's details (`OPERATOR_NAME`, `OPERATOR_EMAIL`), or the operator's own
+  pages (`TERMS_URL`, `PRIVACY_URL`). Creating an account says you accept them, and
+  everyone accepts once (again when `TERMS_VERSION` changes) before using the app; the
+  acceptance is recorded. The built-in text is a starting point, not legal advice.
+- **The app's Content-Security-Policy**, set by the web container: scripts, styles and
+  connections from the site only, pictures from anywhere over HTTPS (capsules can show
+  them), no framing. Checked against the Docker build in a real browser.
+- **Behind the owner's reverse proxy**: the web container takes the visitor's address from
+  a proxy it is told to trust (`REAL_IP_FROM`), so rate limits apply per visitor.
+- **Monitoring**: quiet start-up logs, `LOG_FORMAT=json` for one JSON line per log entry,
+  every server error logged with its request, and `/api/health/ready` for an uptime check
+  (the database answers and the disk is not full: 503 otherwise). A busy database answers
+  503 `DATABASE_BUSY` with `Retry-After`, and the app retries.
+- **Backups**: `npm run backup` (in Docker, `node api/dist/backup.js`) copies the database
+  safely while the server runs, with the files and the secret, into `BACKUP_DIR`, keeping
+  the last `BACKUP_KEEP`; unchanged files are hard links to the previous backup. Restoring
+  is documented and tested.
+- **Purging deleted projects**: `npm run purge` removes, for good, projects deleted more
+  than `PURGE_AFTER_DAYS` (30) ago, with their images and published files. Run by cron,
+  like the backups; never on start-up.
+- **A deployment guide** (docs/deploy.md): Docker Compose behind an existing Caddy, nginx
+  or Traefik, the settings a public server needs, an SMTP provider, cron for backups and
+  the purge, off-site copies, uptime checks, upgrades and restores.
+- **A landing page** for signed-out visitors: what paperclip is, sign in or create an
+  account, the terms, and a link to the source code (`SOURCE_URL`, which the AGPL asks a
+  public server to offer).
+
+**Leaves room for:** more than one server (quotas and reports are rows in the database,
+not memory); an external error-reporting service (errors go through one logger); emailing
+friend requests (the per-address mail limits exist); per-account limits on AI use, should
+the server ever pay for it.
+
+## Follow-ups (out of lot 7)
+
+Known gaps. Each one is a decision, not an oversight.
+
+- **Deploying it on the owner's server**: the code, the images and the guide are ready;
+  running it on that machine needs the owner's go-ahead and access, and is not done in
+  this lot.
+- **More than one server, Postgres, a shared event bus** (in the brainstorm): one machine
+  is enough until it is not.
+- **A desktop app (Tauri)** (in the brainstorm, not in the row).
+- **An external error-reporting service** (Sentry and the like): errors are logged as
+  JSON, which any log collector reads; a service is one more account and one more place
+  personal data goes.
+- **Emailing friend requests** (lot 5's follow-up): the request still waits in the app.
+- **Limits on what the server fetches for people** (source metadata, MCP client
+  documents): those fetches refuse private addresses already; rate limits per account
+  are left until they are seen being abused.
+- **Deleted projects are not counted in the quota** (found during the lot): nobody can open
+  them, and counting them would make deleting useless for freeing space. Someone can
+  fill their quota, delete, and fill it again, until the purge (30 days) catches up. The
+  admin page shows the projects waiting for it. A real need would count them, or purge
+  sooner.
+- **AI chat, comments and source metadata are not counted** (found during the lot): text
+  rows, small next to images and documents, and the board already has its own limit.
+  Counted if they are ever seen to matter.
+- **The terms are enforced by the web app, not the API** (found during the lot): the API
+  and AI apps still answer an account that has not accepted the current terms, such as
+  one made by calling the sign-up route directly, until it opens the app. The app asks
+  before anything else, and records the answer. Refusing in the API would need every
+  route, MCP included, to check a row.
+- **Rate limits live in the API's memory** (found during the lot): reports, sign-ups and
+  emails per address start again when the API restarts, and would not be shared by a
+  second process. One process is what paperclip runs; a shared limiter comes with more
+  than one server.
+- **The quota and `MAX_USERS` are checked, then stored** (found by the review): uploads or
+  sign-ups at the same moment can each pass and go a little over, by what they add
+  together. A guarded insert would close it; the size limits already bound a burst, and a
+  quota is against slow abuse.
+- **`REAL_IP_FROM` takes one address or network** (found during the lot): nginx needs one
+  `set_real_ip_from` line per range, and the template has one. Enough for one proxy in
+  front; a CDN with many ranges would need the template changed.
+
+## Lot 7: what was verified
+
+- `npm run check` passes: type-check, lint, 303 tests (15 new in
+  `api/test/public-server.test.ts`), the production build, and the OpenAPI file and web
+  types are current.
+- **The API** (`api/test/public-server.test.ts`):
+  - The quota counts images, documents, boards with their history and published pieces by
+    owner; refuses an image, a document, an editor's image in someone else's project (in
+    the owner's words) and an import into a new project over it, storing nothing; follows
+    a transferred project; stops counting a deleted project, and an unpublished piece's
+    files. `QUOTA_MB=0` has none.
+  - `MAX_USERS` closes sign-up, except for invited addresses. The mail limits: 3 an hour
+    per visitor and address, 20 in all, an hour later again; none with emails printed in
+    the terminal.
+  - Reports: validated, limited to 5 an hour per address, emailed to the operator, listed
+    for the admin only (401, then `ADMIN_ONLY`). Removing a page: 410 with a notice,
+    `PAGE_REMOVED` on publishing, the report closed; restoring brings it back. A friends'
+    page cannot be reported by someone who cannot read it, leaves the friend's list once
+    removed, and tells the stranger nothing (404).
+  - Suspension: sessions gone, sign-in refused, pages removed; not yourself, nor by
+    someone who is not admin; lifting it lets the account sign in, pages still removed.
+  - An `ADMIN_EMAILS` address is not admin until confirmed, even without SMTP; a sign-in
+    link confirms it. The admin overview's counts, storage and limits.
+  - Terms: none asked without an operator; accepting records the current version only;
+    a new `TERMS_VERSION` asks again.
+  - `/api/health/ready`; `SQLITE_BUSY` answered 503 `DATABASE_BUSY` with `Retry-After`.
+  - A backup while the server runs, the second one linking the unchanged file, `BACKUP_KEEP`
+    respected, and a restore with `--replace` into a working server, the old data moved
+    aside. The purge keeps a project deleted 20 days ago, removes it at 40 with its rows and
+    images, leaves a live one, and sweeps a folder no row points to unless it changed in
+    the last hour.
+- **The three commands for real** (`npm run backup`, `restore`, `purge` on a scratch
+  `DATA_DIR`, and again inside the Docker build with `docker compose exec` and `run`): two
+  backups, the second linking the unchanged image; restore refused without `--replace`,
+  then the current data moved aside and the API started on the restored data; the purge
+  swept an orphan folder.
+- **The Docker build** (`docker compose up --build`, on another port): the app's
+  Content-Security-Policy header, `X-Frame-Options`, `/api/health/ready`, a one-line
+  start-up, and JSON log lines with `LOG_FORMAT=json`.
+- **In Chrome** (headless, against the Docker build, 10 checks): the landing page (desktop
+  and phone) and the built-in terms filled with the operator and the quota; sign-up
+  refused without the terms box, then accepted and recorded; not admin until the sign-in
+  link printed in the API's JSON log confirms the address; an account made through the
+  API meets the terms gate; the quota's 413 and the storage meter in Settings; "Report this
+  page" from a published page, the form asking for a reason; the admin removes the page
+  (410 with its notice, the owner's publish dialog says why), restores it, and suspends
+  the owner (signed out, sign-in refused, page removed); someone else on `/admin` is told
+  it is the operator's, and the API refuses. No Content-Security-Policy violation was
+  reported on any of these pages, the board and the write view included.
+- `/code-review` (medium) found four bugs and four smaller issues, all fixed or settled:
+  unpublishing did not free the piece's storage; the per-address mail limit let anyone
+  keep a person from their own sign-in link (now per visitor as well, and only with real
+  email); a removed friends' page, and reports of one, told strangers it existed; without
+  SMTP, whoever signed up first with an `ADMIN_EMAILS` address was admin; an import into
+  a new project counted as nothing; raw pixel spacing in the new styles. The check-then-
+  store race of the quota and `MAX_USERS` is accepted and listed above, and a suspended
+  account's open live stream carries no content (documented).
+- After the review, three visual fixes from the screenshots: link-buttons no longer
+  underlined, the landing page's four points in two columns, and sizes in GB past 1 GB.
+
+## Lot 7: what was not verified
+
+- **Deploying it on the owner's server**, behind a real HTTPS proxy: not done (it waits
+  for the go-ahead). So `REAL_IP_FROM` was never exercised with a proxy in front: the
+  browser reached the container directly. The Caddy and nginx snippets in docs/deploy.md
+  were written, not run.
+- **Real email**: the reports' email to the operator and the mail limits were checked with
+  printed emails and a unit test of the policy, not through an SMTP provider.
+- **Cron and off-site copies**: the crontab lines, the `docker-compose.override.yml` for
+  `BACKUP_DIR` on a host folder (and its uid), restic, rclone and `rsync -H` were not run.
+- **A busy database for real**: the 503 is tested from a built `SQLITE_BUSY` error, and the
+  web app's retry by reading it, not by holding a lock on a running server.
+- **The French legal texts and the admin page in French**: checked by the i18n guardrail,
+  not opened on screen. Neither text was read by a lawyer: docs/deploy.md says they are a
+  starting point.
+- **Large servers**: the admin page and the quota's `sum()` queries were tried with a few
+  accounts, not thousands.
+- **Some refusals were read in the code, not tested**: an AI app's token for a suspended
+  account (the `not exists` in `GetAppUserQuery`), a removed page's pictures (404 from
+  `GetPublishedFileQuery`), and suspending another `ADMIN_EMAILS` address.
 
 ## Lot 6: the boundary
 

@@ -2,6 +2,7 @@ import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { DataSource } from 'typeorm';
 import { emptyBoard } from '@paperclip/core/model';
 import { defaultWriting, isPieceLang, presetOf, presetTopics, type Writing } from '@paperclip/core/writing';
+import { QuotaService } from '../../../quota/quota.service';
 import { ProjectsService, projectTitle } from '../../projects.service';
 import type { ProjectCreatedDto } from '../../dto/project.dto';
 import { CreateProjectCommand } from './create-project.command';
@@ -11,6 +12,7 @@ export class CreateProjectHandler implements ICommandHandler<CreateProjectComman
   constructor(
     private readonly dataSource: DataSource,
     private readonly projects: ProjectsService,
+    private readonly quota: QuotaService,
   ) {}
 
   async execute({ user, title, template, language }: CreateProjectCommand): Promise<ProjectCreatedDto> {
@@ -24,6 +26,7 @@ export class CreateProjectHandler implements ICommandHandler<CreateProjectComman
     // it reads as English. The web app always sends one.
     if (!isPieceLang(lang)) delete (writing as Partial<Writing>).language;
     const board = emptyBoard(presetTopics(preset.id, writing.language), writing);
+    await this.quota.check(user.id, Buffer.byteLength(JSON.stringify(board)), 'yours');
     const project = await this.dataSource.transaction((m) => this.projects.create(m, user.id, name, board));
     return { project: { id: project.id, title: project.title }, warnings: [] };
   }

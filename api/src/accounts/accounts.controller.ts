@@ -1,6 +1,13 @@
-import { Controller, Get, Res } from '@nestjs/common';
-import { QueryBus } from '@nestjs/cqrs';
+import { Body, Controller, Get, HttpCode, Post, Res } from '@nestjs/common';
+import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiOkResponse, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
+import { OkDto } from '../common/dto/ok.dto';
+import { StorageUseDto } from '../quota/quota.dto';
+import { AcceptTermsCommand } from './commands/accept-terms/accept-terms.command';
+import { GetMeQuery } from './queries/get-me/get-me.query';
+import type { Me } from './queries/get-me/get-me.handler';
+import { GetStorageQuery } from './queries/get-storage/get-storage.query';
+import type { Storage } from './queries/get-storage/get-storage.handler';
 import type { Response } from 'express';
 import { CurrentUser } from '../common/session/session.decorators';
 import type { SessionUser } from '../common/session/session-user';
@@ -13,6 +20,17 @@ class SessionUserDto {
   @ApiProperty() email!: string;
   @ApiProperty({ type: String, nullable: true }) image!: string | null;
   @ApiProperty() emailVerified!: boolean;
+  @ApiProperty({ description: 'Sees the admin page (ADMIN_EMAILS, lot 7).' }) admin!: boolean;
+  @ApiProperty({ description: 'Accepted the server\'s current terms, or the server asks for none (lot 7).' }) termsAccepted!: boolean;
+}
+
+class StorageDto {
+  @ApiProperty({ type: StorageUseDto }) use!: StorageUseDto;
+  @ApiProperty({ type: Number, nullable: true, description: 'Bytes the account may store (QUOTA_MB), null for no limit.' }) quota!: number | null;
+}
+
+class AcceptTermsDto {
+  @ApiProperty({ description: 'The version shown (GET /api/config: terms.version).' }) version!: string;
 }
 
 class MeDto {
@@ -23,13 +41,31 @@ class MeDto {
 @ApiTags('Account')
 @Controller('me')
 export class AccountsController {
-  constructor(private readonly queries: QueryBus) {}
+  constructor(
+    private readonly commands: CommandBus,
+    private readonly queries: QueryBus,
+  ) {}
 
   @ApiOperation({ summary: 'Who is signed in' })
   @ApiOkResponse({ type: MeDto })
   @Get()
-  me(@CurrentUser() user: SessionUser): { user: SessionUser } {
-    return { user };
+  me(@CurrentUser() user: SessionUser): Promise<{ user: Me }> {
+    return this.queries.execute(new GetMeQuery(user));
+  }
+
+  @ApiOperation({ summary: 'What your account stores, against its quota' })
+  @ApiOkResponse({ type: StorageDto })
+  @Get('storage')
+  storage(@CurrentUser() user: SessionUser): Promise<Storage> {
+    return this.queries.execute(new GetStorageQuery(user.id));
+  }
+
+  @ApiOperation({ summary: 'Accept the server\'s terms of use and privacy policy' })
+  @ApiOkResponse({ type: OkDto })
+  @Post('terms')
+  @HttpCode(200)
+  acceptTerms(@CurrentUser() user: SessionUser, @Body() dto: AcceptTermsDto): Promise<OkDto> {
+    return this.commands.execute(new AcceptTermsCommand(user.id, dto.version));
   }
 
   @ApiOperation({ summary: 'Download everything your account holds, as JSON' })

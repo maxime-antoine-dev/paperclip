@@ -14,8 +14,10 @@ import { HealthModule } from './health/health.module';
 import { LiveEventsModule } from './live-events/live-events.module';
 import { MailModule } from './mail/mail.module';
 import { McpModule } from './mcp/mcp.module';
+import { ModerationModule } from './moderation/moderation.module';
 import { ProjectsModule } from './projects/projects.module';
 import { PublishingModule } from './publishing/publishing.module';
+import { QuotaModule } from './quota/quota.module';
 import { ActivityModule } from './activity/activity.module';
 import { SearchModule } from './search/search.module';
 import { CommentsModule } from './comments/comments.module';
@@ -39,6 +41,7 @@ export class AppModule {
         // No retries: a database that does not open is a configuration error, said at once.
         TypeOrmModule.forRoot({ ...dataSourceOptions(config), retryAttempts: 0 }),
         MailModule,
+        QuotaModule,
         LiveEventsModule,
         HealthModule,
         AuthModule,
@@ -57,6 +60,7 @@ export class AppModule {
         CommentsModule,
         ActivityModule,
         SearchModule,
+        ModerationModule,
       ],
     };
   }

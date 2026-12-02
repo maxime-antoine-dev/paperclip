@@ -8,8 +8,9 @@ import { ApiError } from './client';
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      // The server said no: asking again will not change its mind.
-      retry: (count, error) => !(error instanceof ApiError) && count < 2,
+      // The server said no: asking again will not change its mind, unless its database was
+      // only busy (lot 7).
+      retry: (count, error) => (error instanceof ApiError ? error.code === 'DATABASE_BUSY' && count < 3 : count < 2),
       // Fetch even when the browser says it is offline: a failure becomes a NetworkError,
       // which the pages turn into their own offline message.
       networkMode: 'always',
@@ -53,4 +54,7 @@ export const keys = {
   activity: (projectId: string) => ['activity', projectId] as const,
   /** The AI apps connected to your account over MCP. */
   apps: ['apps'] as const,
+  /** Lot 7: your storage against the quota, and the operator's lists. */
+  storage: ['storage'] as const,
+  admin: (...part: string[]) => ['admin', ...part] as const,
 };

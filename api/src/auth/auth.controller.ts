@@ -9,6 +9,14 @@ class UploadLimitsDto {
   @ApiProperty({ description: 'Largest source document, in bytes (MAX_DOCUMENT_MB).' }) document!: number;
 }
 
+class TermsDto {
+  @ApiProperty({ description: 'Changes when the terms do: everyone accepts again (TERMS_VERSION).' }) version!: string;
+  @ApiProperty({ description: 'Who runs this server (OPERATOR_NAME).' }) operator!: string;
+  @ApiProperty({ description: 'How to reach them (OPERATOR_EMAIL); may be empty.' }) email!: string;
+  @ApiProperty({ type: String, nullable: true, description: 'The operator\'s own terms (TERMS_URL), instead of the built-in ones.' }) termsUrl!: string | null;
+  @ApiProperty({ type: String, nullable: true, description: 'The operator\'s own privacy policy (PRIVACY_URL).' }) privacyUrl!: string | null;
+}
+
 class ServerConfigDto {
   @ApiProperty() version!: string;
   @ApiProperty({ enum: ['open', 'invite-only'] }) signup!: string;
@@ -16,7 +24,11 @@ class ServerConfigDto {
   @ApiProperty({ description: 'Password accounts must confirm their email before signing in.' }) emailVerification!: boolean;
   @ApiProperty({ enum: ['github', 'google'], isArray: true }) providers!: string[];
   @ApiProperty({ type: UploadLimitsDto }) limits!: UploadLimitsDto;
-  @ApiProperty({ description: 'Pieces can be published at a public address (PUBLISHING=on).' }) publishing!: boolean;
+  @ApiProperty({ description: 'Pieces can be published at a public address (on unless PUBLISHING=off).' }) publishing!: boolean;
+  @ApiProperty({ type: Number, nullable: true, description: 'Bytes each account may store (QUOTA_MB), null for no limit.' }) quota!: number | null;
+  @ApiProperty({ type: TermsDto, nullable: true, description: 'The terms everyone accepts, null on a server that asks for none.' }) terms!: TermsDto | null;
+  @ApiProperty({ description: 'The source code this server runs (SOURCE_URL).' }) sourceUrl!: string;
+  @ApiProperty({ description: 'Days a deleted project is kept before it is removed for good (PURGE_AFTER_DAYS).' }) purgeAfterDays!: number;
 }
 
 /**

@@ -105,7 +105,8 @@ export class PublishingService {
       publication: row && {
         url: pageUrl(this.config.appUrl, row.id, row.slug),
         audience: row.audience,
-        live: row.snapshot !== null,
+        live: row.snapshot !== null && row.removedAt === null,
+        removed: row.removedAt !== null,
         publishedAt: row.publishedAt,
         updatedAt: row.updatedAt,
         unpublishedAt: row.unpublishedAt,
@@ -116,8 +117,8 @@ export class PublishingService {
   }
 
   /**
-   * Takes a project's piece down: its snapshot and its files go, the row (and so the
-   * address) stays. Run under `exclusive`. The version moves too, so a publish that raced it
+   * Takes a project's piece down: its snapshot and its files go (and stop counting in the
+   * quota, lot 7), the row (and so the address) stays. Run under `exclusive`. The version moves too, so a publish that raced it
    * fails its guarded update instead of putting the piece back.
    */
   async unpublish(projectId: string): Promise<PublicationEntity | null> {
@@ -125,10 +126,10 @@ export class PublishingService {
     if (!row || row.snapshot === null) return row;
     const at = nowIso();
     const done = await this.dataSource.transaction((m) => m.createQueryBuilder().update(PublicationEntity)
-      .set({ snapshot: null, unpublishedAt: at, version: row.version + 1 })
+      .set({ snapshot: null, filesSize: 0, unpublishedAt: at, version: row.version + 1 })
       .where('id = :id and version = :was', { id: row.id, was: row.version }).execute());
     if (!done.affected) throw new ApiError('PUBLISHING_BUSY', 'The piece was published from somewhere else at the same time. Try again.');
     await this.files.remove(row.id);
-    return { ...row, snapshot: null, unpublishedAt: at, version: row.version + 1 };
+    return { ...row, snapshot: null, filesSize: 0, unpublishedAt: at, version: row.version + 1 };
   }
 }

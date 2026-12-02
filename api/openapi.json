@@ -1,6 +1,18 @@
 {
   "components": {
     "schemas": {
+      "AcceptTermsDto": {
+        "properties": {
+          "version": {
+            "description": "The version shown (GET /api/config: terms.version).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "type": "object"
+      },
       "AcceptedDto": {
         "properties": {
           "projectId": {
@@ -240,6 +252,229 @@
         "required": [
           "source",
           "reused"
+        ],
+        "type": "object"
+      },
+      "AdminAccountDto": {
+        "properties": {
+          "createdAt": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "emailVerified": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lastSeenAt": {
+            "nullable": true,
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "projects": {
+            "description": "Projects it owns, not deleted.",
+            "type": "number"
+          },
+          "storage": {
+            "$ref": "#/components/schemas/StorageUseDto"
+          },
+          "suspension": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SuspensionDto"
+              }
+            ],
+            "nullable": true,
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "emailVerified",
+          "createdAt",
+          "lastSeenAt",
+          "projects",
+          "storage",
+          "suspension"
+        ],
+        "type": "object"
+      },
+      "AdminAccountListDto": {
+        "properties": {
+          "accounts": {
+            "description": "Newest first, 200 at most.",
+            "items": {
+              "$ref": "#/components/schemas/AdminAccountDto"
+            },
+            "type": "array"
+          },
+          "more": {
+            "description": "There are more: search to narrow.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accounts",
+          "more"
+        ],
+        "type": "object"
+      },
+      "AdminLimitsDto": {
+        "properties": {
+          "maxUsers": {
+            "description": "MAX_USERS, null for none.",
+            "nullable": true,
+            "type": "number"
+          },
+          "publishing": {
+            "type": "boolean"
+          },
+          "quota": {
+            "description": "Bytes per account (QUOTA_MB), null for none.",
+            "nullable": true,
+            "type": "number"
+          },
+          "signup": {
+            "enum": [
+              "open",
+              "invite-only"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "quota",
+          "maxUsers",
+          "signup",
+          "publishing"
+        ],
+        "type": "object"
+      },
+      "AdminOverviewDto": {
+        "properties": {
+          "accounts": {
+            "type": "number"
+          },
+          "deletedProjects": {
+            "description": "Deleted, waiting for `npm run purge`.",
+            "type": "number"
+          },
+          "disk": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DiskDto"
+              }
+            ],
+            "description": "The disk that holds DATA_DIR.",
+            "nullable": true,
+            "type": "object"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/AdminLimitsDto"
+          },
+          "openReports": {
+            "type": "number"
+          },
+          "projects": {
+            "type": "number"
+          },
+          "storage": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StorageUseDto"
+              }
+            ],
+            "description": "Everything stored, deleted projects included."
+          },
+          "suspended": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "accounts",
+          "suspended",
+          "projects",
+          "deletedProjects",
+          "openReports",
+          "storage",
+          "disk",
+          "limits"
+        ],
+        "type": "object"
+      },
+      "AdminReportDto": {
+        "properties": {
+          "createdAt": {
+            "type": "string"
+          },
+          "details": {
+            "type": "string"
+          },
+          "email": {
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "page": {
+            "$ref": "#/components/schemas/ReportedPageDto"
+          },
+          "reason": {
+            "enum": [
+              "illegal",
+              "harassment",
+              "privacy",
+              "copyright",
+              "spam",
+              "other"
+            ],
+            "type": "string"
+          },
+          "resolution": {
+            "enum": [
+              "removed",
+              "dismissed"
+            ],
+            "nullable": true,
+            "type": "string"
+          },
+          "resolvedAt": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "reason",
+          "details",
+          "email",
+          "createdAt",
+          "resolvedAt",
+          "resolution",
+          "page"
+        ],
+        "type": "object"
+      },
+      "AdminReportListDto": {
+        "properties": {
+          "reports": {
+            "description": "Open ones first, newest first, 200 at most.",
+            "items": {
+              "$ref": "#/components/schemas/AdminReportDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "reports"
         ],
         "type": "object"
       },
@@ -750,6 +985,21 @@
         ],
         "type": "object"
       },
+      "DiskDto": {
+        "properties": {
+          "free": {
+            "type": "number"
+          },
+          "size": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "free",
+          "size"
+        ],
+        "type": "object"
+      },
       "DocumentFormDto": {
         "properties": {
           "file": {
@@ -791,6 +1041,8 @@
               "NOT_AUTHOR",
               "PUBLISHING_OFF",
               "WRONG_ACCOUNT",
+              "PAGE_REMOVED",
+              "ADMIN_ONLY",
               "EMAIL_NOT_VERIFIED",
               "NOT_FOUND",
               "PROJECT_NOT_FOUND",
@@ -803,13 +1055,16 @@
               "INVITE_CLOSED",
               "TOO_LARGE",
               "BOARD_FULL",
+              "QUOTA_EXCEEDED",
               "UNSUPPORTED_FILE",
               "AI_KEY_REFUSED",
               "RATE_LIMITED",
               "AI_RATE_LIMITED",
               "SERVER_ERROR",
               "AI_BAD_REQUEST",
-              "AI_UNAVAILABLE"
+              "AI_UNAVAILABLE",
+              "DATABASE_BUSY",
+              "NOT_READY"
             ],
             "type": "string"
           },
@@ -2381,6 +2636,10 @@
           "publishedAt": {
             "type": "string"
           },
+          "removed": {
+            "description": "The operator removed it after a report: it cannot be published again until they restore it.",
+            "type": "boolean"
+          },
           "stale": {
             "description": "The board changed since it was published.",
             "type": "boolean"
@@ -2401,6 +2660,7 @@
           "url",
           "audience",
           "live",
+          "removed",
           "publishedAt",
           "updatedAt",
           "unpublishedAt",
@@ -2542,6 +2802,24 @@
         ],
         "type": "object"
       },
+      "ReadyDto": {
+        "properties": {
+          "diskFree": {
+            "description": "Bytes free on the disk that holds DATA_DIR.",
+            "nullable": true,
+            "type": "number"
+          },
+          "ok": {
+            "example": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "diskFree"
+        ],
+        "type": "object"
+      },
       "RenameProjectDto": {
         "properties": {
           "title": {
@@ -2551,6 +2829,107 @@
         },
         "required": [
           "title"
+        ],
+        "type": "object"
+      },
+      "ReportOwnerDto": {
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "suspended": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "suspended"
+        ],
+        "type": "object"
+      },
+      "ReportPageDto": {
+        "properties": {
+          "details": {
+            "description": "What is wrong, at most 2,000 characters. Needed with \"other\".",
+            "type": "string"
+          },
+          "email": {
+            "description": "Where the operator can answer. A signed-in reader's own address by default.",
+            "type": "string"
+          },
+          "page": {
+            "description": "The page: its address (<APP_URL>/a/<id>-<slug>) or its id.",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "illegal",
+              "harassment",
+              "privacy",
+              "copyright",
+              "spam",
+              "other"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "page",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "ReportedPageDto": {
+        "properties": {
+          "audience": {
+            "enum": [
+              "link",
+              "public",
+              "friends"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "owner": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReportOwnerDto"
+              }
+            ],
+            "description": "The owner of its project."
+          },
+          "state": {
+            "enum": [
+              "up",
+              "unpublished",
+              "removed"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "url",
+          "audience",
+          "state",
+          "owner"
         ],
         "type": "object"
       },
@@ -2752,8 +3131,17 @@
             "type": "array"
           },
           "publishing": {
-            "description": "Pieces can be published at a public address (PUBLISHING=on).",
+            "description": "Pieces can be published at a public address (on unless PUBLISHING=off).",
             "type": "boolean"
+          },
+          "purgeAfterDays": {
+            "description": "Days a deleted project is kept before it is removed for good (PURGE_AFTER_DAYS).",
+            "type": "number"
+          },
+          "quota": {
+            "description": "Bytes each account may store (QUOTA_MB), null for no limit.",
+            "nullable": true,
+            "type": "number"
           },
           "signup": {
             "enum": [
@@ -2761,6 +3149,20 @@
               "invite-only"
             ],
             "type": "string"
+          },
+          "sourceUrl": {
+            "description": "The source code this server runs (SOURCE_URL).",
+            "type": "string"
+          },
+          "terms": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TermsDto"
+              }
+            ],
+            "description": "The terms everyone accepts, null on a server that asks for none.",
+            "nullable": true,
+            "type": "object"
           },
           "version": {
             "type": "string"
@@ -2773,12 +3175,20 @@
           "emailVerification",
           "providers",
           "limits",
-          "publishing"
+          "publishing",
+          "quota",
+          "terms",
+          "sourceUrl",
+          "purgeAfterDays"
         ],
         "type": "object"
       },
       "SessionUserDto": {
         "properties": {
+          "admin": {
+            "description": "Sees the admin page (ADMIN_EMAILS, lot 7).",
+            "type": "boolean"
+          },
           "email": {
             "type": "string"
           },
@@ -2794,6 +3204,10 @@
           },
           "name": {
             "type": "string"
+          },
+          "termsAccepted": {
+            "description": "Accepted the server's current terms, or the server asks for none (lot 7).",
+            "type": "boolean"
           }
         },
         "required": [
@@ -2801,7 +3215,9 @@
           "name",
           "email",
           "image",
-          "emailVerified"
+          "emailVerified",
+          "admin",
+          "termsAccepted"
         ],
         "type": "object"
       },
@@ -3240,6 +3656,54 @@
         ],
         "type": "object"
       },
+      "StorageDto": {
+        "properties": {
+          "quota": {
+            "description": "Bytes the account may store (QUOTA_MB), null for no limit.",
+            "nullable": true,
+            "type": "number"
+          },
+          "use": {
+            "$ref": "#/components/schemas/StorageUseDto"
+          }
+        },
+        "required": [
+          "use",
+          "quota"
+        ],
+        "type": "object"
+      },
+      "StorageUseDto": {
+        "properties": {
+          "boards": {
+            "description": "Boards and their history, in bytes.",
+            "type": "number"
+          },
+          "documents": {
+            "description": "Documents of the source library, in bytes.",
+            "type": "number"
+          },
+          "images": {
+            "description": "Capsule images, in bytes.",
+            "type": "number"
+          },
+          "publications": {
+            "description": "Published pieces and their files, in bytes.",
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "images",
+          "documents",
+          "boards",
+          "publications",
+          "total"
+        ],
+        "type": "object"
+      },
       "SummaryDto": {
         "properties": {
           "aiWaiting": {
@@ -3267,6 +3731,76 @@
           "byStatus",
           "toCheck",
           "aiWaiting"
+        ],
+        "type": "object"
+      },
+      "SuspendAccountDto": {
+        "properties": {
+          "reason": {
+            "description": "A note for the operator, at most 500 characters.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "SuspendedDto": {
+        "properties": {
+          "pagesRemoved": {
+            "description": "Published pages removed with the suspension.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "pagesRemoved"
+        ],
+        "type": "object"
+      },
+      "SuspensionDto": {
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "at"
+        ],
+        "type": "object"
+      },
+      "TermsDto": {
+        "properties": {
+          "email": {
+            "description": "How to reach them (OPERATOR_EMAIL); may be empty.",
+            "type": "string"
+          },
+          "operator": {
+            "description": "Who runs this server (OPERATOR_NAME).",
+            "type": "string"
+          },
+          "privacyUrl": {
+            "description": "The operator's own privacy policy (PRIVACY_URL).",
+            "nullable": true,
+            "type": "string"
+          },
+          "termsUrl": {
+            "description": "The operator's own terms (TERMS_URL), instead of the built-in ones.",
+            "nullable": true,
+            "type": "string"
+          },
+          "version": {
+            "description": "Changes when the terms do: everyone accepts again (TERMS_VERSION).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "operator",
+          "email",
+          "termsUrl",
+          "privacyUrl"
         ],
         "type": "object"
       },
@@ -3596,6 +4130,253 @@
         "summary": "A published piece, as a page (410 once unpublished)",
         "tags": [
           "Publishing"
+        ]
+      }
+    },
+    "/api/admin/accounts": {
+      "get": {
+        "operationId": "AdminController_accounts",
+        "parameters": [
+          {
+            "description": "Part of an address or a name.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {}
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAccountListDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "The accounts, newest first, with their storage",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/admin/accounts/{id}/suspend": {
+      "post": {
+        "operationId": "AdminController_suspend",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuspendAccountDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuspendedDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Suspend an account: it is signed out, cannot sign in, and its pages are removed",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/admin/accounts/{id}/unsuspend": {
+      "post": {
+        "operationId": "AdminController_unsuspend",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Let a suspended account sign in again (its removed pages stay removed)",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/admin/overview": {
+      "get": {
+        "operationId": "AdminController_overview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOverviewDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "The server at a glance: accounts, storage, disk, open reports",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/admin/pages/{id}/remove": {
+      "post": {
+        "operationId": "AdminController_remove",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Remove a published page: it answers 410, and its open reports close",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/admin/pages/{id}/restore": {
+      "post": {
+        "operationId": "AdminController_restore",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Put a removed page back, as it was",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/admin/reports": {
+      "get": {
+        "operationId": "AdminController_reports",
+        "parameters": [
+          {
+            "description": "\"true\" lists the closed ones too.",
+            "in": "query",
+            "name": "all",
+            "required": false,
+            "schema": {}
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminReportListDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Reports of published pages, open ones first",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/admin/reports/{id}/dismiss": {
+      "post": {
+        "operationId": "AdminController_dismiss",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Close a report and leave the page up",
+        "tags": [
+          "Admin"
         ]
       }
     },
@@ -4082,6 +4863,38 @@
         ]
       }
     },
+    "/api/health/ready": {
+      "get": {
+        "operationId": "HealthController_ready",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadyDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "`NOT_READY`, saying what is wrong."
+          }
+        },
+        "summary": "The API can work: the database answers and the disk has room (for uptime checks)",
+        "tags": [
+          "Server"
+        ]
+      }
+    },
     "/api/import": {
       "post": {
         "operationId": "ExchangeController_apply",
@@ -4216,6 +5029,60 @@
           }
         },
         "summary": "Download everything your account holds, as JSON",
+        "tags": [
+          "Account"
+        ]
+      }
+    },
+    "/api/me/storage": {
+      "get": {
+        "operationId": "AccountsController_storage",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "What your account stores, against its quota",
+        "tags": [
+          "Account"
+        ]
+      }
+    },
+    "/api/me/terms": {
+      "post": {
+        "operationId": "AccountsController_acceptTerms",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptTermsDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Accept the server's terms of use and privacy policy",
         "tags": [
           "Account"
         ]
@@ -5701,6 +6568,38 @@
         "summary": "What your friends shared with friends, or published publicly, newest first",
         "tags": [
           "Publishing"
+        ]
+      }
+    },
+    "/api/reports": {
+      "post": {
+        "operationId": "ReportsController_report",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportPageDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Report a published page to the operator (anyone; 5 an hour per address)",
+        "tags": [
+          "Moderation"
         ]
       }
     },

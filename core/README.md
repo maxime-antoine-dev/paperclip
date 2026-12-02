@@ -25,6 +25,7 @@ is, and what a change does.
 | [`src/writing.ts`](src/writing.ts) | Writing (lot 4): the presets (topics, citation style and how the piece is exported), a project's writing settings and `cleanWriting`, the piece's language and its own words (`PIECE_LANGS`, `pieceTerms`, and `presetTopics` in French; lot 6), notes and references in three citation styles, and `assemblePiece`, the piece in board order that the editor, the exports, the AI and published pages all read, with its section headings and annex as they are written out. |
 | [`src/prompts.ts`](src/prompts.ts) | Writing prompts (lot 4): the built-in ones, `cleanPrompt`, the variables a prompt can use and `promptVariables`, which fills them from the board for a block, a section or the whole piece. |
 | [`src/publishing.ts`](src/publishing.ts) | Publishing (lot 9): the audiences, `PUBLISH_LIMITS`, the columns a chart publishes (`chartColumns`) and the check of a table the browser sends (`cleanPublishedTable`), and `snapshotOf`, the piece as a published page keeps it. |
+| [`src/moderation.ts`](src/moderation.ts) | Reports of published pages (lot 7): `REPORT_REASONS` with their labels and help, `isReportReason`, and `REPORT_LIMITS`. |
 | [`src/exchange.ts`](src/exchange.ts) | The import format: finding the JSON in a pasted answer (`extractJson`), reading it into a draft for the preview (`readImport`), the three prompts, the library export, and the `ImportRequest` the preview sends to `POST /api/import`. |
 
 [`test/`](test) has a test file for each of ops, undo (with search), importer, sources,

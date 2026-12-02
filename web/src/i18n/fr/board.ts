@@ -174,6 +174,7 @@ export const board: Readonly<Record<string, string>> = {
   '{n} B': '{n} o',
   '{n} KB': '{n} Ko',
   '{n} MB': '{n} Mo',
+  '{n} GB': '{n} Go',
 
   // lib/session.tsx
   'The server answered {status}.': 'Le serveur a répondu par une erreur {status}.',

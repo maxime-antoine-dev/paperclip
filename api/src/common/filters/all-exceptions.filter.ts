@@ -1,9 +1,16 @@
 import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException, Logger } from '@nestjs/common';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { OpError } from '@paperclip/core/ops';
 import { SourceError } from '@paperclip/core/sources';
 import { ImportError } from '@paperclip/core/exchange';
 import { ApiError, type ErrorBody, type ErrorCode } from '../api-error';
+
+/** SQLite kept a lock past its 5 s wait: worth retrying, unlike other failures. */
+function databaseBusy(e: unknown): boolean {
+  const driver = (e as { driverError?: unknown } | null)?.driverError ?? e;
+  const code = (driver as { code?: unknown } | null)?.code;
+  return typeof code === 'string' && code.startsWith('SQLITE_BUSY');
+}
 
 /** body-parser's refusals, which are plain Errors with a `type`, not HttpExceptions. */
 function bodyParserError(e: unknown): string | undefined {
@@ -17,6 +24,7 @@ export function toErrorResponse(exception: unknown): { status: number; body: Err
   if (exception instanceof OpError) return out(400, 'INVALID_CHANGE', exception.message);
   if (exception instanceof SourceError) return out(400, 'INVALID_SOURCE', exception.message);
   if (exception instanceof ImportError) return out(400, 'INVALID_IMPORT', exception.message);
+  if (databaseBusy(exception)) return out(503, 'DATABASE_BUSY', 'The server is busy. Try again in a moment.');
   // Nest wraps body-parser's errors in an HttpException; the original is its cause.
   const raw = exception instanceof HttpException && exception.cause ? exception.cause : exception;
   const parser = bodyParserError(raw);
@@ -36,13 +44,18 @@ export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger('HTTP');
 
   catch(exception: unknown, host: ArgumentsHost): void {
+    const req = host.switchToHttp().getRequest<Request>();
     const res = host.switchToHttp().getResponse<Response>();
     const { status, body } = toErrorResponse(exception);
-    if (status >= 500) this.logger.error(exception instanceof Error ? (exception.stack ?? exception.message) : String(exception));
+    // The route without its query, which can hold a share token.
+    const route = `${req.method} ${req.originalUrl.split('?')[0]}`;
+    if (body.code === 'DATABASE_BUSY') this.logger.warn(`${route}: the database stayed locked`);
+    else if (status >= 500) this.logger.error(`${route}: ${exception instanceof Error ? (exception.stack ?? exception.message) : String(exception)}`);
     if (res.headersSent) {
       res.end();
       return;
     }
+    if (body.code === 'DATABASE_BUSY') res.setHeader('Retry-After', '1');
     res.status(status).json(body);
   }
 }

@@ -12,6 +12,7 @@ import { CHART_KINDS, rolesOf } from '@paperclip/core/charts';
 import { COLUMN_TYPES } from '@paperclip/core/data';
 import { PROMPT_VARIANTS } from '@paperclip/core/exchange';
 import { KINDS, STATUSES } from '@paperclip/core/model';
+import { REPORT_REASONS } from '@paperclip/core/moderation';
 import { BUILT_IN_PROMPTS, PROMPT_ANSWERS, PROMPT_SCOPES, PROMPT_VARIABLES } from '@paperclip/core/prompts';
 import { AUDIENCES } from '@paperclip/core/publishing';
 import { DOCUMENT_TYPES, SOURCE_KINDS } from '@paperclip/core/sources';
@@ -110,6 +111,7 @@ const coreLabels = (): string[] => [
   ...BUILT_IN_PROMPTS.flatMap((p) => [p.name, p.help]),
   ...PROMPT_VARIANTS.flatMap((v) => [v.label, v.help]),
   ...AI_PROVIDERS.map((p) => p.label),
+  ...REPORT_REASONS.flatMap((r) => [r.label, r.help]),
 ];
 
 const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(',');

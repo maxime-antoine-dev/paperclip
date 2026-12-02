@@ -18,6 +18,8 @@ end of this page.
 | [`file-download.ts`](file-download.ts) | `FileDownload`, what a query returns for a file, and `sendFile`. |
 | [`ids.ts`](ids.ts) | `serverId(prefix)` (96 random bits), `secretToken()` (192 bits), `sha256`, `nowIso`. |
 | [`dto/`](dto) | `ErrorDto` and `OkDto`. |
+| [`http/rate-limiter.ts`](http/rate-limiter.ts) | `RateLimiter(max, windowMs)`, an in-memory count per key (lot 7): reports, emails per address. |
+| [`http/app-logger.ts`](http/app-logger.ts) | `AppLogger` (lot 7): Nest's logger without the start-up list of modules and routes, as JSON lines with `LOG_FORMAT=json`. |
 
 ## Rules
 
@@ -30,8 +32,10 @@ end of this page.
 - **Errors.** An `ApiError` keeps its code and sentence. Core's `OpError`, `SourceError`
   and `ImportError` become `INVALID_CHANGE`, `INVALID_SOURCE` and `INVALID_IMPORT` (400).
   Bad JSON is `INVALID_JSON`, a body over the limit `TOO_LARGE`, an unknown route
-  `NOT_FOUND`, any other 4xx `INVALID_REQUEST`. Anything else is a 500 `SERVER_ERROR`,
-  logged with its stack and never shown.
+  `NOT_FOUND`, any other 4xx `INVALID_REQUEST`. SQLite's `SQLITE_BUSY` (the lock waited
+  for too long, lot 7) is a 503 `DATABASE_BUSY` with `Retry-After: 1`, logged as a
+  warning. Anything else is a 500 `SERVER_ERROR`, logged with its stack and the method
+  and path (never the query string, which can hold a share token), and never shown.
   ([`filters/all-exceptions.filter.ts`](filters/all-exceptions.filter.ts))
 - **Same-origin writes.** A request under `/api/` other than `GET`, `HEAD` or `OPTIONS`,
   whose `Origin` header is not `APP_URL`'s origin, gets 403 `CROSS_SITE` before any route
@@ -45,7 +49,8 @@ end of this page.
 - **Who is asking.** The session middleware reads the Better Auth session once per
   `/api/` request into `req.sessionUser`. `@CurrentUser()` answers 401 `SIGN_IN_REQUIRED`
   when nobody is signed in. `@Viewer()` gives the user, or null, and the share token, from
-  the `x-share-token` header or `?share=`. Project roles are checked in the handlers, by
+  the `x-share-token` header or `?share=`. `@ClientIp()` (lot 7) gives the client's
+  address: the visitor's behind a trusted proxy, the socket's otherwise. Project roles are checked in the handlers, by
   `ProjectAccessService` ([projects](../projects/README.md)).
 - **Files.** `FileUpload` refuses a body whose `Content-Length` is over the limit plus
   1 MB before reading it, then stops reading once the file passes the limit (413
@@ -57,7 +62,9 @@ end of this page.
 [`../app.factory.ts`](../app.factory.ts) builds the HTTP app, the same for `main.ts`, the
 tests and the OpenAPI export. In order: the security headers, the same-origin check,
 Better Auth on `/api/auth/*`, the JSON body parser (10 MB), the session middleware, then
-Nest with the global prefix `api`, the exception filter and the pipes.
+Nest with the global prefix `api`, the exception filter and the pipes. With
+`TRUST_PROXY=true`, Express trusts one proxy (`trust proxy`, lot 7), so `req.ip` is the
+address that proxy saw.
 [`../openapi/`](../openapi) serves Swagger UI at `/api/docs` and writes `api/openapi.json`
 (`npm run openapi:export`; with `--check`, it fails when the file is stale).
 
@@ -76,3 +83,8 @@ settings side by side.
   tests, and are not in the README's table.
 - `MAX_DOCUMENT_MB` (lot 2, default 30) limits library documents, next to `MAX_UPLOAD_MB`
   (default 10) for images.
+- Lot 7's settings for a public server (`QUOTA_MB`, `MAX_USERS`, `ADMIN_EMAILS`,
+  `OPERATOR_NAME` and the terms, `LOG_FORMAT`, `BACKUP_DIR`, `BACKUP_KEEP`,
+  `PURGE_AFTER_DAYS`, `SOURCE_URL`) are explained in [docs/deploy.md](../../../docs/deploy.md).
+  `termsOf` decides whether the server asks for terms: only when `OPERATOR_NAME` or
+  `TERMS_URL` is set, so a private install asks nothing.

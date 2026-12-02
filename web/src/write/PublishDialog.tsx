@@ -119,7 +119,10 @@ export function PublishDialog({ open, onClose, projectId, status, checking, boar
               )}
             </section>
           )}
-          {pub && !live && pub.unpublishedAt && (
+          {pub?.removed && (
+            <p className="callout callout--warning">{t('The operator of this server removed this page after a report. It cannot be published again until they restore it.')}</p>
+          )}
+          {pub && !live && !pub.removed && pub.unpublishedAt && (
             <p className="muted">{t('Unpublished on {date}.', { date: day(pub.unpublishedAt) })} {canPublish ? t('Publishing again brings it back at the same address.') : ''}</p>
           )}
           {!pub && !canPublish && <p className="muted">{t('This piece is not published.')}</p>}
@@ -166,7 +169,7 @@ export function PublishDialog({ open, onClose, projectId, status, checking, boar
                   : waiting && <span className="sync"><Spinner label={t('Waiting')} /> {waiting}</span>}
                 <div className="grow" />
                 {live && <Button variant="danger" disabled={Boolean(busy)} onClick={() => void takeDown()}>{t('Unpublish')}</Button>}
-                <Button variant="primary" disabled={Boolean(busy) || Boolean(waiting) || audience === null} onClick={() => void go()}><Globe size={16} /> {live ? t('Publish again') : t('Publish')}</Button>
+                <Button variant="primary" disabled={Boolean(busy) || Boolean(waiting) || audience === null || Boolean(pub?.removed)} onClick={() => void go()}><Globe size={16} /> {live ? t('Publish again') : t('Publish')}</Button>
               </div>
             </>
           )}

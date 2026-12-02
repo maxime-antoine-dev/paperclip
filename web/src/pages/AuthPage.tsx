@@ -5,6 +5,8 @@ import { authClient, authError, useSession } from '../lib/session.tsx';
 import { t } from '../lib/i18n.ts';
 import { Button, Field, Logo, Spinner } from '../components/ui.tsx';
 import { oauthRequest } from './ConsentPage.tsx';
+import { legalLinks } from './LegalPage.tsx';
+import { acceptTerms } from '../server/account.ts';
 
 type Sent = null | { kind: 'link' | 'reset' | 'verify'; email: string };
 
@@ -20,6 +22,7 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [sent, setSent] = useState<Sent>(null);
+  const [accepted, setAccepted] = useState(false);
   // An AI app sent the person here to sign in (lot 3): once signed in, its request resumes,
   // and every way of signing in (a link, GitHub) comes back to this same address.
   const [oauth] = useState(() => oauthRequest(location.search));
@@ -53,10 +56,13 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
     e.preventDefault();
     run(async () => {
       if (mode === 'signup') {
+        if (config?.terms && !accepted) return t('Accept the terms of use and the privacy policy to create an account.');
         const r = await authClient.signUp.email({ email, password, name: name.trim() || email.split('@')[0], callbackURL });
         const err = authError(r);
         if (err) return err;
         if (config?.emailVerification) { setSent({ kind: 'verify', email }); return null; }
+        // Signed in at once: the acceptance is recorded now (lot 7). Otherwise the app asks after the first sign-in.
+        if (config?.terms) await acceptTerms(config.terms.version).catch(() => undefined);
       } else {
         const r = await authClient.signIn.email({ email, password, callbackURL });
         if (r.error?.status === 403) { setSent({ kind: 'verify', email }); return null; }
@@ -119,6 +125,12 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
               <input id="a-pass" type="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} required minLength={8}
                 value={password} onChange={(e) => setPassword(e.target.value)} />
             </Field>
+            {mode === 'signup' && config?.terms && (
+              <label className="auth__accept">
+                <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
+                <span>{t('I accept the')} <a href={legalLinks(config.terms).terms} target="_blank" rel="noopener">{t('terms of use')}</a> {t('and the')} <a href={legalLinks(config.terms).privacy} target="_blank" rel="noopener">{t('privacy policy')}</a>.</span>
+              </label>
+            )}
             {error && <p className="form-error" role="alert">{error}</p>}
             <Button type="submit" variant="primary" disabled={busy}>{mode === 'signin' ? t('Sign in') : t('Create account')}</Button>
             {mode === 'signin' && (

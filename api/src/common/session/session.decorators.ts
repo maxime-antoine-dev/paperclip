@@ -22,3 +22,12 @@ export const Viewer = createParamDecorator((_: unknown, ctx: ExecutionContext): 
   const req = ctx.switchToHttp().getRequest<Request>();
   return { user: req.sessionUser ?? null, shareToken: shareTokenOf(req) };
 });
+
+/**
+ * The visitor's address, for per-visitor limits: the connection's own, or behind a reverse
+ * proxy (TRUST_PROXY=true) the one the proxy put last in X-Forwarded-For.
+ */
+export const ClientIp = createParamDecorator((_: unknown, ctx: ExecutionContext): string => {
+  const req = ctx.switchToHttp().getRequest<Request>();
+  return req.ip ?? req.socket.remoteAddress ?? 'unknown';
+});

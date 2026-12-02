@@ -14,8 +14,8 @@ from the product owner, the others from the first brainstorm.
 
 ## How the lots depend on each other
 
-Build order: 10 in the middle of 2, then the rest of 2, then 3, then 8, then 4, then 9, then 5, then 6 (all done),
-then 7. "Leaves room for"
+Build order: 10 in the middle of 2, then the rest of 2, then 3, then 8, then 4, then 9, then 5, then 6,
+then 7 (all done). "Leaves room for"
 means the lot must not close the door on a later one. It does not mean building it.
 
 | Lot | Needs | Leaves room for |
@@ -28,7 +28,7 @@ means the lot must not close the door on a later one. It does not mean building 
 | 9 Publishing | 4 and 8; on the public server, lot 7's abuse tools | Lot 5: the *friends* audience on the same page and snapshot. Lot 7: abuse reports and removal by the operator. Embeds and charts that follow the text: the snapshot keeps each chart's settings and table by block. |
 | 5 Working together | 2 for source visibility, 9 for sharing articles | A commenter role and @mentions: comments keep their author and capsule. Email notifications: the activity is read from rows that keep who and when. Lot 7: presence and live events in a shared bus with several processes, quotas that follow a transferred project's `owner_id`, abuse limits for friend requests. Live co-editing: presence already says who is on which capsule. |
 | 6 Everyday comfort | 4 for the piece's language, 9 for the published page's words | More interface languages: one dictionary file each, checked by the same test. Undo across tabs: inverses are plain operations, computed by core. A read-only public board: the list and table views render without editing. |
-| 7 Public server | | Lot 9: abuse reports cover published pages. |
+| 7 Public server | 9 for the pages it lets readers report, 5 for quotas that follow `owner_id` | More than one server: quotas, reports, suspensions and terms are rows, and the in-memory limits all go through one `RateLimiter`. An error-reporting service: every error goes through one logger. Emailing friend requests: the per-address mail limit is there. Per-account AI limits, should the server ever pay for AI. |
 
 ## Lot 1: Foundation (done)
 
@@ -148,28 +148,22 @@ archiving projects, the accessibility pass, a read-only public board page, undo 
 not a board change, the server's messages in French, the piece's own words in the five
 other languages, and tags and dates in the import format.
 
-## Lot 7: The public server
+## Lot 7: The public server (done)
 
-paperclip is free: no plans, no billing. The public server runs on a machine the owner
-already rents for other projects. AI runs on each person's own access, so the server's
-only costs are disk space and email.
+What a free server open to strangers needs, on one machine the owner already rents: a
+storage quota per account, a cap on accounts and limits on the mail sign-up sends, a
+report link on every published page, an admin page to remove or restore pages and suspend
+accounts, terms of use and a privacy policy (built in, in English and French, or the
+operator's own) that everyone accepts, the app's Content-Security-Policy, the visitor's
+address behind the owner's proxy, quiet and JSON logs with a readiness check, backups
+that hard-link unchanged files, a purge of deleted projects, a landing page that links
+to the source, and a deployment guide ([docs/deploy.md](deploy.md)). Publishing to
+strangers is on by default now that the operator can answer for it. What was verified is
+in [STATUS.md](../STATUS.md).
 
-- **Deployment**: Docker Compose behind the server's existing reverse proxy, with a
-  deployment guide in the README.
-- **Protecting a shared server**: a storage quota per account, upload limits, limits on
-  sign-ups, and a way to report and remove abuse. Free still needs limits, because the
-  machine also runs other projects.
-- **Email delivery** for invitations and sign-in links: an SMTP provider.
-- **Terms of use and a privacy policy**, since strangers will create accounts. That
-  includes GDPR export (it exists) and deletion (it exists).
-- **An admin page**: users, storage, abuse reports.
-- **Operations**: Content-Security-Policy, error reporting, uptime checks, and automated
-  off-site backups.
-- **A simple landing page** that explains paperclip and links to the code.
-- **More than one server** (a shared event bus, Postgres as an option), only if one
-  machine stops being enough.
-- **A desktop app (Tauri)**, if the installed web app is not enough, for example to keep
-  projects as local files.
+Left out, with reasons (all in STATUS.md): deploying it on the owner's server (needs the
+go-ahead), more than one server and Postgres, a desktop app, an error-reporting service,
+emailing friend requests, and per-account limits on what the server fetches.
 
 ## Lot 8: Data and charts (done)
 
@@ -426,6 +420,33 @@ a log, and it has one), and Postgres (lot 7, with several servers).
     - **The piece has its own language**, apart from the interface's; a new project takes
       the interface's, and a French one starts with French topics. The server's messages
       stay English.
+
+  - **Lot 7, as built** (where it differs from the plan or settles it):
+    - **Publishing to strangers is on by default** (`PUBLISHING=off` turns it off): with
+      reports and removal, the operator can answer for what the server shows.
+    - **The quota counts what an account owns**, by `owner_id`, with no running total: a
+      few `sum()` queries before anything new is stored, never on edits. Deleted projects
+      do not count; the purge removes them after 30 days.
+    - **A removed page stays removed until the operator restores it**: its owner cannot
+      publish it again, and its snapshot is kept, so restoring brings the same page back.
+      Suspending an account removes its pages; lifting the suspension does not restore
+      them.
+    - **Terms only when the operator names themselves** (`OPERATOR_NAME`, or their own
+      `TERMS_URL`): a private install asks nothing. The built-in texts live in the web app
+      as whole paragraphs per language, not `t()` sentences, and are a starting point,
+      not legal advice. Acceptance is a row per version; the gate is the web app's.
+    - **Backups are folders, made by a CLI the operator runs from cron**: SQLite's online
+      backup, the three file folders and the secret, a manifest last; unchanged files are
+      hard links to the previous backup. Off-site copies are the operator's tool
+      (restic, rclone), not paperclip's. The API never backs up or purges on a timer.
+    - **No error-reporting service**: errors are logged, as JSON lines on request, and
+      `/api/health/ready` is the uptime check.
+    - **The mail limits are per address as well as per visitor**: 3 emails an hour to one
+      address per visitor asking, 20 in all, answered the same either way. A single cap
+      per address (the first plan) let anyone keep a person from their own sign-in link.
+    - **Admin needs a confirmed address, even without SMTP**: the operator signs in once
+      with the link printed in the log. Otherwise whoever signed up first with the
+      address would be admin.
 
 ## Open decisions
 
