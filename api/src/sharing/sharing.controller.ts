@@ -9,7 +9,8 @@ import { ResendInviteCommand } from './commands/resend-invite/resend-invite.comm
 import { RevokeInviteCommand } from './commands/revoke-invite/revoke-invite.command';
 import { SetLinkCommand } from './commands/set-link/set-link.command';
 import { SetMemberRoleCommand } from './commands/set-member-role/set-member-role.command';
-import { CreateInviteDto, SetLinkDto, SetRoleDto, SharingDto, SharingWithInviteLinkDto } from './dto/sharing.dto';
+import { TransferOwnershipCommand } from './commands/transfer-ownership/transfer-ownership.command';
+import { CreateInviteDto, SetLinkDto, SetRoleDto, SharingDto, SharingWithInviteLinkDto, TransferDto } from './dto/sharing.dto';
 import { GetSharingQuery } from './queries/get-sharing/get-sharing.query';
 import type { Sharing } from './sharing.types';
 
@@ -56,6 +57,14 @@ export class SharingController {
   @Patch('members/:userId')
   setRole(@Param('id') id: string, @Param('userId') userId: string, @Viewer() viewer: ViewerType, @Body() dto: SetRoleDto): Promise<Sharing> {
     return this.commands.execute(new SetMemberRoleCommand(id, viewer, userId, dto.role));
+  }
+
+  @ApiOperation({ summary: 'Make another member the owner; you become an editor (owner)' })
+  @ApiOkResponse({ type: SharingDto })
+  @Post('transfer')
+  @HttpCode(200)
+  transfer(@Param('id') id: string, @Viewer() viewer: ViewerType, @Body() dto: TransferDto): Promise<Sharing> {
+    return this.commands.execute(new TransferOwnershipCommand(id, viewer, dto.userId));
   }
 
   @ApiOperation({ summary: 'Remove a member (owner)' })

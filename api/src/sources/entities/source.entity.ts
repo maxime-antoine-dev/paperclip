@@ -73,6 +73,10 @@ export class SourceEntity {
   @Column('text', { name: 'file_hash', nullable: true })
   fileHash!: string | null;
 
+  /** Lot 5: the friend's name when this source was copied from their library; null otherwise. */
+  @Column('text', { name: 'copied_from', nullable: true })
+  copiedFrom!: string | null;
+
   @Column('text', { name: 'created_at' })
   createdAt!: string;
 

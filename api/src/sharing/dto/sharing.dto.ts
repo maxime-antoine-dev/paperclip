@@ -46,6 +46,10 @@ export class SetRoleDto {
   @ApiProperty({ enum: SHARED }) role!: string;
 }
 
+export class TransferDto {
+  @ApiProperty({ description: 'A member of the project: they become the owner, and you an editor.' }) userId!: string;
+}
+
 export class SetLinkDto {
   @ApiProperty({ enum: SHARED, nullable: true, description: 'null turns the link off.' }) role!: string | null;
 }

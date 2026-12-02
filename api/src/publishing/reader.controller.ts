@@ -3,6 +3,8 @@ import { QueryBus } from '@nestjs/cqrs';
 import { ApiOkResponse, ApiOperation, ApiProduces, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { type FileDownload, sendFile } from '../common/file-download';
+import { Viewer } from '../common/session/session.decorators';
+import type { Viewer as ViewerType } from '../common/session/session-user';
 import { GetPublishedFileQuery } from './queries/get-published-file/get-published-file.query';
 import { GetPublishedPageQuery } from './queries/get-published-page/get-published-page.query';
 
@@ -19,15 +21,17 @@ export class ReaderController {
   @ApiProduces('text/html')
   @ApiOkResponse({ description: 'The page.' })
   @Get(':ref')
-  async page(@Param('ref') ref: string, @Res() res: Response): Promise<void> {
-    sendFile(res, await this.queries.execute<GetPublishedPageQuery, FileDownload>(new GetPublishedPageQuery(ref)));
+  async page(@Param('ref') ref: string, @Viewer() viewer: ViewerType, @Res() res: Response): Promise<void> {
+    sendFile(res, await this.queries.execute<GetPublishedPageQuery, FileDownload>(new GetPublishedPageQuery(ref, viewer.user)));
   }
 
   @ApiOperation({ summary: 'A picture of a published piece' })
   @ApiProduces('image/*')
   @ApiOkResponse({ description: 'The picture.' })
   @Get(':id/:version/:name')
-  async file(@Param('id') id: string, @Param('version') version: string, @Param('name') name: string, @Res() res: Response): Promise<void> {
-    sendFile(res, await this.queries.execute<GetPublishedFileQuery, FileDownload>(new GetPublishedFileQuery(id, version, name)));
+  async file(
+    @Param('id') id: string, @Param('version') version: string, @Param('name') name: string, @Viewer() viewer: ViewerType, @Res() res: Response,
+  ): Promise<void> {
+    sendFile(res, await this.queries.execute<GetPublishedFileQuery, FileDownload>(new GetPublishedFileQuery(id, version, name, viewer.user)));
   }
 }

@@ -12,6 +12,8 @@ import { annexOf, sectionHeading, type Piece, type PieceBlock } from './writing.
 export const AUDIENCES = [
   { id: 'link', label: 'Anyone with the link', help: 'Search engines are asked not to list it.' },
   { id: 'public', label: 'Public', help: 'Search engines may list it, and link previews show it.' },
+  // Lot 5: the same page, for your friends only, signed in, with you named as the author.
+  { id: 'friends', label: 'Friends', help: 'Only your friends, signed in. It names you as the author.' },
 ] as const;
 export type Audience = (typeof AUDIENCES)[number]['id'];
 export const isAudience = (v: unknown): v is Audience => AUDIENCES.some((a) => a.id === v);

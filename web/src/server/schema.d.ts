@@ -193,6 +193,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/friends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your friends, the requests waiting on either side, and people you could ask */
+        get: operations["FriendsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/friends/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask someone to be your friend, by address or from your projects. If they asked you first, you are friends */
+        post: operations["FriendsController_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/friends/requests/{rid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Cancel a request you sent, or decline one sent to you */
+        delete: operations["FriendsController_cancel"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/friends/requests/{rid}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept a friend request sent to you */
+        post: operations["FriendsController_accept"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/friends/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** End a friendship, for both of you */
+        delete: operations["FriendsController_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -332,6 +417,23 @@ export interface paths {
         patch: operations["ProjectsController_rename"];
         trace?: never;
     };
+    "/api/projects/{id}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recent activity, newest first: board changes grouped by person and time, comments, members joining, publishing (viewer) */
+        get: operations["ActivityController_activity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{id}/chat": {
         parameters: {
             query?: never;
@@ -368,6 +470,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every comment of the project, oldest first (viewer) */
+        get: operations["CommentsController_list"];
+        put?: never;
+        /** Comment on a capsule (editor) */
+        post: operations["CommentsController_add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/comments/{cid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a comment: its author, or the owner */
+        delete: operations["CommentsController_remove"];
+        options?: never;
+        head?: never;
+        /** Change the text of your own comment */
+        patch: operations["CommentsController_edit"];
+        trace?: never;
+    };
+    "/api/projects/{id}/comments/{cid}/resolved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Mark a comment resolved, or open again (editor) */
+        put: operations["CommentsController_resolve"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{id}/events": {
         parameters: {
             query?: never;
@@ -375,7 +530,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Live events of a project (text/event-stream): version, meta, access, sources, deleted, ping */
+        /** Live events of a project (text/event-stream): hello, version, presence, meta, access, sources, comments, deleted, ping */
         get: operations["LiveEventsController_events"];
         put?: never;
         post?: never;
@@ -557,6 +712,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/presence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Say which capsule you have open, on one of your live streams (signed in) */
+        put: operations["PresenceController_set"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{id}/publication": {
         parameters: {
             query?: never;
@@ -627,6 +799,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make another member the owner; you become an editor (owner) */
+        post: operations["SharingController_transfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{id}/write": {
         parameters: {
             query?: never;
@@ -678,6 +867,23 @@ export interface paths {
         head?: never;
         /** Change one of your prompts */
         patch: operations["WritingController_update"];
+        trace?: never;
+    };
+    "/api/publications/friends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What your friends shared with friends, or published publicly, newest first */
+        get: operations["FriendArticlesController_friends"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/share/{token}": {
@@ -749,6 +955,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sources/friends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your friends' sources, except the ones they hide from friends: citations only (lot 5) */
+        get: operations["SourcesController_friends"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sources/{sid}": {
         parameters: {
             query?: never;
@@ -765,6 +988,23 @@ export interface paths {
         head?: never;
         /** Edit a source of your library */
         patch: operations["SourcesController_update"];
+        trace?: never;
+    };
+    "/api/sources/{sid}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Copy a friend's source into your library, noting whose it was. 200 instead of 201 when you have it already (lot 5) */
+        post: operations["SourcesController_copy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/sources/{sid}/file": {
@@ -793,11 +1033,44 @@ export interface components {
         AcceptedDto: {
             projectId: string;
         };
+        ActivityCapsuleDto: {
+            id: string;
+            title: string;
+        };
+        ActivityDto: {
+            /** @description Newest first, at most 150. */
+            items: components["schemas"]["ActivityItemDto"][];
+        };
+        ActivityItemDto: {
+            at: string;
+            /** @description At most three. */
+            capsules: components["schemas"]["ActivityCapsuleDto"][];
+            /** @enum {string} */
+            kind: "board" | "comment" | "joined" | "published";
+            /** @description How many more capsules it concerns. */
+            more: number;
+            /** @description The first change of a group of board changes; `at` otherwise. */
+            since: string;
+            /** @description What they did, as a sentence to show after their name. */
+            text: string;
+            who: components["schemas"]["ActivityWhoDto"];
+        };
+        ActivityWhoDto: {
+            /** @description An AI assistant made the change, on someone’s request. */
+            ai: boolean;
+            id: string | null;
+            name: string;
+        };
         ActorDto: {
             id: string;
             /** @enum {string} */
             kind: "user" | "ai";
             name: string;
+        };
+        AddCommentDto: {
+            /** @description At most 4000 characters, Markdown like the capsules. */
+            body: string;
+            capsuleId: string;
         };
         AddConnectionDto: {
             /** @description The API key. Not for Ollama. */
@@ -868,6 +1141,10 @@ export interface components {
             /** @description The version the client has. Its missing changes come back in `entries`. */
             since?: number | null;
         };
+        ArticleAuthorDto: {
+            id: string;
+            name: string;
+        };
         ChartAiDto: {
             /** @description What to change, in words. For "change". */
             ask?: string;
@@ -918,6 +1195,20 @@ export interface components {
             id: string;
             title: string;
         };
+        CommentDto: {
+            author: components["schemas"]["PersonDto"];
+            body: string;
+            capsuleId: string;
+            createdAt: string;
+            editedAt: string | null;
+            id: string;
+            resolvedAt: string | null;
+            resolvedBy: components["schemas"]["PersonDto"] | null;
+        };
+        CommentListDto: {
+            /** @description Oldest first. */
+            comments: components["schemas"]["CommentDto"][];
+        };
         ConnectedAppDto: {
             /** @description The OAuth client id the app registered with. */
             clientId: string;
@@ -962,12 +1253,15 @@ export interface components {
             /** Format: binary */
             file: string;
         };
+        EditCommentDto: {
+            body: string;
+        };
         ErrorDto: {
             /**
              * @description A stable code for clients to branch on.
              * @enum {string}
              */
-            code: "INVALID_JSON" | "INVALID_REQUEST" | "INVALID_CHANGE" | "INVALID_SOURCE" | "INVALID_IMPORT" | "INVALID_PROMPT" | "SIGN_IN_REQUIRED" | "CROSS_SITE" | "READ_ONLY" | "OWNER_ONLY" | "PUBLISHING_OFF" | "WRONG_ACCOUNT" | "EMAIL_NOT_VERIFIED" | "NOT_FOUND" | "PROJECT_NOT_FOUND" | "ALREADY_MEMBER" | "AI_NOT_CONNECTED" | "AI_KEY_UNREADABLE" | "AI_BUSY" | "PROPOSAL_CLOSED" | "PUBLISHING_BUSY" | "INVITE_CLOSED" | "TOO_LARGE" | "BOARD_FULL" | "UNSUPPORTED_FILE" | "AI_KEY_REFUSED" | "RATE_LIMITED" | "AI_RATE_LIMITED" | "SERVER_ERROR" | "AI_BAD_REQUEST" | "AI_UNAVAILABLE";
+            code: "INVALID_JSON" | "INVALID_REQUEST" | "INVALID_CHANGE" | "INVALID_SOURCE" | "INVALID_IMPORT" | "INVALID_PROMPT" | "SIGN_IN_REQUIRED" | "CROSS_SITE" | "READ_ONLY" | "OWNER_ONLY" | "NOT_AUTHOR" | "PUBLISHING_OFF" | "WRONG_ACCOUNT" | "EMAIL_NOT_VERIFIED" | "NOT_FOUND" | "PROJECT_NOT_FOUND" | "ALREADY_MEMBER" | "AI_NOT_CONNECTED" | "AI_KEY_UNREADABLE" | "AI_BUSY" | "PROPOSAL_CLOSED" | "PUBLISHING_BUSY" | "INVITE_CLOSED" | "TOO_LARGE" | "BOARD_FULL" | "UNSUPPORTED_FILE" | "AI_KEY_REFUSED" | "RATE_LIMITED" | "AI_RATE_LIMITED" | "SERVER_ERROR" | "AI_BAD_REQUEST" | "AI_UNAVAILABLE";
             /** @description A sentence for people. Clients show it, and never branch on it. */
             error: string;
         };
@@ -1005,6 +1299,65 @@ export interface components {
             model: string;
             /** @description What the reader of the answer noticed (an unknown kind, a year that is not one...). */
             notes: string[];
+        };
+        FriendArticleDto: {
+            /** @enum {string} */
+            audience: "public" | "friends";
+            author: components["schemas"]["ArticleAuthorDto"];
+            description: string;
+            /** @description Reading time, in minutes. */
+            minutes: number;
+            publishedAt: string;
+            title: string;
+            updatedAt: string;
+            url: string;
+        };
+        FriendArticlesDto: {
+            /** @description Newest first, at most 100. */
+            articles: components["schemas"]["FriendArticleDto"][];
+        };
+        FriendDto: {
+            email: string;
+            id: string;
+            name: string;
+            since: string;
+        };
+        FriendRequestDto: {
+            /** @description Their address. The answer is the same whether it has an account or not. */
+            email?: string;
+            /** @description Or someone you share a project with (from `suggestions`). */
+            userId?: string;
+        };
+        FriendSourceDto: {
+            accessed: string;
+            authors: string[];
+            createdAt: string;
+            doi: string;
+            id: string;
+            isbn: string;
+            /** @enum {string} */
+            kind: "article" | "news" | "book" | "chapter" | "report" | "statistics" | "web" | "video" | "audio" | "interview" | "official" | "social" | "image" | "thesis" | "other";
+            kindUnsure: boolean;
+            owner: components["schemas"]["SourceOwnerDto"];
+            pages: string;
+            publishedIn: string;
+            publisher: string;
+            tags: string[];
+            title: string;
+            updatedAt: string;
+            url: string;
+            year: number | null;
+        };
+        FriendSourcesDto: {
+            /** @description Newest first. */
+            sources: components["schemas"]["FriendSourceDto"][];
+        };
+        FriendsDto: {
+            friends: components["schemas"]["FriendDto"][];
+            incoming: components["schemas"]["IncomingRequestDto"][];
+            outgoing: components["schemas"]["OutgoingRequestDto"][];
+            /** @description People you share a project with, not friends, with no request either way. */
+            suggestions: components["schemas"]["PersonDto"][];
         };
         ImageFormDto: {
             /**
@@ -1056,6 +1409,11 @@ export interface components {
             key: string;
             title: string;
         };
+        IncomingRequestDto: {
+            createdAt: string;
+            from: components["schemas"]["PersonWithEmailDto"];
+            id: string;
+        };
         InviteDto: {
             createdAt: string;
             email: string;
@@ -1085,6 +1443,8 @@ export interface components {
             accessed: string;
             authors: string[];
             check: string;
+            /** @description Lot 5: the friend whose library it was copied from (their name then). Absent otherwise. */
+            copiedFrom?: string;
             createdAt: string;
             doi: string;
             file: components["schemas"]["SourceFileDto"] | null;
@@ -1168,6 +1528,12 @@ export interface components {
             reset?: boolean;
             version: number;
         };
+        OutgoingRequestDto: {
+            createdAt: string;
+            id: string;
+            /** @description The address you typed, or the name of the person you asked from a project. */
+            to: string;
+        };
         OwnerDto: {
             email: string;
             name: string;
@@ -1176,6 +1542,19 @@ export interface components {
             email: string;
             id: string;
             name: string;
+        };
+        PersonWithEmailDto: {
+            email: string;
+            id: string;
+            name: string;
+        };
+        PresenceDto: {
+            /** @description The capsule you have open, or null. */
+            capsuleId: string | null;
+            /** @description The id the live stream gave in its `hello` event. */
+            connection: string;
+            /** @enum {string} */
+            view: "board" | "write";
         };
         PrivateSourceDto: {
             id: string;
@@ -1289,7 +1668,7 @@ export interface components {
         };
         PublicationDto: {
             /** @enum {string} */
-            audience: "link" | "public";
+            audience: "link" | "public" | "friends";
             /** @description False once unpublished: the address answers 410 until it is published again. */
             live: boolean;
             publishedAt: string;
@@ -1301,9 +1680,9 @@ export interface components {
             url: string;
         };
         PublicationStatusDto: {
-            /** @description You own the project and publishing is on. */
+            /** @description You own the project: you publish it (for friends at least, lot 5). */
             canPublish: boolean;
-            /** @description Publishing is on for this server (PUBLISHING=on). */
+            /** @description Publishing to strangers is on for this server (PUBLISHING=on): the link and public audiences. */
             enabled: boolean;
             /** @description Sources the piece cites that are hidden from friends: publishing shows their citation to everyone. Listed for the owner only. */
             privateSources: components["schemas"]["PrivateSourceDto"][];
@@ -1311,10 +1690,10 @@ export interface components {
         };
         PublishDto: {
             /**
-             * @description link: anyone with the address, not listed by search engines. public: listed.
+             * @description link: anyone with the address, not listed by search engines. public: listed. friends (lot 5): your friends, signed in.
              * @enum {string}
              */
-            audience: "link" | "public";
+            audience: "link" | "public" | "friends";
             /** @description The version of the board the charts were drawn from. The server publishes only from that version (else PUBLISHING_BUSY). */
             boardVersion: number;
             /** @description Each chart of the piece, drawn by the browser. */
@@ -1339,6 +1718,9 @@ export interface components {
         };
         RenameProjectDto: {
             title: string;
+        };
+        ResolveCommentDto: {
+            resolved: boolean;
         };
         SavePromptDto: {
             /**
@@ -1426,6 +1808,8 @@ export interface components {
             accessed: string;
             authors: string[];
             check: string;
+            /** @description Lot 5: the friend whose library it was copied from (their name then). Absent otherwise. */
+            copiedFrom?: string;
             createdAt: string;
             doi: string;
             file: components["schemas"]["SourceFileDto"] | null;
@@ -1499,6 +1883,10 @@ export interface components {
             toCheck: number;
             /** @description Topics on the board, counting the built-in "No topic". */
             topics: number;
+        };
+        TransferDto: {
+            /** @description A member of the project: they become the owner, and you an editor. */
+            userId: string;
         };
         UpdateConnectionDto: {
             /** @description true makes it the default. */
@@ -1861,6 +2249,111 @@ export interface operations {
             };
         };
     };
+    FriendsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FriendsDto"];
+                };
+            };
+        };
+    };
+    FriendsController_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FriendRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FriendsDto"];
+                };
+            };
+        };
+    };
+    FriendsController_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FriendsDto"];
+                };
+            };
+        };
+    };
+    FriendsController_accept: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FriendsDto"];
+                };
+            };
+        };
+    };
+    FriendsController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FriendsDto"];
+                };
+            };
+        };
+    };
     HealthController_health: {
         parameters: {
             query?: never;
@@ -2095,6 +2588,27 @@ export interface operations {
             };
         };
     };
+    ActivityController_activity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityDto"];
+                };
+            };
+        };
+    };
     ChatController_get: {
         parameters: {
             query?: never;
@@ -2183,6 +2697,126 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProposalResultDto"];
+                };
+            };
+        };
+    };
+    CommentsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentListDto"];
+                };
+            };
+        };
+    };
+    CommentsController_add: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddCommentDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentListDto"];
+                };
+            };
+        };
+    };
+    CommentsController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                cid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentListDto"];
+                };
+            };
+        };
+    };
+    CommentsController_edit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                cid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditCommentDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentListDto"];
+                };
+            };
+        };
+    };
+    CommentsController_resolve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                cid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveCommentDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentListDto"];
                 };
             };
         };
@@ -2489,6 +3123,31 @@ export interface operations {
             };
         };
     };
+    PresenceController_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PresenceDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkDto"];
+                };
+            };
+        };
+    };
     PublishingController_status: {
         parameters: {
             query?: never;
@@ -2619,6 +3278,31 @@ export interface operations {
             };
         };
     };
+    SharingController_transfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransferDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharingDto"];
+                };
+            };
+        };
+    };
     WriteController_run: {
         parameters: {
             query?: never;
@@ -2730,6 +3414,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PromptResultDto"];
+                };
+            };
+        };
+    };
+    FriendArticlesController_friends: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FriendArticlesDto"];
                 };
             };
         };
@@ -2853,6 +3556,25 @@ export interface operations {
             };
         };
     };
+    SourcesController_friends: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FriendSourcesDto"];
+                };
+            };
+        };
+    };
     SourcesController_remove: {
         parameters: {
             query?: never;
@@ -2895,6 +3617,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SourceResultDto"];
+                };
+            };
+        };
+    };
+    SourcesController_copy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description You had this source already. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddedSourceDto"];
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddedSourceDto"];
                 };
             };
         };

@@ -12,6 +12,7 @@ import { ProjectRoute, SharedLinkPage } from './pages/ProjectPage.tsx';
 import { InvitePage } from './pages/InvitePage.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
 import { LibraryPage } from './pages/LibraryPage.tsx';
+import { FriendsPage } from './pages/FriendsPage.tsx';
 import { ConsentPage } from './pages/ConsentPage.tsx';
 
 function Root() {
@@ -77,6 +78,7 @@ const router = createBrowserRouter([
       { path: '/invite/:token', element: <InvitePage /> },
       { path: '/settings', element: <RequireAuth><SettingsPage /></RequireAuth> },
       { path: '/library', element: <RequireAuth><LibraryPage /></RequireAuth> },
+      { path: '/friends', element: <RequireAuth><FriendsPage /></RequireAuth> },
       { path: '/consent', element: <RequireAuth><ConsentPage /></RequireAuth> },
       { path: '*', element: <NotFound /> },
     ],

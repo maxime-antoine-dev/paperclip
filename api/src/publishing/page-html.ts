@@ -18,6 +18,8 @@ export type PageContext = {
   audience: Audience;
   publishedAt: string;
   updatedAt: string;
+  /** Lot 5: the author's name, on a page for friends only; a page for strangers names nobody. */
+  author: string | null;
 };
 
 /** The address of a published piece. */
@@ -194,9 +196,18 @@ export function renderPage(snap: Snapshot, ctx: PageContext): string {
 
   return `${head(snap.title, meta, ctx)}<body class="reader-page"><main class="reader"><article class="piece piece--published">`
     + `<header class="reader__head"><h1 class="piece__title">${e(snap.title)}</h1>`
-    + `<p class="reader__meta">${readingMinutes(snap.words)} min read · Published ${dayOf(ctx.publishedAt)}${updated}</p></header>`
+    + `<p class="reader__meta">${ctx.author ? `By ${e(ctx.author)} · ` : ''}${readingMinutes(snap.words)} min read · Published ${dayOf(ctx.publishedAt)}${updated}</p></header>`
     + `${sections}${notes}${refs}${annex}</article>`
     + `<footer class="reader__foot">Published with <a href="${e(ctx.appUrl)}/">paperclip</a>.</footer></main></body></html>\n`;
+}
+
+/** A piece shared with friends, opened by someone not signed in (lot 5): sign in, then come back. */
+export function renderSignIn(path: string, ctx: Pick<PageContext, 'assets' | 'appUrl'>): string {
+  const back = `${ctx.appUrl}/signin?next=${encodeURIComponent(path)}`;
+  return `${head('Sign in to read this piece', '<meta name="robots" content="noindex">', ctx)}<body class="reader-page"><main class="reader"><article class="piece piece--published">`
+    + `<h1 class="piece__title">Sign in to read this piece</h1><p>Its author shared it with their friends on paperclip. `
+    + `<a href="${e(back)}">Sign in</a> to read it, if you are one of them.</p></article>`
+    + `<footer class="reader__foot"><a href="${e(ctx.appUrl)}/">paperclip</a></footer></main></body></html>\n`;
 }
 
 /** The page of an address that has nothing (404), or no longer has anything (410). */

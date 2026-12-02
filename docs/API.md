@@ -32,8 +32,10 @@ change always shows up in a pull request.
 - **Downloads.** An image never changes once uploaded, so it is cached for a year. A
   document can be replaced, so it carries an `ETag` and answers 304 when it matches.
 - **Published pages** (lot 9) are the one place the API answers with HTML: `/a/<id>-<slug>`
-  (served under `/api/a/`) is a page for anyone, and its 404 and 410 are pages too, not
-  JSON. See [the publishing module](../api/src/publishing/README.md).
+  (served under `/api/a/`) is a page, and its 401, 404 and 410 are pages too, not JSON. A
+  piece for friends (lot 5) answers 401 with a sign-in page to a signed-out visitor, and
+  404 to someone signed in who is neither the author's friend nor a member of the project. See
+  [the publishing module](../api/src/publishing/README.md).
 
 ## Errors
 
@@ -61,10 +63,11 @@ everything thrown into this shape. An unexpected error is logged on the server a
 | `CROSS_SITE` | 403 | A write came from another site. |
 | `READ_ONLY` | 403 | You can view this project but not change it. |
 | `OWNER_ONLY` | 403 | Only the project's owner can do this. |
-| `PUBLISHING_OFF` | 403 | Publishing is off on this server (lot 9): the operator has not set `PUBLISHING=on`. |
+| `NOT_AUTHOR` | 403 | Only the author of a comment can edit it (lot 5). |
+| `PUBLISHING_OFF` | 403 | Publishing at a link or publicly is off on this server (lot 9): the operator has not set `PUBLISHING=on`. A piece for friends (lot 5) publishes either way. |
 | `WRONG_ACCOUNT` | 403 | The invitation was sent to another email address than the one you are signed in with. |
-| `EMAIL_NOT_VERIFIED` | 403 | Accepting an invitation needs a confirmed email address (only when the server sends email). |
-| `NOT_FOUND` | 404 | No such route, image, document, source, invitation or link. |
+| `EMAIL_NOT_VERIFIED` | 403 | Accepting an invitation, or sending a friend request (lot 5), needs a confirmed email address (only when the server sends email). |
+| `NOT_FOUND` | 404 | No such route, image, document, source, invitation, link, friend request, comment or capsule, or no such person among the members of your projects. |
 | `PROJECT_NOT_FOUND` | 404 | The project does not exist, was deleted, or you have no access to it. |
 | `ALREADY_MEMBER` | 409 | The person you invite already has access. |
 | `AI_NOT_CONNECTED` | 409 | No AI connection to use (lot 3): connect one in settings, or the one named is gone. |
@@ -77,7 +80,7 @@ everything thrown into this shape. An unexpected error is logged on the server a
 | `BOARD_FULL` | 413 | The board reached its size limit (5 MB). |
 | `UNSUPPORTED_FILE` | 415 | Not an image type the board accepts (PNG, JPEG, GIF, WebP, AVIF; never SVG). |
 | `AI_KEY_REFUSED` | 422 | The AI provider refused the API key (when connecting it, or later). |
-| `RATE_LIMITED` | 429 | Too many invitations sent in the last hour (40 per person). |
+| `RATE_LIMITED` | 429 | Too many invitations sent in the last hour (40 per person), or 100 friend requests waiting for an answer (lot 5). |
 | `AI_RATE_LIMITED` | 429 | The AI provider says the key is over its rate or spending limit. |
 | `SERVER_ERROR` | 500 | Something unexpected went wrong. |
 | `AI_BAD_REQUEST` | 502 | The AI provider refused the request (a model the key cannot use, an answer it declined), or its answer could not be used (no chart that reads, for `POST /api/ai/chart`; no text for any of the blocks asked, for `POST /api/projects/:id/write`). |
@@ -99,7 +102,15 @@ is JSON:
 | `access` | `{ "type": "access" }` | Sharing changed. Reload, which may now answer 404. |
 | `sources` | `{ "type": "sources" }` | A source the project cites was edited or deleted (lot 2). |
 | `deleted` | `{ "type": "deleted" }` | The project was deleted. |
+| `hello` | `{ "type": "hello", "connection": "cx_..." }` | Sent first (lot 5): this stream's id, which `PUT /api/projects/:id/presence` names. |
+| `presence` | `{ "type": "presence", "people": [{ "id", "name", "capsuleId", "view" }] }` | Who else has the board open, and on which capsule (lot 5). Sent on every arrival, departure and move. One entry per person, however many tabs they have. |
+| `comments` | `{ "type": "comments" }` | A comment was added, edited, resolved or deleted (lot 5). Reload the comments. |
 | `ping` | empty | Every 25 seconds, to keep proxies from closing the stream. |
+
+`PUT /api/projects/:id/presence` with `{ "connection", "capsuleId", "view" }` says which
+capsule and which view (`board` or `write`) a signed-in member has open. It is kept in
+memory only, for as long as that stream is open: nothing about presence is stored.
+Anonymous link visitors see who is there but are never shown.
 
 ## The chat stream (lot 3)
 

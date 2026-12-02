@@ -10,7 +10,7 @@ paperclip is an API and a web app, with a single SQLite file. You can use the ho
 version or run your own.
 
 > Status: **lot 1 (foundation)**, **lot 2 (sources)**, **lot 3 (AI)**, **lot 8 (charts)**,
-> **lot 4 (writing)** and **lot 9 (publishing)** are done, and **lot 10** moved paperclip to an API and a web app. What is built, what is verified and what comes next
+> **lot 4 (writing)**, **lot 9 (publishing)** and **lot 5 (together)** are done, and **lot 10** moved paperclip to an API and a web app. What is built, what is verified and what comes next
 > are in [STATUS.md](STATUS.md). The feature roadmap is in [docs/brainstorm.md](docs/brainstorm.md).
 
 ## What it does today
@@ -26,7 +26,16 @@ version or run your own.
   kept and sent when the connection comes back.
 - **Sharing**: invite people by email as editors or viewers, or turn on a link. Anyone
   with a view link can read without an account, and an edit link lets signed-in people
-  edit. Turning a link off removes everyone who joined through it.
+  edit. Turning a link off removes everyone who joined through it. The owner can hand the
+  project to a member, and stays on as an editor.
+- **Working together**: see who else has the board open, and the capsule each one is on.
+  Comment on a capsule, with a count on its card that updates live; edit your comments,
+  resolve them, reopen them. **Activity** tells who added, changed, commented, joined and
+  published, and when.
+- **Friends**: ask someone by address, or among the people you share a project with. Friends
+  see each other's sources (except the ones marked **Hide from friends**, and never notes or
+  documents), add them to their own library in one click, and read the pieces published for
+  friends, listed on the Friends page.
 - **Source library**: one per account, across projects. A source has its citation
   (authors, year, where it was published, DOI, ISBN, link, pages), tags, a private note,
   a "to check" note and at most one document (PDF, image, Word, text, table, EPUB, audio).
@@ -72,9 +81,9 @@ version or run your own.
   Export to Word (with real footnotes), PDF or Markdown, laid out as the preset says: an
   annex of sources for an investigation, a script with timings and show notes for a
   podcast.
-- **Publish the piece online** (when the server allows it, `PUBLISHING=on`): the owner
-  publishes it at an address that never changes, for anyone with the link or listed by
-  search engines. Readers get a page made for reading, light or dark, with its notes and
+- **Publish the piece online**: the owner publishes it at an address that never changes,
+  for their friends, signed in (always), or, when the server allows it (`PUBLISHING=on`),
+  for anyone with the link or listed by search engines. Readers get a page made for reading, light or dark, with its notes and
   references, and charts that become interactive as they scroll by. Only what each chart
   draws is published, never the rest of the data. It is a copy: publish again to update
   it, or unpublish and the address says the piece is gone.
@@ -161,7 +170,7 @@ Every setting is optional. See [.env.example](.env.example) for details.
 | `OLLAMA_URL` | none | An Ollama server everyone on this paperclip may use (e.g. `http://localhost:11434`). Without it, Ollama is not offered. |
 | `ANTHROPIC_BASE_URL`, `OPENAI_BASE_URL`, `OPENROUTER_BASE_URL` | the providers' own | Send those providers' requests through a proxy or gateway. |
 | `MCP` | on | `off` turns off the MCP connector. It is on only when `APP_URL` is HTTPS (or `localhost`). |
-| `PUBLISHING` | off | `on` lets project owners publish their piece at a public address (`<APP_URL>/a/...`). Off by default: on a server open to strangers, anything published is yours to answer for. |
+| `PUBLISHING` | off | `on` lets project owners publish their piece at a public address (`<APP_URL>/a/...`), for anyone with the link or publicly. Off by default: on a server open to strangers, anything published is yours to answer for. Publishing for friends, who must sign in to read, works either way. |
 | `TRUST_PROXY` | `false` | Read the visitor's address from `X-Forwarded-For` (only behind a proxy). Docker Compose sets it, since the API sits behind the `web` container. |
 
 ## Importing an old board

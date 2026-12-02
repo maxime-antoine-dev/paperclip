@@ -1,16 +1,18 @@
 // The source library: every source of your account, grouped by kind, with search and filters
 // (year, project, tag, "to check"). Sources are added by hand, by import, or by bringing
-// files and links to a board.
+// files and links to a board. A switch shows your friends' sources too, or one friend's
+// (lot 5): read-only citations you can add to your own library.
 
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { Download, FileText, MoreHorizontal, Plus, Search, Upload } from 'lucide-react';
+import { Download, FileText, MoreHorizontal, Plus, Search, Upload, Users } from 'lucide-react';
 import {
-  SOURCE_KINDS, sourceHaystack, sourceTitle, type LibrarySource, type SourceKindId,
+  SOURCE_KINDS, duplicateIndex, findDuplicate, sourceHaystack, sourceTitle, type FriendSource, type LibrarySource, type SourceKindId,
 } from '@paperclip/core/sources';
 import { AppHeader } from '../components/AppHeader.tsx';
-import { Button, Menu, MenuItem, Spinner } from '../components/ui.tsx';
+import { Button, Menu, MenuItem, Spinner, useToast } from '../components/ui.tsx';
 import { errorText, NetworkError } from '../server/client.ts';
+import { copyFriendSource, useFriendSources, useFriends } from '../server/friends.ts';
 import { exportLibraryUrl, useLibrary } from '../server/library.ts';
 import { plural } from '../lib/format.ts';
 import { AddSourceDialog } from '../library/AddSourceDialog.tsx';
@@ -20,9 +22,13 @@ import { SourcePanel } from '../library/SourcePanel.tsx';
 
 type Filters = { kind: SourceKindId | null; q: string; year: string; project: string; tag: string; toCheck: boolean };
 const NO_FILTERS: Filters = { kind: null, q: '', year: '', project: '', tag: '', toCheck: false };
+/** A row: one of your sources, or a friend's (lot 5). */
+type Item = { mine: LibrarySource; theirs?: undefined } | { mine?: undefined; theirs: FriendSource };
+const sourceOf = (it: Item) => it.mine ?? it.theirs;
 
 export function LibraryPage() {
   const library = useLibrary();
+  const toast = useToast();
   const [params, setParams] = useSearchParams();
   const [f, setF] = useState<Filters>(NO_FILTERS);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -30,7 +36,31 @@ export function LibraryPage() {
   const sources = library.data ?? null;
   const openId = params.get('source');
   const open = sources?.find((s) => s.id === openId) ?? null;
-  const setOpen = (id: string | null) => setParams(id ? { source: id } : {}, { replace: Boolean(openId && id) });
+  // Whose sources (lot 5): yours, yours and your friends', or one friend's, kept in the address.
+  const friendList = useFriends().data?.friends ?? [];
+  const whose = friendList.length ? params.get('friend') ?? 'mine' : 'mine';
+  const friendSources = useFriendSources(whose !== 'mine');
+  const setParam = (key: 'source' | 'friend', value: string | null, replace = false) => setParams((p) => {
+    const n = new URLSearchParams(p);
+    if (value) n.set(key, value); else n.delete(key);
+    return n;
+  }, { replace });
+  const setOpen = (id: string | null) => setParam('source', id, Boolean(openId && id));
+  const items: Item[] | null = sources === null ? null : [
+    ...(whose === 'mine' || whose === 'all' ? sources.map((s) => ({ mine: s })) : []),
+    ...(whose === 'mine' ? [] : (friendSources.data ?? []).filter((s) => whose === 'all' || s.owner.id === whose).map((s) => ({ theirs: s }))),
+  ];
+  const mineIndex = useMemo(() => duplicateIndex(sources ?? []), [sources]);
+
+  async function copy(s: FriendSource) {
+    try {
+      const r = await copyFriendSource(s.id);
+      toast(r.reused ? 'You had this source already.' : `Added to your library, from ${s.owner.name}’s.`);
+      setOpen(r.source.id);
+    } catch (e) {
+      toast(errorText(e));
+    }
+  }
 
   const error = !library.error ? '' : library.error instanceof NetworkError
     ? 'Offline: showing the library saved on this device. Changes need a connection.' : errorText(library.error);
@@ -40,9 +70,10 @@ export function LibraryPage() {
     const years = new Set<number>();
     const projects = new Map<string, string>();
     const tags = new Set<string>();
-    for (const s of sources ?? []) {
+    for (const it of items ?? []) {
+      const s = sourceOf(it);
       if (s.year != null) years.add(s.year);
-      for (const p of s.projects) projects.set(p.id, p.title);
+      for (const p of it.mine?.projects ?? []) projects.set(p.id, p.title);
       for (const t of s.tags) tags.add(t);
     }
     return {
@@ -50,31 +81,32 @@ export function LibraryPage() {
       projects: [...projects].sort((a, b) => a[1].localeCompare(b[1])),
       tags: [...tags].sort((a, b) => a.localeCompare(b)),
     };
-  }, [sources]);
+  }, [items]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Every filter but the kind; the kind list counts what the other filters leave.
   const filtered = useMemo(() => {
     const words = f.q.toLowerCase().split(/\s+/).filter(Boolean);
-    return (sources ?? []).filter((s) => {
+    return (items ?? []).filter((it) => {
+      const s = sourceOf(it);
       if (f.year && String(s.year) !== f.year) return false;
-      if (f.project && !s.projects.some((p) => p.id === f.project)) return false;
+      if (f.project && !it.mine?.projects.some((p) => p.id === f.project)) return false;
       if (f.tag && !s.tags.includes(f.tag)) return false;
-      if (f.toCheck && !s.check) return false;
+      if (f.toCheck && !it.mine?.check) return false;
       if (words.length) {
         const hay = sourceHaystack(s);
         if (!words.every((w) => hay.includes(w))) return false;
       }
       return true;
     });
-  }, [sources, f.q, f.year, f.project, f.tag, f.toCheck]);
+  }, [items, f.q, f.year, f.project, f.tag, f.toCheck]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const counts = useMemo(() => {
     const m = new Map<SourceKindId, number>();
-    for (const s of filtered) m.set(s.kind, (m.get(s.kind) ?? 0) + 1);
+    for (const it of filtered) m.set(sourceOf(it).kind, (m.get(sourceOf(it).kind) ?? 0) + 1);
     return m;
   }, [filtered]);
-  const shown = f.kind ? filtered.filter((s) => s.kind === f.kind) : filtered;
-  const groups = SOURCE_KINDS.map((k) => ({ kind: k, items: shown.filter((s) => s.kind === k.id) })).filter((g) => g.items.length);
+  const shown = f.kind ? filtered.filter((it) => sourceOf(it).kind === f.kind) : filtered;
+  const groups = SOURCE_KINDS.map((k) => ({ kind: k, items: shown.filter((it) => sourceOf(it).kind === k.id) })).filter((g) => g.items.length);
   const toCheck = (sources ?? []).filter((s) => s.check).length;
   const filtering = f.q || f.year || f.project || f.tag || f.toCheck || f.kind;
 
@@ -90,7 +122,7 @@ export function LibraryPage() {
       <AppHeader />
       <main className="page page--library">
         <div className="page__head">
-          <h1>Library{sources ? <span className="page__count">{sources.length}</span> : null}</h1>
+          <h1>Library{items ? <span className="page__count">{items.length}</span> : null}</h1>
           <div className="row">
             <Button onClick={() => setDialog('import')}><Upload size={16} /> Import</Button>
             <Menu label="Export" icon={<Download size={18} />}>
@@ -110,7 +142,7 @@ export function LibraryPage() {
 
         {sources === null ? (
           <div className="center">{library.isError ? <p className="muted">The library could not be loaded.</p> : <Spinner />}</div>
-        ) : sources.length === 0 ? (
+        ) : sources.length === 0 && whose === 'mine' ? (
           <div className="empty">
             <h2>Your sources, in one place</h2>
             <p>
@@ -121,6 +153,7 @@ export function LibraryPage() {
             <div className="row">
               <Button variant="primary" onClick={() => setDialog('add')}><Plus size={16} /> Add a source</Button>
               <Button onClick={() => setDialog('import')}><Upload size={16} /> Import from a conversation</Button>
+              {friendList.length > 0 && <Button onClick={() => setParam('friend', 'all')}><Users size={16} /> Your friends’ sources</Button>}
             </div>
           </div>
         ) : (
@@ -139,6 +172,16 @@ export function LibraryPage() {
 
             <div className="library__main">
               <div className="library__filters">
+                {friendList.length > 0 && (
+                  <label className="library__whose">
+                    <Users size={16} aria-hidden="true" />
+                    <select className="input library__select" aria-label="Whose sources" value={whose} onChange={(e) => setParam('friend', e.target.value === 'mine' ? null : e.target.value, true)}>
+                      <option value="mine">Your sources</option>
+                      <option value="all">Yours and your friends’</option>
+                      {friendList.map((fr) => <option key={fr.id} value={fr.id}>{fr.name || fr.email}’s</option>)}
+                    </select>
+                  </label>
+                )}
                 <label className="search grow">
                   <Search size={16} aria-hidden="true" />
                   <span className="visually-hidden">Search sources</span>
@@ -178,15 +221,20 @@ export function LibraryPage() {
                 </div>
               )}
 
+              {whose !== 'mine' && friendSources.isLoading ? <div className="center"><Spinner label="Loading your friends’ sources" /></div> : null}
+              {whose !== 'mine' && friendSources.error ? <p className="form-error">{errorText(friendSources.error)}</p> : null}
               {groups.length === 0 ? (
-                <p className="muted library__none">No source matches.</p>
+                <p className="muted library__none">{whose !== 'mine' && whose !== 'all' && !friendSources.isLoading ? 'This friend shares no source with friends yet.' : 'No source matches.'}</p>
               ) : groups.map((g) => (
                 <section key={g.kind.id} className="library__group" aria-label={g.kind.label}>
                   {!f.kind && <h2 className="section-title">{g.kind.label} <span className="chip__n">{g.items.length}</span></h2>}
                   <ul className="source-list">
-                    {g.items.map((s) => (
-                      <SourceRow key={s.id} s={s} open={s.id === openId} selected={selected.has(s.id)}
-                        onToggle={() => toggle(s.id)} onOpen={() => setOpen(s.id)} />
+                    {g.items.map((it) => it.mine ? (
+                      <SourceRow key={it.mine.id} s={it.mine} open={it.mine.id === openId} selected={selected.has(it.mine.id)}
+                        onToggle={() => toggle(it.mine.id)} onOpen={() => setOpen(it.mine.id)} />
+                    ) : (
+                      <FriendSourceRow key={`f-${it.theirs.id}`} s={it.theirs} have={findDuplicate(it.theirs, mineIndex)}
+                        onCopy={() => void copy(it.theirs)} onOpenMine={(id) => setOpen(id)} />
                     ))}
                   </ul>
                 </section>
@@ -214,6 +262,7 @@ function SourceRow({ s, open, selected, onToggle, onOpen }: { s: LibrarySource; 
           {s.kindUnsure && <SourceKindTag kind={s.kind} unsure />}
           {s.file && <span className="pill"><FileText size={12} /> Document</span>}
           {s.check && <span className="pill pill--check">To check</span>}
+          {s.copiedFrom && <span className="pill" title="Copied from a friend’s library">From {s.copiedFrom}’s library</span>}
           {s.projects.length > 0 && <span className="pill">{plural(s.projects.length, 'project')}</span>}
           {s.tags.slice(0, 3).map((t) => <span key={t} className="pill">{t}</span>)}
         </span>
@@ -227,6 +276,26 @@ function SourceRow({ s, open, selected, onToggle, onOpen }: { s: LibrarySource; 
             </>
           )}
         </Menu>
+      </div>
+    </li>
+  );
+}
+
+/** A friend's source (lot 5): its citation, whose it is, and adding it to your library. */
+function FriendSourceRow({ s, have, onCopy, onOpenMine }: { s: FriendSource; have: LibrarySource | null; onCopy: () => void; onOpenMine: (id: string) => void }) {
+  return (
+    <li className="source-row source-row--friend">
+      <span className="source-row__check" aria-hidden="true" />
+      <div className="source-row__body">
+        <SourceLine s={s} link />
+        <span className="source-row__tags">
+          <span className="pill pill--friend"><Users size={12} /> {s.owner.name}’s</span>
+          {s.tags.slice(0, 3).map((t) => <span key={t} className="pill">{t}</span>)}
+        </span>
+      </div>
+      <div className="source-row__menu">
+        {have ? <Button size="sm" variant="ghost" onClick={() => onOpenMine(have.id)}>In your library</Button>
+          : <Button size="sm" onClick={onCopy}><Plus size={14} /> <span className="hide-sm">Add to my library</span></Button>}
       </div>
     </li>
   );

@@ -3,7 +3,7 @@
 // and when the block is left. A suggestion from the AI shows under it, to accept or reject.
 
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type RefObject } from 'react';
-import { ArrowDown, ArrowUp, Check, ExternalLink, GripVertical, Scissors, Sparkles, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, ExternalLink, GripVertical, MessageSquare, Scissors, Sparkles, X } from 'lucide-react';
 import { parseMarkdown, plainText } from '@paperclip/core/markdown';
 import { LIMITS, KINDS, newId, type Board } from '@paperclip/core/model';
 import type { Op } from '@paperclip/core/ops';
@@ -15,6 +15,7 @@ import { imageUrl } from '../lib/sync.ts';
 import type { AnySource } from '../server/library.ts';
 import { MarkdownBlocks, MarkdownLine } from './Markdown.tsx';
 import { CAPSULE_DRAG, moveBy } from './moves.ts';
+import { hereLabel, initials, useCapsuleMarks } from '../board/marks.ts';
 
 export type Suggestion = { kind: 'text' | 'check'; value: string; by: string };
 export type PromptChoice = { id: string; name: string; help: string; answers: 'text' | 'check' | 'chat' };
@@ -53,8 +54,12 @@ type Props = {
 };
 
 export function Block({ block, board, notes, projectId, share, canEdit, dispatch, source, via, suggestion, onSuggestion, prompts, onPrompt, busy, onOpen, dropBefore, onDragOver, onDrop }: Props) {
+  // Lot 5: open comments on its capsule, and who else has it open.
+  const marks = useCapsuleMarks();
   const toast = useToast();
   const c = block.capsule;
+  const comments = marks.comments.get(c.id) ?? 0;
+  const here = marks.here.get(c.id) ?? [];
   const editor = useRef<HTMLTextAreaElement>(null);
   const reset = useRef<((text: string) => void) | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -114,6 +119,12 @@ export function Block({ block, board, notes, projectId, share, canEdit, dispatch
           <KindBadge kind={c.type} />
           <button type="button" className="block__title" onClick={onOpen} title={`Open “${c.title}”`}>{c.title}</button>
           {c.check && <span className="mark mark--check" title={`To check: ${c.check}`}>!</span>}
+          {comments > 0 && (
+            <button type="button" className="block__comments" onClick={onOpen} title={`${comments} open comment${comments > 1 ? 's' : ''}: open the capsule`}>
+              <MessageSquare size={13} /> {comments}
+            </button>
+          )}
+          {here.length > 0 && <span className="capsule__here" title={hereLabel(here)}>{here.map(initials).join(' ')}</span>}
           <span className="block__words">{block.words ? `${block.words} words` : ''}</span>
         </div>
 

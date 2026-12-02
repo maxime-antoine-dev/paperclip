@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
-import { ArrowLeft, Check, CloudOff, Download, FilePlus, FolderInput, LayoutGrid, ListFilter, LogOut, MessageSquareQuote, MoreHorizontal, PenLine, Plus, Search, Share2, Sparkles, Trash2 } from 'lucide-react';
+import { ArrowLeft, Check, CloudOff, Download, FilePlus, FolderInput, History, LayoutGrid, ListFilter, LogOut, MessageSquareQuote, MoreHorizontal, PenLine, Plus, Search, Share2, Sparkles, Trash2 } from 'lucide-react';
 import { AppHeader } from '../components/AppHeader.tsx';
-import { Button, Dialog, Menu, MenuItem, Spinner, KindBadge, StatusSwatch, useToast } from '../components/ui.tsx';
+import { Avatar, Button, Dialog, Menu, MenuItem, Spinner, KindBadge, StatusSwatch, useToast } from '../components/ui.tsx';
 import { useSession } from '../lib/session.tsx';
 import { ProjectSync, type SyncSnapshot } from '../lib/sync.ts';
 import { client, unwrap, errorText, type Schemas } from '../server/client.ts';
@@ -21,6 +21,9 @@ import { ChartSourcesContext, type ChartSources } from '../charts/ChartThumb.tsx
 import { WriteView } from '../write/WriteView.tsx';
 import { INBOX, KINDS, STATUSES, newId, sourceIdsOf, type Capsule, type KindId, type StatusId } from '@paperclip/core/model';
 import { DOCUMENT_ACCEPT } from '@paperclip/core/sources';
+import { ActivityDialog } from '../board/ActivityDialog.tsx';
+import { CapsuleMarksContext, type CapsuleMarks } from '../board/marks.ts';
+import { openCounts, useComments } from '../server/comments.ts';
 
 export function ProjectRoute() {
   const { projectId } = useParams();
@@ -78,7 +81,7 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
   const setView = (v: 'board' | 'write') => setParams((p) => { const n = new URLSearchParams(p); if (v === 'write') n.set('view', 'write'); else n.delete('view'); return n; }, { replace: true });
   const [filters, setFilters] = useState<Filters>({ kinds: new Set(), statuses: new Set(), marks: new Set(), q: '' });
   const [showFilters, setShowFilters] = useState(false);
-  const [dialog, setDialog] = useState<null | 'share' | 'trash' | 'delete' | 'import'>(null);
+  const [dialog, setDialog] = useState<null | 'share' | 'trash' | 'delete' | 'import' | 'activity'>(null);
   const [dropTopic, setDropTopic] = useState<string | null>(null);
   const [bringing, setBringing] = useState<{ done: number; total: number } | null>(null);
   const filePicker = useRef<HTMLInputElement>(null);
@@ -105,6 +108,10 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
     sync.onSources = () => {
       void queryClient.invalidateQueries({ queryKey: keys.projectSourcesOf(projectId) });
       void queryClient.invalidateQueries({ queryKey: keys.libraries });
+    };
+    sync.onComments = () => {
+      void queryClient.invalidateQueries({ queryKey: keys.comments(projectId) });
+      void queryClient.invalidateQueries({ queryKey: keys.activity(projectId) });
     };
     sync.start();
     return () => sync.stop();
@@ -140,6 +147,17 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
 
   const canEdit = sync.canEdit;
   const dispatch = (op: Parameters<ProjectSync['dispatch']>[0]) => sync.dispatch(op);
+
+  // Lot 5: comments and presence. Everyone else on the board, and what each has open.
+  const comments = useComments(projectId, share);
+  const others = useMemo(() => snap.presence.filter((p) => p.id !== me?.id), [snap.presence, me?.id]);
+  const marks = useMemo<CapsuleMarks>(() => {
+    const here = new Map<string, string[]>();
+    for (const p of others) if (p.capsuleId) here.set(p.capsuleId, [...(here.get(p.capsuleId) ?? []), p.name]);
+    return { comments: openCounts(comments.data), here };
+  }, [comments.data, others]);
+  const focusId = panel && 'id' in panel ? panel.id : null;
+  useEffect(() => sync.setFocus(focusId, view), [sync, focusId, view]);
 
   const matches = useMemo(() => {
     const words = filters.q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -235,12 +253,21 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
 
   return (
     <ChartSourcesContext.Provider value={chartSources}>
+    <CapsuleMarksContext.Provider value={marks}>
       <AppHeader actions={project.role === 'owner' && (
         <Button size="sm" onClick={() => setDialog('share')}><Share2 size={15} /> <span className="hide-sm">Share</span></Button>
       )}>
         {me && <Link to="/" className="icon-btn back-link" aria-label="All projects"><ArrowLeft size={18} /></Link>}
         <ProjectTitle title={project.title} canEdit={canEdit} onRename={(t) => sync.rename(t).catch((e) => toast(errorText(e)))} />
         <SaveState snap={snap} />
+        {others.length > 0 && (
+          <span className="presence" aria-label={`Also here: ${others.map((p) => p.name).join(', ')}`}>
+            {others.slice(0, 5).map((p) => {
+              const open = p.capsuleId ? board.capsules.find((c) => c.id === p.capsuleId)?.title : null;
+              return <span key={p.id} title={`${p.name}: ${open ? `has “${open}” open` : p.view === 'write' ? 'writing' : 'on the board'}`}><Avatar name={p.name} size={26} /></span>;
+            })}
+          </span>
+        )}
       </AppHeader>
 
       {share && !me && (
@@ -293,6 +320,7 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
               <>
                 {canEdit && <MenuItem onClick={() => { close(); const id = newId('t'); const err = sync.dispatch({ op: 'addTopic', topic: { id, title: 'New topic' } }); if (err) toast(err); }}><FolderInput size={16} /> New topic</MenuItem>}
                 {canBring && !share && <MenuItem onClick={() => { close(); setDialog('import'); }}><MessageSquareQuote size={16} /> Import from a conversation</MenuItem>}
+                <MenuItem onClick={() => { close(); setDialog('activity'); }}><History size={16} /> Activity</MenuItem>
                 <MenuItem onClick={() => { close(); setDialog('trash'); }}><Trash2 size={16} /> Trash ({board.trash.length})</MenuItem>
                 <MenuItem onClick={() => { close(); location.href = `/api/projects/${projectId}/export${share ? `?share=${encodeURIComponent(share)}` : ''}`; }}><Download size={16} /> Export as JSON</MenuItem>
                 {me && project.role === 'owner' && <MenuItem onClick={() => { close(); setDialog('share'); }}><Share2 size={16} /> Share</MenuItem>}
@@ -344,7 +372,7 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
       {view === 'write' ? (
         <main className="write-page">
           <WriteView board={board} title={project.title} projectId={projectId} share={share} canEdit={canEdit}
-            canAsk={canEdit && Boolean(me) && !share} publishing={Boolean(config?.publishing)} member={Boolean(me) && !share}
+            canAsk={canEdit && Boolean(me) && !share} member={Boolean(me) && !share}
             owner={project.role === 'owner'} boardVersion={snap.version} pending={snap.pending} dispatch={dispatch} sources={sources}
             onOpen={(id) => setPanel({ mode: 'view', id })}
             onChat={(text) => { setPanel(null); setChat('open'); setChatDraft((d) => ({ text, n: (d?.n ?? 0) + 1 })); }}
@@ -368,7 +396,9 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
         <ChatPanel projectId={projectId} canEdit={canEdit} hidden={chat === 'hidden' || panel !== null} onClose={() => setChat('hidden')} draft={chatDraft} />
       )}
       <CapsulePanel state={panel} setState={setPanel} board={board} projectId={projectId} share={share} canEdit={canEdit} dispatch={dispatch}
-        sources={sources} library={library.data ?? []} signedIn={Boolean(me)} />
+        sources={sources} library={library.data ?? []} signedIn={Boolean(me)} meId={me?.id ?? null} owner={project.role === 'owner'} />
+      <ActivityDialog open={dialog === 'activity'} onClose={() => setDialog(null)} projectId={projectId} share={share}
+        onOpenCapsule={(id) => setPanel({ mode: 'view', id })} exists={(id) => board.capsules.some((c) => c.id === id)} />
       {canBring && !share && (
         <ImportDialog open={dialog === 'import'} onClose={() => setDialog(null)} board={board}
           defaultTarget={{ kind: 'project', projectId, topicId: INBOX }} />
@@ -384,6 +414,7 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
           <Button variant="danger-solid" onClick={remove}>{project.role === 'owner' ? 'Delete' : 'Leave'}</Button>
         </div>
       </Dialog>
+    </CapsuleMarksContext.Provider>
     </ChartSourcesContext.Provider>
   );
 }

@@ -6,6 +6,9 @@ import { AiMessageEntity } from '../ai/entities/ai-message.entity';
 import { AiProposalEntity } from '../ai/entities/ai-proposal.entity';
 import { UserEntity } from '../auth/entities/user.entity';
 import { OpLogEntryEntity } from '../board/entities/op-log-entry.entity';
+import { CommentEntity } from '../comments/entities/comment.entity';
+import { FriendRequestEntity } from '../friends/entities/friend-request.entity';
+import { FriendshipEntity } from '../friends/entities/friendship.entity';
 import { ProjectMemberEntity } from '../projects/entities/project-member.entity';
 import { ProjectEntity } from '../projects/entities/project.entity';
 import { PublicationEntity } from '../publishing/entities/publication.entity';
@@ -19,11 +22,12 @@ import { Baseline1796169600000 } from '../migrations/1796169600000-Baseline';
 import { AiChat1796256000000 } from '../migrations/1796256000000-AiChat';
 import { WritingPrompts1796342400000 } from '../migrations/1796342400000-WritingPrompts';
 import { Publications1796428800000 } from '../migrations/1796428800000-Publications';
+import { Together1796515200000 } from '../migrations/1796515200000-Together';
 
 export const ENTITIES = [
   UserEntity, ProjectEntity, ProjectMemberEntity, ShareLinkEntity, ProjectInviteEntity, OpLogEntryEntity,
   UploadEntity, SourceEntity, ProjectSourceEntity, AiConnectionEntity, AiMessageEntity, AiProposalEntity,
-  WritingPromptEntity, PublicationEntity,
+  WritingPromptEntity, PublicationEntity, FriendRequestEntity, FriendshipEntity, CommentEntity,
 ];
 
-export const MIGRATIONS = [Baseline1796169600000, AiChat1796256000000, WritingPrompts1796342400000, Publications1796428800000];
+export const MIGRATIONS = [Baseline1796169600000, AiChat1796256000000, WritingPrompts1796342400000, Publications1796428800000, Together1796515200000];

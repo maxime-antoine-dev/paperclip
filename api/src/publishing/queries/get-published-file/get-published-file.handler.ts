@@ -1,12 +1,11 @@
-import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { DataSource } from 'typeorm';
 import { ApiError } from '../../../common/api-error';
 import type { FileDownload } from '../../../common/file-download';
-import { CONFIG, type Config } from '../../../config/config';
 import { ProjectEntity } from '../../../projects/entities/project.entity';
 import { PublicationEntity } from '../../entities/publication.entity';
 import { FILE_TYPES, PublicationFilesService } from '../../publication-files.service';
+import { PublishingService } from '../../publishing.service';
 import { GetPublishedFileQuery } from './get-published-file.query';
 
 /**
@@ -17,17 +16,18 @@ import { GetPublishedFileQuery } from './get-published-file.query';
 @QueryHandler(GetPublishedFileQuery)
 export class GetPublishedFileHandler implements IQueryHandler<GetPublishedFileQuery, FileDownload> {
   constructor(
-    @Inject(CONFIG) private readonly config: Config,
     private readonly dataSource: DataSource,
     private readonly files: PublicationFilesService,
+    private readonly publishing: PublishingService,
   ) {}
 
-  async execute({ id, version, name }: GetPublishedFileQuery): Promise<FileDownload> {
+  async execute({ id, version, name, user }: GetPublishedFileQuery): Promise<FileDownload> {
     const missing = new ApiError('NOT_FOUND', 'No such picture.');
-    if (!this.config.publishing || !/^[a-z0-9]{12}$/.test(id) || !/^\d{1,9}$/.test(version)) throw missing;
+    if (!/^[a-z0-9]{12}$/.test(id) || !/^\d{1,9}$/.test(version)) throw missing;
     const row = await this.dataSource.manager.findOneBy(PublicationEntity, { id });
     const v = Number(version);
     if (!row || !row.snapshot || (v !== row.version && v !== row.version - 1)) throw missing;
+    if ((await this.publishing.readable(row, user)) !== 'yes') throw missing;
     const project = await this.dataSource.manager.findOneBy(ProjectEntity, { id: row.projectId });
     if (!project || project.deletedAt) throw missing;
     const body = await this.files.read(row.id, v, name);
@@ -37,7 +37,8 @@ export class GetPublishedFileHandler implements IQueryHandler<GetPublishedFileQu
       headers: {
         'Content-Type': FILE_TYPES[name.split('.').pop()!],
         // A version's files never change, but an unpublished piece's should not linger.
-        'Cache-Control': 'public, max-age=3600',
+        // Lot 5: a friends piece's pictures stay in the reader's own browser cache.
+        'Cache-Control': `${row.audience === 'friends' ? 'private' : 'public'}, max-age=3600`,
         ...(row.audience === 'public' ? {} : { 'X-Robots-Tag': 'noindex' }),
       },
       body,

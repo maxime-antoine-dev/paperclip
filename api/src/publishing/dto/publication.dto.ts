@@ -22,7 +22,7 @@ export type PublicationStatus = {
 
 class PublicationDto {
   @ApiProperty({ description: 'The public address: <APP_URL>/a/<id>-<slug>.' }) url!: string;
-  @ApiProperty({ enum: ['link', 'public'] }) audience!: string;
+  @ApiProperty({ enum: ['link', 'public', 'friends'] }) audience!: string;
   @ApiProperty({ description: 'False once unpublished: the address answers 410 until it is published again.' }) live!: boolean;
   @ApiProperty() publishedAt!: string;
   @ApiProperty() updatedAt!: string;
@@ -36,8 +36,8 @@ class PrivateSourceDto {
 }
 
 export class PublicationStatusDto {
-  @ApiProperty({ description: 'Publishing is on for this server (PUBLISHING=on).' }) enabled!: boolean;
-  @ApiProperty({ description: 'You own the project and publishing is on.' }) canPublish!: boolean;
+  @ApiProperty({ description: 'Publishing to strangers is on for this server (PUBLISHING=on): the link and public audiences.' }) enabled!: boolean;
+  @ApiProperty({ description: 'You own the project: you publish it (for friends at least, lot 5).' }) canPublish!: boolean;
   @ApiProperty({ type: PublicationDto, nullable: true }) publication!: PublicationDto | null;
   @ApiProperty({
     type: [PrivateSourceDto],
@@ -65,10 +65,30 @@ class PublishedChartDto {
 }
 
 export class PublishDto {
-  @ApiProperty({ enum: ['link', 'public'], description: 'link: anyone with the address, not listed by search engines. public: listed.' })
+  @ApiProperty({ enum: ['link', 'public', 'friends'], description: 'link: anyone with the address, not listed by search engines. public: listed. friends (lot 5): your friends, signed in.' })
   audience!: string;
   @ApiProperty({ type: [PublishedChartDto], description: 'Each chart of the piece, drawn by the browser.' })
   charts!: PublishedChartDto[];
   @ApiProperty({ description: 'The version of the board the charts were drawn from. The server publishes only from that version (else PUBLISHING_BUSY).' })
   boardVersion!: number;
+}
+
+export class ArticleAuthorDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() name!: string;
+}
+
+export class FriendArticleDto {
+  @ApiProperty() url!: string;
+  @ApiProperty() title!: string;
+  @ApiProperty() description!: string;
+  @ApiProperty({ type: ArticleAuthorDto }) author!: ArticleAuthorDto;
+  @ApiProperty({ enum: ['public', 'friends'] }) audience!: string;
+  @ApiProperty() publishedAt!: string;
+  @ApiProperty() updatedAt!: string;
+  @ApiProperty({ description: 'Reading time, in minutes.' }) minutes!: number;
+}
+
+export class FriendArticlesDto {
+  @ApiProperty({ type: [FriendArticleDto], description: 'Newest first, at most 100.' }) articles!: FriendArticleDto[];
 }

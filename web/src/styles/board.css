@@ -129,3 +129,23 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
   @keyframes sheet-in { from { transform: translateY(24px); opacity: 0; } }
   .history li { grid-template-columns: 1fr; gap: 0; }
 }
+
+/* Lot 5: comments and presence on a card, and the comments in a capsule's panel. */
+.capsule__social { display: inline-flex; align-items: center; gap: var(--space-1); margin-left: auto; font-size: var(--text-xs); color: var(--color-muted); }
+.capsule__comments { display: inline-flex; align-items: center; gap: 2px; }
+.capsule__here {
+  display: inline-flex; align-items: center; padding: 0 5px; height: 16px; border-radius: var(--radius-pill);
+  background: var(--color-accent); color: var(--color-accent-contrast); font-size: 10px; font-weight: 600; letter-spacing: 0.02em;
+}
+.comments h3 { display: flex; align-items: baseline; gap: var(--space-2); }
+.comments__list { list-style: none; margin: 0 0 var(--space-2); padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.comment { padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
+.comment.is-resolved { background: var(--color-surface-2); }
+.comment__head { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); }
+.comment__head .icon-btn { width: 26px; height: 26px; }
+.comment__body { font-size: var(--text-md); overflow-wrap: anywhere; }
+.comment__body p { margin: var(--space-1) 0 0; }
+.comment__edit { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-2); }
+.comment__resolved { margin: var(--space-1) 0 0; font-size: var(--text-xs); }
+.comments__new { display: flex; flex-direction: column; gap: var(--space-2); }
+.comments__hint { font-size: var(--text-xs); margin-right: auto; }

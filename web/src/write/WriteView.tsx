@@ -38,11 +38,10 @@ type Props = {
   /** Signed in, a member, on a project you can edit: the AI is offered. */
   canAsk: boolean;
   /**
-   * Publishing (lot 9): `publishing` when it is on, `member` when you are signed in and not
-   * on a share link (you see whether the piece is published), `owner` publishes. The board's
-   * version and its unsaved changes say whether the piece can be drawn for publishing yet.
+   * Publishing (lot 9): `member` when you are signed in and not on a share link (you see
+   * whether the piece is published), `owner` publishes (for friends at least, lot 5). The
+   * board's version and its unsaved changes say whether the piece can be drawn yet.
    */
-  publishing: boolean;
   member: boolean;
   owner: boolean;
   boardVersion: number;
@@ -58,7 +57,7 @@ type Props = {
 const FORMAT_LABEL: Record<ExportFormat, string> = { docx: 'Word (.docx)', pdf: 'PDF (print)', md: 'Markdown' };
 const FORMAT_ICON: Record<ExportFormat, typeof FileText> = { docx: FileText, pdf: Printer, md: Download };
 
-export function WriteView({ board, title, projectId, share, canEdit, canAsk, publishing, member, owner, boardVersion, pending: unsaved, dispatch, sources, onOpen, onChat, onBoard }: Props) {
+export function WriteView({ board, title, projectId, share, canEdit, canAsk, member, owner, boardVersion, pending: unsaved, dispatch, sources, onOpen, onChat, onBoard }: Props) {
   const toast = useToast();
   const navigate = useNavigate();
   const chartSources = useContext(ChartSourcesContext);
@@ -78,7 +77,7 @@ export function WriteView({ board, title, projectId, share, canEdit, canAsk, pub
   const piece = useMemo(() => assemblePiece(board, cites, { all: true }), [board, cites]);
   const preset = presetOf(piece.writing.preset);
   const custom = usePrompts(projectId, canAsk);
-  // Asked even with publishing off, so an owner can still take a published piece down.
+  // Asked whatever the server's PUBLISHING: the owner can always publish for friends (lot 5).
   const publication = usePublication(projectId, share, member);
   const live = Boolean(publication.data?.publication?.live);
   const choices = useMemo<Choice[]>(() => [
@@ -262,7 +261,7 @@ export function WriteView({ board, title, projectId, share, canEdit, canAsk, pub
               return <MenuItem key={f} onClick={() => { close(); void exportAs(f); }}><Icon size={16} /> {FORMAT_LABEL[f]}</MenuItem>;
             })}
           </Menu>
-          {member && ((publishing && owner) || live) && (
+          {member && (owner || live) && (
             <Button variant={live ? 'default' : 'primary'} onClick={() => { setDialog('publish'); void publication.refetch(); }} title={live ? 'Where it is published' : 'Publish the piece at a public address'}>
               <Globe size={16} /> <span className="hide-sm">{live ? (publication.data?.publication?.stale && owner ? 'Published · changed' : 'Published') : 'Publish'}</span>
             </Button>
@@ -327,7 +326,7 @@ export function WriteView({ board, title, projectId, share, canEdit, canAsk, pub
       {canAsk && <PromptsDialog open={dialog === 'prompts'} onClose={() => setDialog(null)} projectId={projectId} canShare={canEdit} builtIn={BUILT_IN_PROMPTS} custom={custom.data ?? []} />}
       {printing && <PrintPiece piece={printing.piece} title={title} figures={printing.figures} onDone={() => setPrinting(null)} />}
       {member && (
-        <PublishDialog open={dialog === 'publish'} onClose={() => setDialog(null)} projectId={projectId} owner={owner} status={publication.data}
+        <PublishDialog open={dialog === 'publish'} onClose={() => setDialog(null)} projectId={projectId} status={publication.data}
           checking={publication.isFetching} boardVersion={boardVersion} pending={unsaved}
           charts={() => { const ctx = exportContext(); return publishedCharts(exportedPiece(ctx), ctx); }} />
       )}

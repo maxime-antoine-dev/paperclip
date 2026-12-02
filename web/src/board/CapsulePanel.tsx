@@ -17,6 +17,7 @@ import type { Chart } from '@paperclip/core/charts';
 import { CitedChart } from '../charts/CitedChart.tsx';
 import { GraphMaker } from '../charts/GraphMaker.tsx';
 import { isDataSource, type Via } from '../charts/dataset.ts';
+import { CapsuleComments } from './Comments.tsx';
 
 export type PanelState = null | { mode: 'view' | 'edit'; id: string } | { mode: 'add'; topic: string };
 
@@ -32,6 +33,9 @@ type Props = {
   sources: Map<string, AnySource>;
   library: LibrarySource[];
   signedIn: boolean;
+  /** Lot 5: who you are (null signed out) and whether you own the project, for comments. */
+  meId: string | null;
+  owner: boolean;
 };
 
 export function CapsulePanel(props: Props) {
@@ -66,7 +70,7 @@ export function CapsulePanel(props: Props) {
   );
 }
 
-function View({ c, board, projectId, share, canEdit, dispatch, setState, sources, library, signedIn }: Props & { c: Capsule }) {
+function View({ c, board, projectId, share, canEdit, dispatch, setState, sources, library, signedIn, meId, owner }: Props & { c: Capsule }) {
   const toast = useToast();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [making, setMaking] = useState(false);
@@ -208,6 +212,8 @@ function View({ c, board, projectId, share, canEdit, dispatch, setState, sources
           )}
         </section>
       )}
+
+      <CapsuleComments projectId={projectId} share={share} capsuleId={c.id} canComment={canEdit && signedIn} meId={meId} owner={owner} />
 
       {c.history.length > 0 && (
         <section>

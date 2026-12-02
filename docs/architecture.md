@@ -27,7 +27,8 @@ stripping does not run). The web app is built by Vite.
 ### Modules, commands and queries
 
 Each domain module lives in `api/src/<module>/`: `projects`, `board`, `sharing`,
-`uploads`, `sources`, `exchange`, `accounts`, `ai`, `writing`, `publishing`, `mcp`, `auth`, `health`, plus
+`uploads`, `sources`, `exchange`, `accounts`, `ai`, `writing`, `publishing`, `friends`, `comments`,
+`activity`, `mcp`, `auth`, `health`, plus
 `live-events` and `mail`, which other modules use. Writes are **commands** and reads are **queries**
 ([`@nestjs/cqrs`](https://docs.nestjs.com/recipes/cqrs)), one folder per use case:
 
@@ -135,7 +136,9 @@ Limits on sizes and counts are in `LIMITS` (`core/src/model.ts`). A board is cap
 
 The board is a single document rather than rows because it is small, always loaded
 whole, and changed by small operations. Sources are rows, because they are shared across
-projects.
+projects. Comments (lot 5) are rows too, `comment`, pointing at a capsule by its id: they
+are talk about the board, not the board, so they stay out of its log and its exports.
+Friends are two tables, `friend_request` and `friendship`, one row per pair.
 
 ## Sync
 
@@ -165,6 +168,12 @@ The API holds the truth, and clients are optimistic.
 The last server board and the pending queue are kept in `localStorage`, so the app
 opens and accepts edits offline. They are sent when the connection comes back, with
 backoff between retries.
+
+**Presence** (lot 5) rides the same stream: it opens with `hello` and the stream's
+connection id, the app says which capsule and view it has open with
+`PUT /api/projects/:id/presence`, and every change sends `presence`, who else is there,
+to the room. It lives in memory with the streams and is never stored. Comments changing
+send `comments`, and the app refetches them.
 
 Conflicts resolve as last-writer-wins per field, in server order. That is enough for a
 board where people mostly touch different capsules. Rich-text co-editing, planned for
@@ -211,10 +220,18 @@ An invitation is bound to the invited email address. Only the account with that 
 can accept it, and when email delivery is configured, that address must be verified.
 Accepting an invitation never lowers an existing role.
 
-Only the owner manages sharing.
+Only the owner manages sharing. The owner can hand the project to a member (lot 5): the
+member becomes the owner, the owner an editor, and the published piece follows.
 
 People in a project see the sources its capsules cite, without the owner's private
 notes. A capsule may cite only your own sources, or ones its project already cites.
+
+**Friends** (lot 5) are a second, separate circle: two accounts that accepted each other.
+A friend sees your library's sources that are not hidden from friends (never the notes or
+the documents), can copy one into their own, and reads what you publish for friends.
+Friendship opens no project. A request by address never says whether the address has an
+account, and matches an account only once its address is confirmed. Everything a friend
+may see is checked against `friendship` on each request, so ending a friendship ends it.
 
 ## Auth
 
@@ -298,8 +315,12 @@ Lot 8 puts charts on capsules, drawn in the browser from a dataset the capsule c
 
 ## Publishing
 
-Lot 9 publishes a project's piece at `<APP_URL>/a/<id>-<slug>`, readable by anyone, when
-the operator sets `PUBLISHING=on`:
+Lot 9 publishes a project's piece at `<APP_URL>/a/<id>-<slug>`, readable by anyone with
+the link, or public, when the operator sets `PUBLISHING=on`. Lot 5 added a third audience,
+**friends**, which needs no setting: the page answers only the author's friends and the
+project's members, signed in (401 with a sign-in page otherwise, 404 to anyone else
+signed in), names the author,
+and is listed on their friends' Friends page.
 
 - **A snapshot, assembled by the server.** Publishing runs core's `assemblePiece` on the
   board and stores the result (core's `Snapshot`) on the `publication` row. Nothing on the
@@ -315,7 +336,7 @@ the operator sets `PUBLISHING=on`:
   data in a JSON island; the reader script swaps in the interactive chart, in the reader's
   light or dark theme.
 - **Its own headers**: a strict Content-Security-Policy, `noindex` unless the audience is
-  public, `no-cache` so unpublishing takes effect at once. Unpublished pages and deleted
+  public, `no-cache` so unpublishing takes effect at once (`private` too for friends). Unpublished pages and deleted
   projects answer 410. A version's files stay one publish longer, so a reader who opened
   the page just before still gets its pictures.
 
@@ -365,7 +386,7 @@ the operator sets `PUBLISHING=on`:
 These are deliberate. Each lifts when the need is real.
 
 - **One API process.** Live events go through an in-memory emitter
-  (`LiveEventsService`), and the invitation rate limit, the one-answer-at-a-time AI
+  (`LiveEventsService`), and presence, the invitation rate limit, the one-answer-at-a-time AI
   lock and the one-publish-at-a-time lock are in memory too. Running two
   instances needs a shared bus (Redis or Postgres `LISTEN`/`NOTIFY`) and a shared limiter.
 - **SQLite.** In WAL mode it takes far more traffic than a writing tool sees. Postgres

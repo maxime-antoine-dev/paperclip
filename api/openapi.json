@@ -12,6 +12,105 @@
         ],
         "type": "object"
       },
+      "ActivityCapsuleDto": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "type": "object"
+      },
+      "ActivityDto": {
+        "properties": {
+          "items": {
+            "description": "Newest first, at most 150.",
+            "items": {
+              "$ref": "#/components/schemas/ActivityItemDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "ActivityItemDto": {
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "capsules": {
+            "description": "At most three.",
+            "items": {
+              "$ref": "#/components/schemas/ActivityCapsuleDto"
+            },
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "board",
+              "comment",
+              "joined",
+              "published"
+            ],
+            "type": "string"
+          },
+          "more": {
+            "description": "How many more capsules it concerns.",
+            "type": "number"
+          },
+          "since": {
+            "description": "The first change of a group of board changes; `at` otherwise.",
+            "type": "string"
+          },
+          "text": {
+            "description": "What they did, as a sentence to show after their name.",
+            "type": "string"
+          },
+          "who": {
+            "$ref": "#/components/schemas/ActivityWhoDto"
+          }
+        },
+        "required": [
+          "kind",
+          "at",
+          "since",
+          "who",
+          "text",
+          "capsules",
+          "more"
+        ],
+        "type": "object"
+      },
+      "ActivityWhoDto": {
+        "properties": {
+          "ai": {
+            "description": "An AI assistant made the change, on someone’s request.",
+            "type": "boolean"
+          },
+          "id": {
+            "nullable": true,
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "ai"
+        ],
+        "type": "object"
+      },
       "ActorDto": {
         "properties": {
           "id": {
@@ -32,6 +131,22 @@
           "kind",
           "id",
           "name"
+        ],
+        "type": "object"
+      },
+      "AddCommentDto": {
+        "properties": {
+          "body": {
+            "description": "At most 4000 characters, Markdown like the capsules.",
+            "type": "string"
+          },
+          "capsuleId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "capsuleId",
+          "body"
         ],
         "type": "object"
       },
@@ -281,6 +396,21 @@
         ],
         "type": "object"
       },
+      "ArticleAuthorDto": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
       "ChartAiDto": {
         "properties": {
           "ask": {
@@ -432,6 +562,68 @@
         ],
         "type": "object"
       },
+      "CommentDto": {
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/PersonDto"
+          },
+          "body": {
+            "type": "string"
+          },
+          "capsuleId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "editedAt": {
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "resolvedAt": {
+            "nullable": true,
+            "type": "string"
+          },
+          "resolvedBy": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PersonDto"
+              }
+            ],
+            "nullable": true,
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "capsuleId",
+          "author",
+          "body",
+          "createdAt",
+          "editedAt",
+          "resolvedAt",
+          "resolvedBy"
+        ],
+        "type": "object"
+      },
+      "CommentListDto": {
+        "properties": {
+          "comments": {
+            "description": "Oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/CommentDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "comments"
+        ],
+        "type": "object"
+      },
       "ConnectedAppDto": {
         "properties": {
           "clientId": {
@@ -557,6 +749,17 @@
         ],
         "type": "object"
       },
+      "EditCommentDto": {
+        "properties": {
+          "body": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "type": "object"
+      },
       "ErrorDto": {
         "properties": {
           "code": {
@@ -572,6 +775,7 @@
               "CROSS_SITE",
               "READ_ONLY",
               "OWNER_ONLY",
+              "NOT_AUTHOR",
               "PUBLISHING_OFF",
               "WRONG_ACCOUNT",
               "EMAIL_NOT_VERIFIED",
@@ -751,6 +955,251 @@
         ],
         "type": "object"
       },
+      "FriendArticleDto": {
+        "properties": {
+          "audience": {
+            "enum": [
+              "public",
+              "friends"
+            ],
+            "type": "string"
+          },
+          "author": {
+            "$ref": "#/components/schemas/ArticleAuthorDto"
+          },
+          "description": {
+            "type": "string"
+          },
+          "minutes": {
+            "description": "Reading time, in minutes.",
+            "type": "number"
+          },
+          "publishedAt": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "title",
+          "description",
+          "author",
+          "audience",
+          "publishedAt",
+          "updatedAt",
+          "minutes"
+        ],
+        "type": "object"
+      },
+      "FriendArticlesDto": {
+        "properties": {
+          "articles": {
+            "description": "Newest first, at most 100.",
+            "items": {
+              "$ref": "#/components/schemas/FriendArticleDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "articles"
+        ],
+        "type": "object"
+      },
+      "FriendDto": {
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "since": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "since"
+        ],
+        "type": "object"
+      },
+      "FriendRequestDto": {
+        "properties": {
+          "email": {
+            "description": "Their address. The answer is the same whether it has an account or not.",
+            "type": "string"
+          },
+          "userId": {
+            "description": "Or someone you share a project with (from `suggestions`).",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "FriendSourceDto": {
+        "properties": {
+          "accessed": {
+            "type": "string"
+          },
+          "authors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "doi": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "isbn": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "article",
+              "news",
+              "book",
+              "chapter",
+              "report",
+              "statistics",
+              "web",
+              "video",
+              "audio",
+              "interview",
+              "official",
+              "social",
+              "image",
+              "thesis",
+              "other"
+            ],
+            "type": "string"
+          },
+          "kindUnsure": {
+            "type": "boolean"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/SourceOwnerDto"
+          },
+          "pages": {
+            "type": "string"
+          },
+          "publishedIn": {
+            "type": "string"
+          },
+          "publisher": {
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "year": {
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "kindUnsure",
+          "title",
+          "authors",
+          "year",
+          "publishedIn",
+          "publisher",
+          "doi",
+          "isbn",
+          "url",
+          "accessed",
+          "pages",
+          "tags",
+          "createdAt",
+          "updatedAt",
+          "owner"
+        ],
+        "type": "object"
+      },
+      "FriendSourcesDto": {
+        "properties": {
+          "sources": {
+            "description": "Newest first.",
+            "items": {
+              "$ref": "#/components/schemas/FriendSourceDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "sources"
+        ],
+        "type": "object"
+      },
+      "FriendsDto": {
+        "properties": {
+          "friends": {
+            "items": {
+              "$ref": "#/components/schemas/FriendDto"
+            },
+            "type": "array"
+          },
+          "incoming": {
+            "items": {
+              "$ref": "#/components/schemas/IncomingRequestDto"
+            },
+            "type": "array"
+          },
+          "outgoing": {
+            "items": {
+              "$ref": "#/components/schemas/OutgoingRequestDto"
+            },
+            "type": "array"
+          },
+          "suggestions": {
+            "description": "People you share a project with, not friends, with no request either way.",
+            "items": {
+              "$ref": "#/components/schemas/PersonDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "friends",
+          "incoming",
+          "outgoing",
+          "suggestions"
+        ],
+        "type": "object"
+      },
       "ImageFormDto": {
         "properties": {
           "file": {
@@ -892,6 +1341,25 @@
         ],
         "type": "object"
       },
+      "IncomingRequestDto": {
+        "properties": {
+          "createdAt": {
+            "type": "string"
+          },
+          "from": {
+            "$ref": "#/components/schemas/PersonWithEmailDto"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "from",
+          "createdAt"
+        ],
+        "type": "object"
+      },
       "InviteDto": {
         "properties": {
           "createdAt": {
@@ -1007,6 +1475,10 @@
             "type": "array"
           },
           "check": {
+            "type": "string"
+          },
+          "copiedFrom": {
+            "description": "Lot 5: the friend whose library it was copied from (their name then). Absent otherwise.",
             "type": "string"
           },
           "createdAt": {
@@ -1316,6 +1788,26 @@
         ],
         "type": "object"
       },
+      "OutgoingRequestDto": {
+        "properties": {
+          "createdAt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "to": {
+            "description": "The address you typed, or the name of the person you asked from a project.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "to",
+          "createdAt"
+        ],
+        "type": "object"
+      },
       "OwnerDto": {
         "properties": {
           "email": {
@@ -1347,6 +1839,51 @@
           "id",
           "name",
           "email"
+        ],
+        "type": "object"
+      },
+      "PersonWithEmailDto": {
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email"
+        ],
+        "type": "object"
+      },
+      "PresenceDto": {
+        "properties": {
+          "capsuleId": {
+            "description": "The capsule you have open, or null.",
+            "nullable": true,
+            "type": "string"
+          },
+          "connection": {
+            "description": "The id the live stream gave in its `hello` event.",
+            "type": "string"
+          },
+          "view": {
+            "enum": [
+              "board",
+              "write"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "connection",
+          "capsuleId",
+          "view"
         ],
         "type": "object"
       },
@@ -1819,7 +2356,8 @@
           "audience": {
             "enum": [
               "link",
-              "public"
+              "public",
+              "friends"
             ],
             "type": "string"
           },
@@ -1860,11 +2398,11 @@
       "PublicationStatusDto": {
         "properties": {
           "canPublish": {
-            "description": "You own the project and publishing is on.",
+            "description": "You own the project: you publish it (for friends at least, lot 5).",
             "type": "boolean"
           },
           "enabled": {
-            "description": "Publishing is on for this server (PUBLISHING=on).",
+            "description": "Publishing to strangers is on for this server (PUBLISHING=on): the link and public audiences.",
             "type": "boolean"
           },
           "privateSources": {
@@ -1895,10 +2433,11 @@
       "PublishDto": {
         "properties": {
           "audience": {
-            "description": "link: anyone with the address, not listed by search engines. public: listed.",
+            "description": "link: anyone with the address, not listed by search engines. public: listed. friends (lot 5): your friends, signed in.",
             "enum": [
               "link",
-              "public"
+              "public",
+              "friends"
             ],
             "type": "string"
           },
@@ -1999,6 +2538,17 @@
         },
         "required": [
           "title"
+        ],
+        "type": "object"
+      },
+      "ResolveCommentDto": {
+        "properties": {
+          "resolved": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "resolved"
         ],
         "type": "object"
       },
@@ -2310,6 +2860,10 @@
           "check": {
             "type": "string"
           },
+          "copiedFrom": {
+            "description": "Lot 5: the friend whose library it was copied from (their name then). Absent otherwise.",
+            "type": "string"
+          },
           "createdAt": {
             "type": "string"
           },
@@ -2602,6 +3156,18 @@
           "byStatus",
           "toCheck",
           "aiWaiting"
+        ],
+        "type": "object"
+      },
+      "TransferDto": {
+        "properties": {
+          "userId": {
+            "description": "A member of the project: they become the owner, and you an editor.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId"
         ],
         "type": "object"
       },
@@ -3236,6 +3802,153 @@
         ]
       }
     },
+    "/api/friends": {
+      "get": {
+        "operationId": "FriendsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendsDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Your friends, the requests waiting on either side, and people you could ask",
+        "tags": [
+          "Friends"
+        ]
+      }
+    },
+    "/api/friends/requests": {
+      "post": {
+        "operationId": "FriendsController_request",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FriendRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendsDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Ask someone to be your friend, by address or from your projects. If they asked you first, you are friends",
+        "tags": [
+          "Friends"
+        ]
+      }
+    },
+    "/api/friends/requests/{rid}": {
+      "delete": {
+        "operationId": "FriendsController_cancel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendsDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Cancel a request you sent, or decline one sent to you",
+        "tags": [
+          "Friends"
+        ]
+      }
+    },
+    "/api/friends/requests/{rid}/accept": {
+      "post": {
+        "operationId": "FriendsController_accept",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendsDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Accept a friend request sent to you",
+        "tags": [
+          "Friends"
+        ]
+      }
+    },
+    "/api/friends/{userId}": {
+      "delete": {
+        "operationId": "FriendsController_remove",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendsDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "End a friendship, for both of you",
+        "tags": [
+          "Friends"
+        ]
+      }
+    },
     "/api/health": {
       "get": {
         "operationId": "HealthController_health",
@@ -3548,6 +4261,37 @@
         ]
       }
     },
+    "/api/projects/{id}/activity": {
+      "get": {
+        "operationId": "ActivityController_activity",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Recent activity, newest first: board changes grouped by person and time, comments, members joining, publishing (viewer)",
+        "tags": [
+          "Activity"
+        ]
+      }
+    },
     "/api/projects/{id}/chat": {
       "delete": {
         "operationId": "ChatController_clear",
@@ -3689,6 +4433,211 @@
         ]
       }
     },
+    "/api/projects/{id}/comments": {
+      "get": {
+        "operationId": "CommentsController_list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentListDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Every comment of the project, oldest first (viewer)",
+        "tags": [
+          "Comments"
+        ]
+      },
+      "post": {
+        "operationId": "CommentsController_add",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddCommentDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentListDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Comment on a capsule (editor)",
+        "tags": [
+          "Comments"
+        ]
+      }
+    },
+    "/api/projects/{id}/comments/{cid}": {
+      "delete": {
+        "operationId": "CommentsController_remove",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "cid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentListDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Delete a comment: its author, or the owner",
+        "tags": [
+          "Comments"
+        ]
+      },
+      "patch": {
+        "operationId": "CommentsController_edit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "cid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditCommentDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentListDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Change the text of your own comment",
+        "tags": [
+          "Comments"
+        ]
+      }
+    },
+    "/api/projects/{id}/comments/{cid}/resolved": {
+      "put": {
+        "operationId": "CommentsController_resolve",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "cid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveCommentDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentListDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Mark a comment resolved, or open again (editor)",
+        "tags": [
+          "Comments"
+        ]
+      }
+    },
     "/api/projects/{id}/events": {
       "get": {
         "operationId": "LiveEventsController_events",
@@ -3707,7 +4656,7 @@
             "description": "An endless event stream."
           }
         },
-        "summary": "Live events of a project (text/event-stream): version, meta, access, sources, deleted, ping",
+        "summary": "Live events of a project (text/event-stream): hello, version, presence, meta, access, sources, comments, deleted, ping",
         "tags": [
           "Board"
         ]
@@ -4175,6 +5124,47 @@
         ]
       }
     },
+    "/api/projects/{id}/presence": {
+      "put": {
+        "operationId": "PresenceController_set",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PresenceDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Say which capsule you have open, on one of your live streams (signed in)",
+        "tags": [
+          "Board"
+        ]
+      }
+    },
     "/api/projects/{id}/publication": {
       "delete": {
         "operationId": "PublishingController_unpublish",
@@ -4368,6 +5358,47 @@
         ]
       }
     },
+    "/api/projects/{id}/transfer": {
+      "post": {
+        "operationId": "SharingController_transfer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharingDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Make another member the owner; you become an editor (owner)",
+        "tags": [
+          "Sharing"
+        ]
+      }
+    },
     "/api/projects/{id}/write": {
       "post": {
         "operationId": "WriteController_run",
@@ -4540,6 +5571,28 @@
         ]
       }
     },
+    "/api/publications/friends": {
+      "get": {
+        "operationId": "FriendArticlesController_friends",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendArticlesDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "What your friends shared with friends, or published publicly, newest first",
+        "tags": [
+          "Publishing"
+        ]
+      }
+    },
     "/api/share/{token}": {
       "get": {
         "operationId": "InvitationsController_shareLink",
@@ -4702,6 +5755,28 @@
         ]
       }
     },
+    "/api/sources/friends": {
+      "get": {
+        "operationId": "SourcesController_friends",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendSourcesDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Your friends' sources, except the ones they hide from friends: citations only (lot 5)",
+        "tags": [
+          "Sources"
+        ]
+      }
+    },
     "/api/sources/{sid}": {
       "delete": {
         "operationId": "SourcesController_remove",
@@ -4767,6 +5842,47 @@
           }
         },
         "summary": "Edit a source of your library",
+        "tags": [
+          "Sources"
+        ]
+      }
+    },
+    "/api/sources/{sid}/copy": {
+      "post": {
+        "operationId": "SourcesController_copy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddedSourceDto"
+                }
+              }
+            },
+            "description": "You had this source already."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddedSourceDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Copy a friend's source into your library, noting whose it was. 200 instead of 201 when you have it already (lot 5)",
         "tags": [
           "Sources"
         ]

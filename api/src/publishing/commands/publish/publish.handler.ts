@@ -65,9 +65,10 @@ export class PublishHandler implements ICommandHandler<PublishCommand, Publicati
   ) {}
 
   async execute({ projectId, user, body }: PublishCommand): Promise<PublicationStatus> {
-    if (!this.config.publishing) throw new ApiError('PUBLISHING_OFF', 'Publishing is off on this server.');
+    // A piece for friends (lot 5) reaches no stranger: it needs no PUBLISHING=on.
+    if (!this.config.publishing && body.audience !== 'friends') throw new ApiError('PUBLISHING_OFF', 'Publishing is off on this server: share it with your friends instead.');
     const { project } = await this.access.check(projectId, { user, shareToken: null }, 'owner');
-    if (!isAudience(body.audience)) throw new ApiError('INVALID_REQUEST', 'The audience is "link" or "public".');
+    if (!isAudience(body.audience)) throw new ApiError('INVALID_REQUEST', 'The audience is "link", "public" or "friends".');
     const audience = body.audience;
     if (!Number.isInteger(body.boardVersion)) throw new ApiError('INVALID_REQUEST', 'Say which version of the board the charts were drawn from (boardVersion).');
     const charts = sentCharts(body.charts);
@@ -135,6 +136,8 @@ export class PublishHandler implements ICommandHandler<PublishCommand, Publicati
           // deleted after this commits is unpublished by its event.
           const still = await m.findOneBy(ProjectEntity, { id: project.id });
           if (!still || still.deletedAt) throw new ApiError('PROJECT_NOT_FOUND', 'This project does not exist, or you do not have access to it.');
+          // A transfer committed while the charts were sent: the piece is no longer yours to publish.
+          if (still.ownerId !== user.id) throw new ApiError('OWNER_ONLY', 'Only the owner can do this.');
           if (existing) {
             const r = await m.createQueryBuilder().update(PublicationEntity).set(fields)
               .where('id = :id and version = :was', { id, was: existing.version }).execute();

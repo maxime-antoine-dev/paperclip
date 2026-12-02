@@ -11,8 +11,8 @@ board has its own sync engine. The board's rules come from [core](../core/README
 | Path | Holds |
 |---|---|
 | `main.tsx`, `app.tsx`, `index.html` | The entry point, then the routes and the providers (query client, session, toasts). |
-| [`pages/`](src/pages) | One file per page: projects, a project (and `/s/:token` share links), the library, sign-in and sign-up, password reset, invitation, settings, an AI app's consent (`/consent`), the new-project dialog. |
-| [`board/`](src/board) | The board, the capsule panel, the share dialog, the trash. |
+| [`pages/`](src/pages) | One file per page: projects, a project (and `/s/:token` share links), the library, friends (`/friends`, lot 5), sign-in and sign-up, password reset, invitation, settings, an AI app's consent (`/consent`), the new-project dialog. |
+| [`board/`](src/board) | The board, the capsule panel, the share dialog, the trash, and lot 5's comments (`Comments.tsx`), activity dialog and the marks on a card (`marks.ts`: comment counts and who has it open). |
 | [`library/`](src/library) | The source library's pieces (lot 2): the source form and panel, the add-source dialog, the source picker of the capsule form, the import dialog with its preview, and `documents.ts`, which turns files and links brought to a board into sources and capsules. |
 | [`charts/`](src/charts) | Charts (lot 8): the graph maker and its steps editor, the chart in the capsule panel (`ChartView`), the small picture on a card (`ChartThumb`), ECharts loaded on demand (`echarts.ts`), the chart theme read from the tokens, and `dataset.ts`, which fetches a source's document and reads it. |
 | [`write/`](src/write) | Redact mode (lot 4): the piece beside its outline (`WriteView`), one block per capsule with its text editor and suggestions (`Block`), moving blocks (`moves.ts`), the prompts and writing settings dialogs, the exports (`export.ts`) and the print view (`PrintPiece`), `Markdown.tsx`, which renders core's Markdown tree, and publishing (lot 9): the dialog (`PublishDialog`) and the charts it sends (`publish.ts`). |
@@ -20,7 +20,7 @@ board has its own sync engine. The board's rules come from [core](../core/README
 | [`ai/`](src/ai) | AI (lot 3): the chat panel of a board, the AI cards of the settings page (connections, connected apps), and **Fill in with AI** / **Fix with AI** in the source form. |
 | [`components/`](src/components) | Small building blocks (`ui.tsx`), the header, the kind and status icons. |
 | [`lib/`](src/lib) | The sync engine (`sync.ts`), the session (`session.tsx`), device storage that never throws (`storage.ts`), the service worker and install prompt, the theme, date and size formatting. |
-| [`server/`](src/server) | The typed API client (`client.ts`), the query client and its keys (`query-client.ts`), the generated `schema.d.ts`, and shared queries and calls: `projects.ts` (the project list, a board for a dialog) `library.ts` (your library, a project's sources, and every change to a source) and `ai.ts` (AI connections, the chat and its stream, connected apps, chart help) and `writing.ts` (prompts, and drafts and checks of the piece) and `publishing.ts` (whether the piece is published, publishing and unpublishing). |
+| [`server/`](src/server) | The typed API client (`client.ts`), the query client and its keys (`query-client.ts`), the generated `schema.d.ts`, and shared queries and calls: `projects.ts` (the project list, a board for a dialog) `library.ts` (your library, a project's sources, and every change to a source) and `ai.ts` (AI connections, the chat and its stream, connected apps, chart help) and `writing.ts` (prompts, and drafts and checks of the piece) and `publishing.ts` (whether the piece is published, publishing and unpublishing) and, for lot 5, `friends.ts` (friends, requests, friends' sources and articles), `comments.ts` and `activity.ts`. |
 | [`styles/`](src/styles) | `tokens.css`, then `base`, `ui`, `app`, `board`, `library`, `ai`, `charts` and `write`. |
 | [`public/`](src/public) | Icons, served at the site root. |
 
@@ -81,6 +81,11 @@ that starts on the page (a link or an image in a capsule) is ignored (`watchPage
 The project page also cancels drops elsewhere on the page, so a file dropped beside the
 board does not open in the browser. Import is offered to project members only: the API
 checks membership, not share links.
+
+Friends' sources (lot 5) come from `useFriendSources`, only while the **Whose sources**
+switch shows them (`?friend=all` or a friend's id, kept in the address). A row shows **Add
+to my library**, or **In your library** when core's `findDuplicate` finds it among yours;
+a copy says whose library it came from.
 
 In [`ShareDialog`](src/board/ShareDialog.tsx), every change goes through one mutation,
 `act(run, done)`, and answers with the whole sharing state, which replaces the cached one.
@@ -210,7 +215,13 @@ second copy of the text exists.
   gap, a replay that fails, or `reset` reloads the whole board.
 - Server-Sent Events: `version` pulls the missing entries, `meta` and `access` reload,
   `deleted` closes the board, and `sources` calls `onSources`, which the project page uses
-  to refetch the cited sources and your library.
+  to refetch the cited sources and your library. `comments` calls `onComments` (lot 5),
+  which refetches the comments and the activity.
+- Presence (lot 5): `hello` gives the stream's connection id, and `setFocus(capsuleId,
+  view)` sends which capsule and view are open (`PUT /presence`, sent again after each
+  reconnection; a failure is ignored). `presence` puts the people in the snapshot, and the
+  project page leaves you out of it for the avatars in its header and the initials on
+  cards.
 - Offline, it retries with a backoff from 2 to 60 seconds. A 403 or 404 on sending drops
   the queue and reloads.
 
@@ -229,6 +240,13 @@ Components and the other stylesheets use the tokens, never raw colours, so a des
 can swap the tokens.
 
 ## Lot notes
+
+- Lot 5 added the Friends page and its count in the header, the **Whose sources** switch of
+  the library, comments in the capsule panel and in redact mode's blocks, presence in the
+  header and on cards, the Activity dialog (project menu), **Make … the owner** in the share
+  dialog, and the friends audience of the publish dialog, offered even when the server does
+  not publish to strangers. A sign-in that returns to a published page (`/a/…`) loads it
+  from the server instead of the router.
 
 - Lot 4 added redact mode: the `write/` folder, **Board** / **Write** in the toolbar,
   `Menu`'s `text` and `disabled`, the chat's `draft`, `loadDocumentBytes` and

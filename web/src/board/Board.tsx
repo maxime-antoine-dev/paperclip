@@ -2,12 +2,13 @@
 // a finger drags it by its symbol (so the page still scrolls under a finger).
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, FilePlus, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, FilePlus, MessageSquare, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react';
 import { byOrder, INBOX, KINDS, STATUSES, type Board, type Capsule, type Topic } from '@paperclip/core/model';
 import type { Op } from '@paperclip/core/ops';
 import { StatusIcon } from '../components/icons.tsx';
 import { ChartThumb } from '../charts/ChartThumb.tsx';
 import { Button, IconButton, KindBadge, Menu, MenuItem } from '../components/ui.tsx';
+import { hereLabel, initials, useCapsuleMarks } from './marks.ts';
 
 type Target = { topic: string; before: string | null };
 
@@ -256,7 +257,13 @@ const KIND_LABEL = Object.fromEntries(KINDS.map((k) => [k.id, k.label]));
 const STATUS_LABEL = Object.fromEntries(STATUSES.map((s) => [s.id, s.label]));
 
 export function CapsuleChip({ c, dim, open, dragging, onOpen }: { c: Capsule; dim?: boolean; open?: boolean; dragging?: boolean; onOpen?: (id: string) => void }) {
-  const flags = [c.check && 'to check', c.aiRequest === 'waiting' && 'waiting for AI', c.optional && 'optional'].filter(Boolean);
+  const marks = useCapsuleMarks();
+  const comments = marks.comments.get(c.id) ?? 0;
+  const here = marks.here.get(c.id) ?? [];
+  const flags = [
+    c.check && 'to check', c.aiRequest === 'waiting' && 'waiting for AI', c.optional && 'optional',
+    comments && `${comments} open comment${comments > 1 ? 's' : ''}`, here.length && hereLabel(here),
+  ].filter(Boolean);
   return (
     <button type="button" data-id={c.id} data-status={c.status}
       className={['capsule', c.chart && 'has-chart', c.optional && 'is-optional', dim && 'is-dim', open && 'is-open', dragging && 'is-dragging'].filter(Boolean).join(' ')}
@@ -268,6 +275,12 @@ export function CapsuleChip({ c, dim, open, dragging, onOpen }: { c: Capsule; di
       {c.chart && <ChartThumb chart={c.chart} sourceId={c.sourceId} />}
       {c.check && <span className="mark mark--check capsule__mark" aria-hidden="true">!</span>}
       {c.aiRequest === 'waiting' && <span className="mark mark--ai capsule__mark capsule__mark--ai" aria-hidden="true" />}
+      {(comments > 0 || here.length > 0) && (
+        <span className="capsule__social" aria-hidden="true">
+          {comments > 0 && <span className="capsule__comments" title={`${comments} open comment${comments > 1 ? 's' : ''}`}><MessageSquare size={11} /> {comments}</span>}
+          {here.length > 0 && <span className="capsule__here" title={hereLabel(here)}>{here.map(initials).join(' ')}</span>}
+        </span>
+      )}
     </button>
   );
 }

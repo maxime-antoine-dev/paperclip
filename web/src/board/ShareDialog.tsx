@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Copy, Link2, Mail, Share2, X } from 'lucide-react';
+import { Copy, Crown, Link2, Mail, Share2, X } from 'lucide-react';
 import { client, unwrap, errorText, type Schemas } from '../server/client.ts';
 import { keys } from '../server/query-client.ts';
 import { ago } from '../lib/format.ts';
@@ -47,6 +47,21 @@ export function ShareDialog({ open, onClose, projectId, title }: { open: boolean
   const data = sharing.data;
   const busy = change.isPending;
   const error = change.error ? errorText(change.error) : sharing.error ? errorText(sharing.error) : '';
+
+  // Ownership transfer (lot 5): the dialog is the owner's, so it closes once you are not.
+  async function makeOwner(m: { userId: string; name: string; email: string }) {
+    const who = m.name || m.email;
+    if (!confirm(`Make ${who} the owner of “${title}”? You become an editor: only ${who} can then delete the project, manage sharing or publish it. Its published piece goes with it.`)) return;
+    try {
+      await unwrap(client.POST('/api/projects/{id}/transfer', { ...project, body: { userId: m.userId } }));
+      queries.removeQueries({ queryKey: keys.sharing(projectId) });
+      void queries.invalidateQueries({ queryKey: keys.projects });
+      toast(`${who} owns this project now.`);
+      onClose();
+    } catch (e) {
+      toast(errorText(e));
+    }
+  }
 
   function invite(e: FormEvent) {
     e.preventDefault();
@@ -106,6 +121,9 @@ export function ShareDialog({ open, onClose, projectId, title }: { open: boolean
                         <option value="editor">Can edit</option>
                         <option value="viewer">Can view</option>
                       </select>
+                      <IconButton label={`Make ${m.name || m.email} the owner`} disabled={busy} onClick={() => void makeOwner(m)}>
+                        <Crown size={16} />
+                      </IconButton>
                       <IconButton label={`Remove ${m.email}`} disabled={busy}
                         onClick={() => act(() => unwrap(client.DELETE('/api/projects/{id}/members/{userId}', member(m.userId))), `${m.email} no longer has access.`)}>
                         <X size={16} />

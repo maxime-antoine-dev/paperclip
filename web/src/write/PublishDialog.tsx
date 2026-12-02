@@ -1,7 +1,8 @@
 // Publishing the piece (lot 9). Its owner publishes a copy at a public address, chooses
 // who may find it, and publishes again to update it; members see whether it is published
 // and where. Readers get the text, the figures, and each chart with only the columns it
-// draws: the board, the notes and the rest of the data stay private.
+// draws: the board, the notes and the rest of the data stay private. Lot 5 adds the
+// friends audience, which works even when the server does not publish to strangers.
 
 import { useEffect, useState } from 'react';
 import { Copy, ExternalLink, Globe } from 'lucide-react';
@@ -15,8 +16,6 @@ type Props = {
   open: boolean;
   onClose: () => void;
   projectId: string;
-  /** You own the project: you publish it, or take it down when publishing was turned off. */
-  owner: boolean;
   status: PublicationStatus | undefined;
   /** True while the status is being fetched again: what it says may be out of date. */
   checking: boolean;
@@ -29,7 +28,7 @@ type Props = {
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
 
-export function PublishDialog({ open, onClose, projectId, owner, status, checking, boardVersion, pending, charts }: Props) {
+export function PublishDialog({ open, onClose, projectId, status, checking, boardVersion, pending, charts }: Props) {
   const toast = useToast();
   const pub = status?.publication ?? null;
   const live = Boolean(pub?.live);
@@ -47,9 +46,13 @@ export function PublishDialog({ open, onClose, projectId, owner, status, checkin
     setFailed([]);
     setWithoutStill(0);
   }, [open]);
+  // Without publishing to strangers on this server, only friends can be chosen.
+  const offered = (a: Audience) => a === 'friends' || Boolean(status?.enabled);
   useEffect(() => {
-    if (open && audience === null && status && !checking) setAudience((pub?.audience as Audience | undefined) ?? 'link');
-  }, [open, audience, status, checking, pub?.audience]);
+    if (!open || audience !== null || !status || checking) return;
+    const was = pub?.audience as Audience | undefined;
+    setAudience(was && offered(was) ? was : status.enabled ? 'link' : 'friends');
+  }, [open, audience, status, checking, pub?.audience]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function go() {
     if (!audience) return;
@@ -86,7 +89,6 @@ export function PublishDialog({ open, onClose, projectId, owner, status, checkin
   // and for the status to be fresh (which sources it cites, whether it changed).
   const waiting = checking ? 'Checking…' : pending > 0 ? 'Saving your last changes…' : '';
   const canPublish = Boolean(status?.canPublish);
-  const offButLive = owner && live && status?.enabled === false;
 
   const copy = async (text: string) => {
     try { await navigator.clipboard.writeText(text); toast('Link copied.'); } catch { toast('Copy failed: select the link and copy it.'); }
@@ -98,7 +100,7 @@ export function PublishDialog({ open, onClose, projectId, owner, status, checkin
         <div className="form">
           {pub && live && (
             <section className="publish__where">
-              <p><Globe size={15} /> {pub.audience === 'public' ? 'Public' : 'Anyone with the link'} since {day(pub.publishedAt)}
+              <p><Globe size={15} /> {pub.audience === 'public' ? 'Public' : pub.audience === 'friends' ? 'For your friends' : 'Anyone with the link'} since {day(pub.publishedAt)}
                 {pub.updatedAt.slice(0, 10) !== pub.publishedAt.slice(0, 10) ? `, updated ${day(pub.updatedAt)}` : ''}.</p>
               <div className="row">
                 <input className="input grow mono" readOnly value={pub.url} aria-label="The address" onFocus={(e) => e.target.select()} />
@@ -116,18 +118,6 @@ export function PublishDialog({ open, onClose, projectId, owner, status, checkin
             <p className="muted">Unpublished on {day(pub.unpublishedAt)}. {canPublish ? 'Publishing again brings it back at the same address.' : ''}</p>
           )}
           {!pub && !canPublish && <p className="muted">This piece is not published.</p>}
-          {offButLive && (
-            <>
-              <p className="muted">Publishing is turned off on this server: you cannot publish again, but you can take the piece down.</p>
-              {error && <p className="form-error" role="alert">{error}</p>}
-              <div className="row row--end">
-                {busy && <span className="sync"><Spinner label="Working" /> Unpublishing…</span>}
-                <div className="grow" />
-                <Button onClick={onClose}>Close</Button>
-                <Button variant="danger" disabled={Boolean(busy)} onClick={() => void takeDown()}>Unpublish</Button>
-              </div>
-            </>
-          )}
 
           {canPublish && (
             <>
@@ -138,9 +128,9 @@ export function PublishDialog({ open, onClose, projectId, owner, status, checkin
               <fieldset className="choices">
                 <legend>Who can find it</legend>
                 {AUDIENCES.map((a) => (
-                  <label key={a.id} className="choice">
-                    <input type="radio" name="audience" checked={audience === a.id} disabled={audience === null} onChange={() => setAudience(a.id)} />
-                    <span><strong>{a.label}</strong><span className="muted">{a.help}</span></span>
+                  <label key={a.id} className={offered(a.id) ? 'choice' : 'choice is-disabled'}>
+                    <input type="radio" name="audience" checked={audience === a.id} disabled={audience === null || !offered(a.id)} onChange={() => setAudience(a.id)} />
+                    <span><strong>{a.label}</strong><span className="muted">{offered(a.id) ? a.help : 'Not on this server: it does not publish to strangers.'}</span></span>
                   </label>
                 ))}
               </fieldset>
@@ -176,7 +166,7 @@ export function PublishDialog({ open, onClose, projectId, owner, status, checkin
               </div>
             </>
           )}
-          {!canPublish && !offButLive && <div className="row row--end"><Button onClick={onClose}>Close</Button></div>}
+          {!canPublish && <div className="row row--end"><Button onClick={onClose}>Close</Button></div>}
         </div>
       )}
     </Dialog>

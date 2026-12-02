@@ -16,6 +16,9 @@ import { MailModule } from './mail/mail.module';
 import { McpModule } from './mcp/mcp.module';
 import { ProjectsModule } from './projects/projects.module';
 import { PublishingModule } from './publishing/publishing.module';
+import { ActivityModule } from './activity/activity.module';
+import { CommentsModule } from './comments/comments.module';
+import { FriendsModule } from './friends/friends.module';
 import { SharingModule } from './sharing/sharing.module';
 import { SourcesModule } from './sources/sources.module';
 import { UploadsModule } from './uploads/uploads.module';
@@ -49,6 +52,9 @@ export class AppModule {
         ExchangeModule,
         WritingModule,
         PublishingModule,
+        FriendsModule,
+        CommentsModule,
+        ActivityModule,
       ],
     };
   }

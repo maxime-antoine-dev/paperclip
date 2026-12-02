@@ -62,6 +62,7 @@ that take a file, and this module has none.
 - **A deleted project is gone** for every route: `findLive` skips it, and its share link
   stops working. ([`projects.service.ts`](projects.service.ts))
 - **The owner cannot leave** their own project, and leaving never removes an owner row.
+  They can hand it to a member first (sharing's transfer, lot 5), which makes them an editor.
   ([`commands/leave-project/leave-project.handler.ts`](commands/leave-project/leave-project.handler.ts))
 - A title is trimmed, required, and at most 160 characters (`projectTitle`).
 - After creation, only board's `BoardService.applyOps` writes `state`. Renaming changes

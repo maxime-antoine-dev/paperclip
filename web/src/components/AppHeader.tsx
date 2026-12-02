@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router';
-import { BookOpen, Download, LogOut, Settings } from 'lucide-react';
+import { BookOpen, Download, LogOut, Settings, Users } from 'lucide-react';
 import { useSession } from '../lib/session.tsx';
 import { promptInstall, useCanInstall } from '../lib/pwa.ts';
+import { useFriends } from '../server/friends.ts';
 import { Avatar, Logo, Menu, MenuItem } from './ui.tsx';
 
 /** The bar at the top of every page: logo, page context, page actions, account menu. */
@@ -10,6 +11,8 @@ export function AppHeader({ children, actions }: { children?: ReactNode; actions
   const { me, signOut, offline } = useSession();
   const navigate = useNavigate();
   const canInstall = useCanInstall();
+  // Lot 5: requests waiting for your answer show on the Friends link.
+  const asking = useFriends(Boolean(me)).data?.incoming.length ?? 0;
   return (
     <header className="app-header">
       <div className="app-header__inner">
@@ -24,6 +27,12 @@ export function AppHeader({ children, actions }: { children?: ReactNode; actions
           {me && (
             <NavLink to="/library" className="btn btn--sm btn--ghost header-link" title="Your sources">
               <BookOpen size={16} /> <span className="hide-sm">Library</span>
+            </NavLink>
+          )}
+          {me && (
+            <NavLink to="/friends" className="btn btn--sm btn--ghost header-link" title={asking ? `${asking} friend request${asking > 1 ? 's' : ''}` : 'Friends'}>
+              <Users size={16} /> <span className="hide-sm">Friends</span>
+              {asking > 0 && <span className="badge" aria-label={`${asking} waiting`}>{asking}</span>}
             </NavLink>
           )}
           {me ? (

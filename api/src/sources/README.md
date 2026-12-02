@@ -1,6 +1,7 @@
 # sources
 
-The source library (lot 2): one per account, private to it. A source has citation fields,
+The source library (lot 2): one per account. Your friends see its sources (lot 5), except
+the ones marked **Hide from friends**, and never your notes or documents. A source has citation fields,
 a private note, a "to check" note, tags, a visibility and at most one stored document. This
 module owns the library routes, what a project's members see of the sources it cites, and
 the documents on disk. The citation rule on capsules belongs to [board](../board/README.md),
@@ -12,6 +13,8 @@ kind guessing, duplicates, document types) to [`core/src/sources.ts`](../../../c
 | Method | Path | Who | Dispatches |
 |---|---|---|---|
 | `GET` | `/api/sources` | signed in | `ListSourcesQuery` |
+| `GET` | `/api/sources/friends` | signed in | `ListFriendSourcesQuery` |
+| `POST` | `/api/sources/:sid/copy` | signed in, a friend of the source's owner | `CopyFriendSourceCommand` |
 | `POST` | `/api/sources` | signed in (`SignedInGuard`) | `AddSourceCommand` |
 | `PATCH` | `/api/sources/:sid` | the source's owner | `UpdateSourceCommand` |
 | `DELETE` | `/api/sources/:sid` | the source's owner | `DeleteSourceCommand` |
@@ -32,11 +35,18 @@ fields as JSON text) and `reuse` (`"true"`). It answers 201 with a new source, o
 - `UpdateSourceCommand` edits the fields (flat, or nested under `source`).
   `DeleteSourceCommand` deletes the source and its document. `SetSourceFileCommand`
   attaches or replaces the document, and `RemoveSourceFileCommand` removes it.
+- `CopyFriendSourceCommand` (lot 5): a friend's source into your library, without their
+  note, check note or document, with `copiedFrom` set to their name. When you have it
+  already (the same DOI, ISBN or link), yours comes back instead: 200 and `reused`,
+  instead of 201.
 
 ## Queries
 
 - `ListSourcesQuery`: your library, most recently changed first, each source with the
   projects you are a member of that cite it.
+- `ListFriendSourcesQuery` (lot 5): your friends' sources that are not hidden from
+  friends, with their owner, and without `note`, `check`, `visibility`, `file` or
+  `copiedFrom`.
 - `GetSourceDocumentQuery`: the document of one of your sources.
 - `ListProjectSourcesQuery`: the sources a project cites, with their owner's name.
 - `GetProjectSourceDocumentQuery`: the document of a source the project cites, whoever owns it.
@@ -51,15 +61,19 @@ fields as JSON text) and `reuse` (`"true"`). It answers 201 with a new source, o
 
 | Entity | Table | Notes |
 |---|---|---|
-| `SourceEntity` | `source` | Cascades from its owner in `user`. `authors` and `tags` are JSON arrays. `visibility` is `friends` (the default) or `private`, by a check constraint. `file_name`, `file_mime`, `file_size` and `file_hash` describe the document. Indexed by owner, and by owner and file hash. |
+| `SourceEntity` | `source` | Cascades from its owner in `user`. `authors` and `tags` are JSON arrays. `visibility` is `friends` (the default) or `private`, by a check constraint. `copied_from` (lot 5) is the name of the friend a source was copied from, null otherwise. `file_name`, `file_mime`, `file_size` and `file_hash` describe the document. Indexed by owner, and by owner and file hash. |
 | `ProjectSourceEntity` | `project_source` | Primary key `(project_id, source_id)`, cascading from both, so deleting a source or a project removes its rows. Written by projects' `syncProjectSources`. |
 
 A document is stored on disk at `DATA_DIR/sources/<owner id>/<source id>`.
 
 ## Rules
 
-- **A library is private.** Every `/api/sources/:sid` route answers 404 for a source that
-  is not yours, as if it did not exist. ([`own-source.ts`](own-source.ts))
+- **A library is yours.** Every `/api/sources/:sid` route answers 404 for a source that
+  is not yours, as if it did not exist ([`own-source.ts`](own-source.ts)), except the copy,
+  which answers 404 for a source that is hidden from friends or whose owner is not your
+  friend.
+- **Friends see the citation, nothing else.** A friend's source never carries its note,
+  check note or document, and is read-only: to change it, copy it.
 - **Members see what the project cites, not the owner's notes.** The project's list leaves
   out `note`, `check` and `visibility` ([`source-library.service.ts`](source-library.service.ts)).
   A document is served through a project only if the project cites that source
@@ -93,8 +107,10 @@ A document is stored on disk at `DATA_DIR/sources/<owner id>/<source id>`.
 
 - The whole module is lot 2. Capsules saved before lot 2 have no `sourceId` or `locator`.
 - Lot 8 added TSV and JSON to the document types; nothing else changed here.
-- `visibility` (**Hide from friends**) is stored now and read by no route until lot 5.
-  `kindUnsure` marks weak guesses for lot 3's AI to settle.
+- `visibility` (**Hide from friends**) was stored from lot 2 and is read since lot 5, by
+  the friends routes and by publishing (`privateSources`). `kindUnsure` marks weak guesses
+  for lot 3's AI to settle.
+- Lot 5 added the friends routes and `copied_from`; sources saved before have none.
 - The web app uses every route: the library page, the source picker in the capsule form,
   files and links dropped on a board, and the documents opened from a capsule
   ([web/README.md](../../../web/README.md#the-library)).

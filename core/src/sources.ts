@@ -66,6 +66,8 @@ export type Source = SourceFields & {
   file: SourceFile | null;
   createdAt: string;
   updatedAt: string;
+  /** Lot 5: whose library it was copied from (their name then). Absent on every other source. */
+  copiedFrom?: string;
 };
 
 /** A source in your own library, with the projects you can open that cite it. */
@@ -76,6 +78,14 @@ export type LibrarySource = Source & { projects: { id: string; title: string }[]
  * without the owner's note, "to check" note or visibility.
  */
 export type ProjectSource = Omit<Source, 'note' | 'check' | 'visibility'> & {
+  owner: { id: string; name: string };
+};
+
+/**
+ * A friend's source, as you see it in their library (lot 5): the citation only, without
+ * their notes, their visibility or their document.
+ */
+export type FriendSource = Omit<Source, 'note' | 'check' | 'visibility' | 'file' | 'copiedFrom'> & {
   owner: { id: string; name: string };
 };
 

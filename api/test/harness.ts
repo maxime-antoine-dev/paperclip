@@ -78,5 +78,8 @@ export async function setup(env: Record<string, string> = {}) {
     sql: (query: string, ...params: unknown[]) => reader.prepare(query).pluck().get(...params),
     /** Runs the migrations again and reports what changed. */
     migrate: () => migrateDatabase(config),
+    /** A provider of the running app, to test a rule no route reaches in this setup. */
+    get: <T>(token: abstract new (...args: never[]) => T): T => app.get(token as never),
+    config,
   };
 }

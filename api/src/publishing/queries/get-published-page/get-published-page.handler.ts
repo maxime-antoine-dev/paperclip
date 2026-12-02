@@ -6,40 +6,51 @@ import type { FileDownload } from '../../../common/file-download';
 import { CONFIG, type Config } from '../../../config/config';
 import { ProjectEntity } from '../../../projects/entities/project.entity';
 import { PublicationEntity } from '../../entities/publication.entity';
-import { pageCsp, renderNotThere, renderPage } from '../../page-html';
-import { REF } from '../../publishing.service';
+import { pageCsp, renderNotThere, renderPage, renderSignIn } from '../../page-html';
+import { PublishingService, REF } from '../../publishing.service';
 import { GetPublishedPageQuery } from './get-published-page.query';
 
 /**
  * The page of a published piece, for anyone: 200 with the page, 410 once it was unpublished
  * or its project deleted, 404 for an address that never had one (or with publishing off).
- * Always HTML, since people open it in a browser. Checked again on every visit.
+ * A piece for friends (lot 5) answers 401 with a sign-in link to someone signed out, and
+ * 404 to anyone who is not the author or one of their friends. Always HTML, since people
+ * open it in a browser. Checked again on every visit.
  */
 @QueryHandler(GetPublishedPageQuery)
 export class GetPublishedPageHandler implements IQueryHandler<GetPublishedPageQuery, FileDownload> {
   constructor(
     @Inject(CONFIG) private readonly config: Config,
     private readonly dataSource: DataSource,
+    private readonly publishing: PublishingService,
   ) {}
 
-  async execute({ ref }: GetPublishedPageQuery): Promise<FileDownload> {
+  async execute({ ref, user }: GetPublishedPageQuery): Promise<FileDownload> {
     const ctx = { appUrl: this.config.appUrl, assets: this.config.readerAssets };
-    const headers = (robots: boolean): Record<string, string> => ({
+    const headers = (robots: boolean, personal = false): Record<string, string> => ({
       'Content-Type': 'text/html; charset=utf-8',
       'Content-Security-Policy': pageCsp(ctx.assets),
-      'Cache-Control': 'no-cache',
+      // A page for friends is for this person only: no shared cache keeps it.
+      'Cache-Control': personal ? 'private, no-cache' : 'no-cache',
       ...(robots ? {} : { 'X-Robots-Tag': 'noindex' }),
     });
     const answer = (status: 404 | 410) => ({ status, headers: headers(false), body: Buffer.from(renderNotThere(status === 410, ctx)) });
 
-    const id = this.config.publishing ? REF.exec(ref)?.[1] : undefined;
+    const id = REF.exec(ref)?.[1];
     const row = id ? await this.dataSource.manager.findOneBy(PublicationEntity, { id }) : null;
     if (!row) return answer(404);
     const project = await this.dataSource.manager.findOneBy(ProjectEntity, { id: row.projectId });
-    if (!row.snapshot || !project || project.deletedAt) return answer(410);
+    const gone = !row.snapshot || !project || project.deletedAt;
+    const may = await this.publishing.readable(row, user);
+    // A piece that is gone says so, rather than asking to sign in for nothing.
+    if (may === 'sign-in') return gone ? answer(410) : { status: 401, headers: headers(false, true), body: Buffer.from(renderSignIn(`/a/${ref}`, ctx)) };
+    if (may === 'no') return answer(404);
+    if (gone || !row.snapshot) return answer(410);
+    const friends = row.audience === 'friends';
+    const author = friends ? await this.publishing.authorName(row.ownerId) : null;
     const html = renderPage(JSON.parse(row.snapshot) as Snapshot, {
-      ...ctx, id: row.id, slug: row.slug, version: row.version, audience: row.audience, publishedAt: row.publishedAt, updatedAt: row.updatedAt,
+      ...ctx, id: row.id, slug: row.slug, version: row.version, audience: row.audience, publishedAt: row.publishedAt, updatedAt: row.updatedAt, author,
     });
-    return { status: 200, headers: headers(row.audience === 'public'), body: Buffer.from(html) };
+    return { status: 200, headers: headers(row.audience === 'public', friends), body: Buffer.from(html) };
   }
 }

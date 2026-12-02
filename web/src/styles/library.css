@@ -105,3 +105,10 @@ label.btn.is-disabled { opacity: 0.55; pointer-events: none; }
   .library__select { flex: 1 1 40%; max-width: none; }
   .source-form__grid { grid-template-columns: 1fr; }
 }
+
+/* Friends' sources (lot 5): read-only rows, no checkbox. */
+.source-row--friend .source-row__check { width: 13px; }
+.source-row--friend .source-row__body { cursor: default; }
+.source-row--friend .source-row__menu { margin-top: 0; }
+.pill--friend { background: var(--color-accent-soft); color: var(--color-accent); }
+.library__whose { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--color-muted); }

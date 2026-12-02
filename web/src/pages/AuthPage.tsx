@@ -23,11 +23,14 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
   // and every way of signing in (a link, GitHub) comes back to this same address.
   const [oauth] = useState(() => oauthRequest(location.search));
 
+  // A published piece (/a/…, lot 5's pieces for friends) is a page of the API, not of the app: load it.
+  const serverPage = next.startsWith('/a/');
   useEffect(() => {
     if (status === 'signed-in' && oauth) location.assign(oauth.continueUrl);
-  }, [status, oauth]);
+    else if (status === 'signed-in' && serverPage) location.replace(next);
+  }, [status, oauth, serverPage, next]);
 
-  if (status === 'signed-in') return oauth ? <div className="center"><Spinner label="Continuing" /></div> : <Navigate to={next} replace />;
+  if (status === 'signed-in') return oauth || serverPage ? <div className="center"><Spinner label="Continuing" /></div> : <Navigate to={next} replace />;
 
   const callbackURL = oauth ? `${location.origin}${location.pathname}${location.search}` : `${location.origin}${next}`;
   const qs = oauth ? location.search.slice(1) : new URLSearchParams({ ...(next !== '/' ? { next } : {}), ...(email ? { email } : {}) }).toString();
@@ -60,6 +63,7 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
         if (err) return err;
       }
       if (oauth) { location.assign(oauth.continueUrl); return null; }
+      if (serverPage) { location.assign(next); return null; }
       await refresh();
       navigate(next, { replace: true });
       return null;

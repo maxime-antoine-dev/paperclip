@@ -17,6 +17,7 @@ this module writes.
 | `PATCH` | `/api/projects/:id/members/:userId` | owner | `SetMemberRoleCommand` |
 | `DELETE` | `/api/projects/:id/members/:userId` | owner | `RemoveMemberCommand` |
 | `PUT` | `/api/projects/:id/link` | owner | `SetLinkCommand` |
+| `POST` | `/api/projects/:id/transfer` | owner | `TransferOwnershipCommand` |
 | `GET` | `/api/invites/:token` | anyone | `GetInviteQuery` |
 | `POST` | `/api/invites/:token/accept` | signed in | `AcceptInviteCommand` |
 | `GET` | `/api/share/:token` | anyone | `GetShareLinkQuery` |
@@ -34,6 +35,11 @@ so the dialog replaces what it shows.
 - `SetLinkCommand`: turns the link on with a role, changes its role, or turns it off with `null`.
 - `AcceptInviteCommand` and `JoinViaLinkCommand`: the recipient becomes a member, by
   invitation or through the link.
+- `TransferOwnershipCommand` (lot 5): `{ userId }`, a member, becomes the owner, and the
+  owner becomes an editor. Both roles become direct (`via_link_id` cleared). The update of
+  `project.owner_id` is guarded on the owner who asked, so two transfers at once cannot
+  both win. Publishes `OwnershipTransferredEvent` (publishing moves the published piece)
+  and `ProjectAccessChangedEvent`.
 
 ## Queries
 
@@ -47,8 +53,10 @@ so the dialog replaces what it shows.
 
 ## Events
 
-- `ProjectAccessChangedEvent`, published by accept, join, set role, remove member and set
-  link. [live-events](../live-events/README.md) sends `access`. Creating, resending and
+- `ProjectAccessChangedEvent`, published by accept, join, set role, remove member, set
+  link and transfer.
+- `OwnershipTransferredEvent` (lot 5), published by transfer, with the old and the new
+  owner. [publishing](../publishing/README.md) moves the publication to the new owner. [live-events](../live-events/README.md) sends `access`. Creating, resending and
   cancelling an invitation change nobody's access, and publish nothing.
 
 ## Tables
@@ -62,7 +70,11 @@ so the dialog replaces what it shows.
 
 - **Only the owner manages sharing**, and can give only `editor` or `viewer` (`sharedRole`
   in [`sharing.service.ts`](sharing.service.ts)). The owner's own row can be neither
-  changed nor removed.
+  changed nor removed: the owner hands the project on with a transfer instead.
+- **A project goes only to a member** (transfer, lot 5): someone who has opened it, never
+  an address, so it never lands in an account of someone who did not ask for it. Its
+  images count for the new owner's account from then on (they are found by
+  `project.owner_id`).
 - **One link per project.** Turning it on when there is one changes its role instead, and
   the members who joined through it get the new role.
   ([`commands/set-link/set-link.handler.ts`](commands/set-link/set-link.handler.ts))

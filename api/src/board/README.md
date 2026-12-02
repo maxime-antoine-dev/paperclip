@@ -14,6 +14,7 @@ what each change does: those are `normalizeOp` and `applyOp` in
 | `POST` | `/api/projects/:id/ops` | editor | `ApplyOpsCommand` |
 | `GET` | `/api/projects/:id/ops?since=<version>` | viewer | `GetOpsQuery` |
 | `GET` | `/api/projects/:id/events` | viewer | `GetBoardVersionQuery`, then a Server-Sent Events stream |
+| `PUT` | `/api/projects/:id/presence` | viewer, signed in | `SetPresenceCommand` |
 
 The events route ([`live-events.controller.ts`](live-events.controller.ts)) is the one
 controller allowed to use a service: it subscribes to `LiveEventsService`
@@ -24,6 +25,10 @@ controller allowed to use a service: it subscribes to `LiveEventsService`
 - `ApplyOpsCommand`: applies a client's changes in order, in one transaction, then answers
   each change's result and the log entries after the client's `since`, or `reset`.
   Publishes `BoardChangedEvent` when the version moved.
+- `SetPresenceCommand` (lot 5): which capsule and view a signed-in person has open, for one
+  of their open streams (`connection`, from the stream's `hello`). Kept in memory by
+  [live-events](../live-events/README.md); a closed stream answers `NOT_FOUND`, and the app
+  waits for the reconnection's `hello`.
 
 ## Queries
 
@@ -74,5 +79,7 @@ All in [`board.service.ts`](board.service.ts) unless named.
 
 ## Lot notes
 
+- Lot 5 added presence: the stream sends `hello` with its connection id before `version`,
+  and joins the project's presence while it is open (signed-in viewers only).
 - Since lot 2, a change may set a capsule's `sourceId` and `locator`. Capsules saved
   before lot 2 have neither, and older log entries never mention them.

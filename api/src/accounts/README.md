@@ -32,7 +32,9 @@ It has no table of its own.
 - **Files first, then rows.** The files go first. Then Better Auth deletes the user, and
   the database cascade removes the owned projects (with their members, links,
   invitations, op log and uploads) and the library sources (with their `project_source`
-  rows).
+  rows). Since lot 5 it also removes the account's friendships, the friend requests it
+  sent or that named it, and its comments, in other people's projects too (a comment it
+  resolved stays, without the resolver).
   ([`commands/remove-account-files/remove-account-files.handler.ts`](commands/remove-account-files/remove-account-files.handler.ts))
 - Images the account uploaded to other people's projects stay with those projects. Their
   `upload.user_id` becomes null.

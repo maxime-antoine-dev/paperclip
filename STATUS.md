@@ -6,17 +6,152 @@
 | 2 | Sources and documents: drag and drop, source library sorted by kind, import from past AI conversations with a preview, JSON export and import of sources | **Done**, not yet deployed anywhere |
 | 3 | AI: own keys, Ollama, Sign in with ChatGPT, MCP connector, project chat, source formatting | **Done**, not yet deployed anywhere; Sign in with ChatGPT left out (see follow-ups) |
 | 4 | Writing: redact mode (capsules and running text kept in step), a redacted text per capsule, section and full drafts, built-in and custom prompts, presets with their own export modes | **Done**, not yet deployed anywhere |
-| 5 | Working together: friends and their source libraries, comments, presence, activity, ownership transfer | Proposed |
+| 5 | Working together: friends and their source libraries, comments, presence, activity, ownership transfer | **Done**, not yet deployed anywhere |
 | 6 | Everyday comfort: undo, views, tags, languages | Proposed |
 | 7 | The public server: free, no billing; deployment on the owner's server, quotas and abuse limits, email, terms, admin, CSP, monitoring, backups | Proposed |
 | 8 | Data and charts: graph capsules from CSV or JSON, table steps, a graph maker with kinds that fit the data, columns to roles, colours, interactive charts, AI chart help | **Done**, not yet deployed anywhere |
 | 9 | Publishing online: a public link to a finished piece, with interactive charts, as a snapshot you republish, safe to show strangers | **Done**, not yet deployed anywhere |
 | 10 | An API and a web app, on CQRS: a NestJS API with commands and queries, TypeORM on SQLite, OpenAPI, and the React app typed from it; a refactor with no change for users | **Done**, not yet deployed anywhere |
 
-Now: lots 5, 6 and 7 are next, in an order not chosen yet. Decisions so far are listed
+Now: lot 6, then 7. Decisions so far are listed
 in [docs/brainstorm.md](docs/brainstorm.md#decided).
 
 The scope of each proposed lot is in [docs/brainstorm.md](docs/brainstorm.md).
+
+## Lot 5: the boundary
+
+Fixed before any code was written. Scope that shows up during the lot goes on the
+follow-up list below, not into the diff.
+
+**In:**
+
+- **Friends.** Friendship is mutual: you send a request by email address, or to someone
+  you already share a project with, and they accept or decline it. The answer never says
+  whether an address has an account; a request to an address with no account waits until
+  one signs up with it. Either side can cancel a request or end a friendship.
+- **Friends' libraries.** The library shows your own sources by default; a switch shows
+  all (yours and your friends'), or one friend's. A friend sees your sources except the
+  ones marked *Hide from friends*, and never your notes, your "to check" notes or your
+  documents. **Add to my library** copies a friend's source into yours, noting whose it
+  was; only then can you cite it, as with any source.
+- **Shared articles.** Publishing gets a third audience, *friends*: the same page and
+  snapshot as lot 9, readable only by your friends, signed in, with you named as the
+  author. It works with `PUBLISHING` off, since nothing reaches strangers. Your friends
+  find it in a list of the articles their friends shared.
+- **Comments on capsules**, which are also the blocks of redact mode: editors and the
+  owner write them, everyone with access reads them; the author edits or deletes theirs,
+  the owner deletes any, an editor resolves or reopens a thread. A count on the card and
+  on the block; live on every open board.
+- **Presence**: who else has the board open, and which capsule each has open, live and
+  in memory, signed-in people only.
+- **Activity**: a project's recent history, newest first: who changed what on the board
+  (grouped by person and time), comments, who joined, publishing.
+- **Ownership transfer**: the owner makes another member the owner, and becomes an
+  editor. The published piece goes with the project.
+
+**Leaves room for:** a commenter role and @mentions (comments store their author and
+capsule; the role is one more rank); email notifications (the activity is computed from
+rows that keep their author and time); lot 7's quotas (a transfer moves a project's
+images to the new owner's account by `owner_id` only).
+
+## Follow-ups (out of lot 5)
+
+Known gaps. Each one is a decision, not an oversight.
+
+- **A commenter role** (in the brainstorm, not in the row): three tables check their role
+  against a fixed list (`project_member`, `share_link`, `project_invite`), and SQLite
+  changes a check only by rebuilding the table, with the foreign keys between them. Worth
+  a lot of its own; until then viewers read comments and editors write them.
+- **@mentions** (in the brainstorm, not in the row): they matter with notifications.
+- **Email notifications** (in the brainstorm, not in the row): email delivery to strangers
+  is lot 7's; the in-app activity comes first.
+- **Editors managing sharing** and **live co-editing of drafts** (in the brainstorm, not in
+  the row).
+- **Emailing a friend request**: sending mail to any address on request is a spam vector
+  until lot 7's limits; the request waits in the app.
+- **The account export carries no friends, requests or comments** (found during the lot):
+  its format is the one imports read back ([docs/import-format.md](docs/import-format.md)),
+  and friendships and comments are not something an import could recreate. Worth adding
+  as a separate, read-only part of the export when someone asks for it.
+- **A deleted account's comments go with it**, in other people's projects too (found
+  during the lot): the comment row needs its author. Keeping them as "a former member"
+  needs a nullable author, which a later lot can add with the commenter role's rebuild.
+
+## Lot 5: what was verified
+
+- `npm run check` passes: type-check, lint, 252 tests (15 new), the production build, and
+  the OpenAPI file and web types are current.
+- **The API** (`api/test/together.test.ts`, 15 tests):
+  - A request by address answers the same whether the address has an account, and waits
+    for one to sign up. Requests crossing make a friendship. Your own address, a bad one,
+    and asking twice are handled. A co-member is suggested and asked by id without their
+    address. Declining, cancelling and unfriending work.
+  - The service refuses a request from an unconfirmed address when the server sends email.
+    It was checked on the service with an SMTP setting, since the tests send no email.
+  - A friend's library leaves out hidden sources, notes, check notes and documents.
+    Copying one strips them and notes whose it was. A second copy, and a source you
+    already have by DOI, come back as reused (200). A stranger's or a hidden source is
+    404. Unfriending empties the list.
+  - A piece for friends publishes with `PUBLISHING` off, while a link piece is refused.
+    A friend reads it with the byline, `private, no-cache` and `noindex`. Signed out, the
+    answer is 401 with a sign-in link that comes back. A stranger signed in gets 404. A
+    project member who is not a friend reads it while a member, and gets 404 once
+    removed. Taken down, it is 410, even signed out.
+  - The friends' articles list holds it, then loses it once unfriended.
+  - Comments: viewers read and cannot write. The author edits, others get `NOT_AUTHOR`.
+    An editor resolves. The author or the owner deletes. Empty, too long and unknown
+    capsules are refused. Each change sends `comments` on the live stream.
+  - Presence over real Server-Sent Events: `hello`, `presence` with two people on their
+    capsule, one entry per person with two tabs, and the list shrinks when a stream closes.
+  - Activity groups the board changes and lists the comment, who joined and the
+    publication. After a transfer it still leaves out the creator and shows the new
+    owner's joining.
+  - Transfer: owner only, not to yourself, members only. Roles swap. The publication's
+    owner follows, its page names the new owner, and the old owner can no longer delete.
+- **In a browser** (headless Chrome against `npm run dev`, two accounts in separate
+  contexts, `PUBLISHING` off, 8 checks):
+  - Friends: a request by address, the header badge, and accepting.
+  - Libraries: a friend's library through the empty library's new **Your friends'
+    sources** button (the run found the empty state hid the switch). The hidden source
+    is absent. **Add to my library**, then **In your library**, and the "From … library"
+    pill.
+  - On the board: the other person's avatar in the header, and their initials on the card
+    they opened. A comment arrives live in the other's open panel and on the card count
+    (Markdown rendered). Resolving it clears the count on both sides.
+  - The Activity dialog.
+  - Publishing for friends, with link and public greyed out. The friend reads it with
+    "By Ada Lovelace" and finds it under **Shared by your friends**. Signed out, the page
+    asks to sign in.
+  - **Make Bob the owner** in the share dialog: Ada loses Share, and Bob is the owner.
+  - The Friends page at phone width without sideways scroll, and the panel's comments in
+    the dark theme (screenshots looked at).
+- **Review** (`/code-review`): fixed four findings and three nits.
+  - A publish racing a transfer could leave the piece with the old owner. The owner is now
+    checked again in the publish transaction, and the move copies the project's owner.
+  - An unconfirmed address could send requests.
+  - Accepting a request could leave your own request to the same person, by address,
+    behind.
+  - Members who are not the author's friends could not open a friends piece the app shows
+    them.
+  - Nits: activity after a transfer, the sign-in page for a piece already gone, and the
+    author's name falling back to their address like elsewhere. Presence no longer shows
+    part of a nameless member's address to link visitors.
+  - Found while documenting: the friends' library is read in one joined query, because a
+    list of ids hit SQLite's expression depth with large libraries.
+
+## Lot 5: what was not verified
+
+- **With email on** (`SMTP_URL`): the confirmed-address rules for asking and for matching
+  a request were checked on the service and by reading, not through a server sending mail.
+- **Docker**: lot 5 adds no proxy route (everything is under `/api`, and the stream
+  already went through nginx), but the containers were not rebuilt for this lot.
+- **Presence on real devices and networks**: phones going to sleep, a proxy that buffers
+  streams. A stream that drops leaves at once, and the reconnection's `hello` resends the
+  focus; only tried on localhost.
+- **Many people**: presence shows five avatars and the activity reads the last 3,000
+  board changes; neither was tried with more than three accounts.
+- **Two API processes**: presence lives in one process's memory, like the live events
+  (lot 7).
 
 ## Lot 9: the boundary
 
@@ -747,9 +882,9 @@ Known gaps. Each one is a decision, not an oversight.
   fine for one server. A shared bus is needed only to run several instances (lot 7).
 - **SQLite only.** It is enough for one server, and Postgres is wanted only with
   scale-out (lot 7).
-- **Only the owner manages sharing, and ownership cannot be transferred.** This is lot 5,
-  once there is a real request for it.
-- **No comments, no commenter role.** Lot 5.
+- **Only the owner manages sharing.** Lot 5 added ownership transfer; editors managing
+  sharing is still left out (see lot 5's follow-ups).
+- **No commenter role.** Lot 5 added comments, written by editors (see lot 5's follow-ups).
 - **No Content-Security-Policy.** The app has no inline scripts, so a strict policy is
   easy. It was left for lot 7 so it can be tested against the hosted setup, including the
   service worker and image URLs.
@@ -854,8 +989,9 @@ Known gaps. Each one is a decision, not an oversight.
   networks. Lot 3's "format this source" fills in the fields instead.
 - **Free-text sources on older capsules stay as text.** Turning "Smith 2019, Nature" into a
   library source means parsing citations, which is lot 3's "format this source".
-- **A collaborator's source cannot be copied into your own library.** That is the same
-  feature as copying a friend's source, so it comes with lot 5.
+- **A collaborator's source cannot be copied into your own library.** Lot 5 copies a
+  friend's source; a collaborator who is not your friend becomes one first (they are
+  suggested on the Friends page).
 - **Project exports skip the preview.** They carry history, statuses and a trash, which
   the preview does not show or edit. Their sources are still matched against your library,
   and duplicates are reused.

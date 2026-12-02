@@ -8,6 +8,7 @@ import { ResendInviteHandler } from './commands/resend-invite/resend-invite.hand
 import { RevokeInviteHandler } from './commands/revoke-invite/revoke-invite.handler';
 import { SetLinkHandler } from './commands/set-link/set-link.handler';
 import { SetMemberRoleHandler } from './commands/set-member-role/set-member-role.handler';
+import { TransferOwnershipHandler } from './commands/transfer-ownership/transfer-ownership.handler';
 import { InvitationsController } from './invitations.controller';
 import { InviteRateLimiter } from './invite-rate-limiter';
 import { GetInviteHandler } from './queries/get-invite/get-invite.handler';
@@ -23,7 +24,7 @@ import { SharingService } from './sharing.service';
   providers: [
     SharingService, InviteRateLimiter,
     CreateInviteHandler, ResendInviteHandler, RevokeInviteHandler, SetMemberRoleHandler, RemoveMemberHandler, SetLinkHandler,
-    AcceptInviteHandler, JoinViaLinkHandler,
+    TransferOwnershipHandler, AcceptInviteHandler, JoinViaLinkHandler,
     GetSharingHandler, GetInviteHandler, GetShareLinkHandler, HasPendingInviteHandler,
   ],
 })

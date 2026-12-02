@@ -50,6 +50,8 @@ export class SourceDto {
   @ApiProperty({ type: SourceFileDto, nullable: true }) file!: SourceFileDto | null;
   @ApiProperty() createdAt!: string;
   @ApiProperty() updatedAt!: string;
+  @ApiPropertyOptional({ description: "Lot 5: the friend whose library it was copied from (their name then). Absent otherwise." })
+  copiedFrom?: string;
 }
 
 export class CitingProjectDto {
@@ -91,6 +93,30 @@ export class ProjectSourceDto {
   @ApiProperty() createdAt!: string;
   @ApiProperty() updatedAt!: string;
   @ApiProperty({ type: SourceOwnerDto }) owner!: SourceOwnerDto;
+}
+
+export class FriendSourceDto {
+  @ApiProperty() id!: string;
+  @ApiProperty({ enum: KINDS }) kind!: string;
+  @ApiProperty() kindUnsure!: boolean;
+  @ApiProperty() title!: string;
+  @ApiProperty({ type: [String] }) authors!: string[];
+  @ApiProperty({ type: Number, nullable: true }) year!: number | null;
+  @ApiProperty() publishedIn!: string;
+  @ApiProperty() publisher!: string;
+  @ApiProperty() doi!: string;
+  @ApiProperty() isbn!: string;
+  @ApiProperty() url!: string;
+  @ApiProperty() accessed!: string;
+  @ApiProperty() pages!: string;
+  @ApiProperty({ type: [String] }) tags!: string[];
+  @ApiProperty() createdAt!: string;
+  @ApiProperty() updatedAt!: string;
+  @ApiProperty({ type: SourceOwnerDto }) owner!: SourceOwnerDto;
+}
+
+export class FriendSourcesDto {
+  @ApiProperty({ type: [FriendSourceDto], description: 'Newest first.' }) sources!: FriendSourceDto[];
 }
 
 export class ProjectSourcesDto {

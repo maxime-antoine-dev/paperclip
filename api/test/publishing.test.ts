@@ -192,12 +192,12 @@ describe('publishing', () => {
     expect((await t.request(`/api/a/${id}`)).status).toBe(404);
   });
 
-  it('serves nothing, and publishes nothing, with publishing off', async () => {
+  it('serves nothing, and publishes nothing for strangers, with publishing off', async () => {
     const off = await setup();
     const cookie = (await off.signUp('zed@example.com', 'Zed')).cookie;
     const p = (await off.call('POST', '/api/projects', { cookie, body: { title: 'Off' } })).json.project.id;
     expect((await off.call('GET', '/api/config')).json.publishing).toBe(false);
-    expect((await off.call('GET', `/api/projects/${p}/publication`, { cookie })).json).toMatchObject({ enabled: false, canPublish: false });
+    expect((await off.call('GET', `/api/projects/${p}/publication`, { cookie })).json).toMatchObject({ enabled: false, canPublish: true });
     expect((await off.call('PUT', `/api/projects/${p}/publication`, { cookie, body: { audience: 'link', charts: [], boardVersion: 1 } })).json.code).toBe('PUBLISHING_OFF');
     expect((await off.request('/api/a/abcdefabcdef-x')).status).toBe(404);
   });

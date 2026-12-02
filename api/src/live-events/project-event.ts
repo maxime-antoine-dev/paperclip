@@ -1,3 +1,6 @@
+/** Who has the board open, and which capsule each has open (lot 5). */
+export type PresencePerson = { id: string; name: string; capsuleId: string | null; view: 'board' | 'write' };
+
 /** What an open board hears about its project, over Server-Sent Events. */
 export type ProjectEvent =
   | { type: 'version'; version: number }
@@ -5,4 +8,10 @@ export type ProjectEvent =
   | { type: 'access' }
   /** A source the project cites was edited or deleted by its owner (lot 2). */
   | { type: 'sources' }
-  | { type: 'deleted' };
+  | { type: 'deleted' }
+  /** A comment was added, edited, resolved or deleted (lot 5). */
+  | { type: 'comments' }
+  /** First on every stream: the id this connection reports its open capsule with (lot 5). */
+  | { type: 'hello'; connection: string }
+  /** Everyone signed in with the board open, on every change (lot 5). */
+  | { type: 'presence'; people: PresencePerson[] };

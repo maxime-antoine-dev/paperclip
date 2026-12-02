@@ -14,8 +14,8 @@ from the product owner, the others from the first brainstorm.
 
 ## How the lots depend on each other
 
-Build order: 10 in the middle of 2, then the rest of 2, then 3, then 8, then 4, then 9 (all done). Lots 5, 6 and 7
-are not ordered yet. "Leaves room for"
+Build order: 10 in the middle of 2, then the rest of 2, then 3, then 8, then 4, then 9, then 5 (all done), then 6,
+then 7. "Leaves room for"
 means the lot must not close the door on a later one. It does not mean building it.
 
 | Lot | Needs | Leaves room for |
@@ -26,7 +26,7 @@ means the lot must not close the door on a later one. It does not mean building 
 | 8 Data and charts | 2 and 10; 3 for its AI part | Lot 4: a chart is a block in redact mode. Lot 9: charts drawn from the chart format only (in the end, in the browser: see Decided). |
 | 4 Writing | 10, and 8 so that charts flow in redact mode from the start | Lot 9: the piece as core's Markdown tree (no HTML node to allow) and `assemblePiece`, so a published page renders the same blocks and citations. |
 | 9 Publishing | 4 and 8; on the public server, lot 7's abuse tools | Lot 5: the *friends* audience on the same page and snapshot. Lot 7: abuse reports and removal by the operator. Embeds and charts that follow the text: the snapshot keeps each chart's settings and table by block. |
-| 5 Working together | 2 for source visibility, 9 for sharing articles | |
+| 5 Working together | 2 for source visibility, 9 for sharing articles | A commenter role and @mentions: comments keep their author and capsule. Email notifications: the activity is read from rows that keep who and when. Lot 7: presence and live events in a shared bus with several processes, quotas that follow a transferred project's `owner_id`, abuse limits for friend requests. Live co-editing: presence already says who is on which capsule. |
 | 6 Everyday comfort | | |
 | 7 Public server | | Lot 9: abuse reports cover published pages. |
 
@@ -110,28 +110,25 @@ on, merging two blocks, several sources cited in one block, suggestions kept acr
 reload, notes at the foot of a printed page, and charts drawn on the server (lot 9 kept
 them in the browser).
 
-## Lot 5: Working together
+## Lot 5: Working together (done)
 
-- **Friends and their libraries (you)**: browse your friends' source libraries.
-  - **Friendship is mutual**: one person sends a request and the other accepts.
-  - The library is filtered to **your own sources by default**. A switch shows **all**,
-    yours plus your friends', or **one friend's** only.
-  - **A friend sees your sources, and nothing else of yours**: not your notes, and not
-    your uploaded files. Sources are shared by default, except the ones where you ticked
-    "Hide from friends". A friend sees one of your projects only when invited to it, the
-    same as anyone else.
-  - **Sharing your articles (you)**: you can share an article you wrote with your friends.
-    A shared article is the **finished text of the project's redact mode**, read-only, and
-    always shown as yours, with you as the author. It never becomes a source by itself:
-    a friend who wants to cite it adds it to their library by hand, like any other source.
-    It is the reading page of lot 9, with its audience set to *friends*.
-  - A friend's source can be added to your own library, keeping a note of whose it was.
-- Comments and @mentions on capsules and drafts, with a *commenter* role.
-- Presence: see who is on the board and which capsule they have open.
-- An activity feed per project, and email notifications that can be turned off.
-- Editors may manage sharing, if the owner allows it.
-- Ownership transfer.
-- Live co-editing of drafts (Yjs), once lot 4 exists.
+Friends are mutual, after a request by address (which never says whether the address has
+an account) or to someone you share a project with. Friends see each other's sources
+except the ones marked *Hide from friends*, never notes or documents, and add one to their
+own library in a click, which notes whose it was; the library's **Whose sources** switch
+shows yours, all, or one friend's. Publishing has a third audience, *friends*: the same
+page and snapshot as lot 9, only for the author's friends, signed in, naming the author,
+listed on the Friends page, and possible with `PUBLISHING` off. Capsules (and redact
+mode's blocks) have comments, with a count on the card, live: editors write and resolve,
+viewers read. The board shows who else has it open and which capsule each one is on. A
+project's **Activity** groups who did what, from the board's log, comments, members and
+the publication. The owner can hand the project to a member. How it works is in
+[docs/architecture.md](architecture.md#access); what was verified is in
+[STATUS.md](../STATUS.md).
+
+Left out, with reasons (all in STATUS.md): a commenter role, @mentions, email
+notifications, emailing friend requests, editors managing sharing, and live co-editing of
+drafts (Yjs).
 
 ## Lot 6: Everyday comfort
 
@@ -384,6 +381,28 @@ a log, and it has one), and Postgres (lot 7, with several servers).
       audience needs no table rebuild.
   - **One reading page, three audiences** (lots 5 and 9): friends, anyone with the link,
     or public. Lot 5's shared article is this page with the audience set to friends.
+  - **Lot 5, as built** (where it differs from the plan or settles it):
+    - **Order after lot 9: 5, then 6, then 7.**
+    - **A request by address matches an account only once the address is confirmed**
+      (when the server sends email), and the answer is the same whether it has an account
+      or not, so asking cannot be used to find out who uses paperclip. Asking needs a
+      confirmed address too, since the person asked sees it. No email is sent for a
+      request until lot 7's limits.
+    - **Crossed requests are a friendship.** Asking someone who asked you first makes you
+      friends at once.
+    - **Publishing for friends needs no setting**: nothing reaches strangers. The project's
+      members read it too, friends or not, since the app shows them where it is. A signed-out
+      reader gets a page that asks them to sign in and brings them back; anyone else
+      signed in gets the same 404 as an unknown address. Friends pages name their author;
+      link and public pages still do not.
+    - **Comments are rows, not board operations**: they are talk about the board, so they
+      stay out of its log, history, exports and published pieces. Editors write them until
+      a commenter role exists.
+    - **Presence is in memory, per open stream**, and only signed-in people are shown.
+    - **The activity has no table**: it is read from the board's log, comments, members and
+      the publication, so it tells only what those rows keep.
+    - **A project goes only to a member**, never to an address, and the old owner stays as
+      an editor. The published piece and the project's images follow `owner_id`.
 
 ## Open decisions
 

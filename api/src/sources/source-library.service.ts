@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
 import {
   SOURCE_LIMITS, completeSource, duplicateIndex, findDuplicate, sourceKeys,
-  type LibrarySource, type ProjectSource, type Source, type SourceFields,
+  type FriendSource, type LibrarySource, type ProjectSource, type Source, type SourceFields,
 } from '@paperclip/core/sources';
 import { nowIso, serverId } from '../common/ids';
 import { SourceEntity } from './entities/source.entity';
@@ -16,7 +16,7 @@ export function sourceOf(r: SourceEntity): Source {
     publishedIn: r.publishedIn, publisher: r.publisher, doi: r.doi, isbn: r.isbn, url: r.url, accessed: r.accessed,
     pages: r.pages, tags: JSON.parse(r.tags) as string[], note: r.note, check: r.toCheck, visibility: r.visibility,
     file: r.fileName ? { name: r.fileName, mime: r.fileMime ?? '', size: r.fileSize ?? 0 } : null,
-    createdAt: r.createdAt, updatedAt: r.updatedAt,
+    createdAt: r.createdAt, updatedAt: r.updatedAt, ...(r.copiedFrom ? { copiedFrom: r.copiedFrom } : {}),
   };
 }
 
@@ -71,9 +71,31 @@ export class SourceLibraryService {
     return this.dataSource.manager.findOneBy(SourceEntity, { ownerId: userId, fileHash: hash });
   }
 
-  async create(m: EntityManager, userId: string, f: SourceFields, file: StoredFile | null, sourceId = this.newId()): Promise<Source> {
+  /**
+   * Your friends' sources (lot 5), newest first: the ones they did not hide from friends,
+   * as citations only (no notes, no document).
+   */
+  async friendSources(userId: string): Promise<FriendSource[]> {
+    // One query, joined: a list of ids would grow with the friends' libraries.
+    const { entities, raw } = await this.dataSource.manager
+      .createQueryBuilder(SourceEntity, 's')
+      .innerJoin('friendship', 'f', '(f.user_a = :me and f.user_b = s.owner_id) or (f.user_b = :me and f.user_a = s.owner_id)', { me: userId })
+      .innerJoin('user', 'u', 'u.id = s.owner_id')
+      .addSelect(['u.name as owner_name', 'u.email as owner_email'])
+      .where("s.visibility = 'friends'")
+      .orderBy('s.updated_at', 'DESC')
+      .addOrderBy('s.id')
+      .getRawAndEntities<{ s_id: string; owner_name: string | null; owner_email: string }>();
+    const owners = new Map(raw.map((u) => [u.s_id, u.owner_name || u.owner_email.split('@')[0]]));
+    return entities.map((r) => {
+      const { note: _n, check: _c, visibility: _v, file: _f, copiedFrom: _cf, ...rest } = sourceOf(r);
+      return { ...rest, owner: { id: r.ownerId, name: owners.get(r.id) ?? 'A friend' } };
+    });
+  }
+
+  async create(m: EntityManager, userId: string, f: SourceFields, file: StoredFile | null, sourceId = this.newId(), copiedFrom: string | null = null): Promise<Source> {
     const at = nowIso();
-    await m.insert(SourceEntity, { id: sourceId, ownerId: userId, ...columnsOf(f), ...fileColumns(file), createdAt: at, updatedAt: at });
+    await m.insert(SourceEntity, { id: sourceId, ownerId: userId, ...columnsOf(f), ...fileColumns(file), copiedFrom, createdAt: at, updatedAt: at });
     return sourceOf((await m.findOneBy(SourceEntity, { id: sourceId }))!);
   }
 

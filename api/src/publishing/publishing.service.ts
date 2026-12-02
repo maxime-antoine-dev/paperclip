@@ -7,7 +7,10 @@ import { ApiError } from '../common/api-error';
 import { nowIso } from '../common/ids';
 import { CONFIG, type Config } from '../config/config';
 import type { ProjectEntity } from '../projects/entities/project.entity';
+import { ProjectMemberEntity } from '../projects/entities/project-member.entity';
 import { SourceEntity } from '../sources/entities/source.entity';
+import type { SessionUser } from '../common/session/session-user';
+import { FriendsService } from '../friends/friends.service';
 import { SourceLibraryService } from '../sources/source-library.service';
 import type { PublicationStatus } from './dto/publication.dto';
 import { PublicationEntity } from './entities/publication.entity';
@@ -31,7 +34,28 @@ export class PublishingService {
     private readonly dataSource: DataSource,
     private readonly library: SourceLibraryService,
     private readonly files: PublicationFilesService,
+    private readonly friends: FriendsService,
   ) {}
+
+  /**
+   * Who may read a published piece: anyone for a link or public piece while publishing is
+   * on; for a piece shared with friends (lot 5), its author, their friends and the
+   * project's members (who see it published in the app), signed in, whether publishing is
+   * on or not. 'sign-in' when nobody is signed in on a friends piece.
+   */
+  async readable(row: PublicationEntity, user: SessionUser | null): Promise<'yes' | 'no' | 'sign-in'> {
+    if (row.audience !== 'friends') return this.config.publishing ? 'yes' : 'no';
+    if (!user) return 'sign-in';
+    if (user.id === row.ownerId || (await this.friends.areFriends(user.id, row.ownerId))) return 'yes';
+    const member = await this.dataSource.manager.countBy(ProjectMemberEntity, { projectId: row.projectId, userId: user.id });
+    return member > 0 ? 'yes' : 'no';
+  }
+
+  /** How a piece names its author: their name, or the start of their address. */
+  async authorName(userId: string): Promise<string | null> {
+    const u = (await this.dataSource.query<{ name: string | null; email: string }[]>('select name, email from "user" where id = ?', [userId]))[0];
+    return u ? u.name || u.email.split('@')[0] : null;
+  }
 
   /**
    * Runs `work` alone for the project: nothing else publishes or unpublishes it meanwhile.
@@ -76,7 +100,8 @@ export class PublishingService {
   status(row: PublicationEntity | null, project: ProjectEntity, opts: { canPublish: boolean; privateSources: { id: string; title: string }[] }): PublicationStatus {
     return {
       enabled: this.config.publishing,
-      canPublish: opts.canPublish && this.config.publishing,
+      // The owner can always share with friends (lot 5); `enabled` says whether link and public are offered.
+      canPublish: opts.canPublish,
       publication: row && {
         url: pageUrl(this.config.appUrl, row.id, row.slug),
         audience: row.audience,

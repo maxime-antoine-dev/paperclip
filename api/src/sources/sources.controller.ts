@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, Headers, Param, Patch, Post, Put, Res, U
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBody, ApiConsumes, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiProduces, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
-import type { LibrarySource, Source } from '@paperclip/core/sources';
+import type { FriendSource, LibrarySource, Source } from '@paperclip/core/sources';
 import { OK, OkDto } from '../common/dto/ok.dto';
 import { type FileDownload, sendFile } from '../common/file-download';
 import { CurrentUser } from '../common/session/session.decorators';
@@ -10,12 +10,14 @@ import type { SessionUser } from '../common/session/session-user';
 import { SignedInGuard } from '../common/session/signed-in.guard';
 import { FileUpload, type UploadedFileData } from '../common/uploads/file-upload.interceptor';
 import { AddSourceCommand } from './commands/add-source/add-source.command';
+import { CopyFriendSourceCommand } from './commands/copy-friend-source/copy-friend-source.command';
 import { DeleteSourceCommand } from './commands/delete-source/delete-source.command';
 import { RemoveSourceFileCommand } from './commands/remove-source-file/remove-source-file.command';
 import { SetSourceFileCommand } from './commands/set-source-file/set-source-file.command';
 import { UpdateSourceCommand } from './commands/update-source/update-source.command';
-import { AddedSourceDto, AddSourceDto, DocumentFormDto, LibraryDto, SourceResultDto, UpdateSourceDto } from './dto/source.dto';
+import { AddedSourceDto, AddSourceDto, DocumentFormDto, FriendSourcesDto, LibraryDto, SourceResultDto, UpdateSourceDto } from './dto/source.dto';
 import { GetSourceDocumentQuery } from './queries/get-source-document/get-source-document.query';
+import { ListFriendSourcesQuery } from './queries/list-friend-sources/list-friend-sources.query';
 import { ListSourcesQuery } from './queries/list-sources/list-sources.query';
 
 const isForm = (req: Request) => (req.headers['content-type'] ?? '').startsWith('multipart/form-data');
@@ -34,6 +36,22 @@ export class SourcesController {
   @Get()
   list(@CurrentUser() user: SessionUser): Promise<{ sources: LibrarySource[] }> {
     return this.queries.execute(new ListSourcesQuery(user.id));
+  }
+
+  @ApiOperation({ summary: "Your friends' sources, except the ones they hide from friends: citations only (lot 5)" })
+  @ApiOkResponse({ type: FriendSourcesDto })
+  @Get('friends')
+  friends(@CurrentUser() user: SessionUser): Promise<{ sources: FriendSource[] }> {
+    return this.queries.execute(new ListFriendSourcesQuery(user.id));
+  }
+
+  @ApiOperation({ summary: "Copy a friend's source into your library, noting whose it was. 200 instead of 201 when you have it already (lot 5)" })
+  @ApiCreatedResponse({ type: AddedSourceDto })
+  @ApiOkResponse({ type: AddedSourceDto, description: 'You had this source already.' })
+  @Post(':sid/copy')
+  async copy(@CurrentUser() user: SessionUser, @Param('sid') sid: string, @Res() res: Response): Promise<void> {
+    const out = await this.commands.execute<CopyFriendSourceCommand, { source: Source; reused: boolean }>(new CopyFriendSourceCommand(user, sid));
+    res.status(out.reused ? 200 : 201).json(out);
   }
 
   @ApiOperation({ summary: 'Add a source: fields as JSON, or a form with a document. 200 instead of 201 when an existing one is reused' })

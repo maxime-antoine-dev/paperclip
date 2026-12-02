@@ -20,6 +20,9 @@ type Cached = { board: Board; version: number; pending: Pending[]; project: Proj
 /** The API types a board and an op as plain objects; core checks them and owns their shape. */
 const entriesOf = (r: Schemas['OpsSinceDto']) => r.entries as LoggedOp[] | undefined;
 
+/** Someone signed in with the board open, and the capsule they have open (lot 5). */
+export type PresencePerson = { id: string; name: string; capsuleId: string | null; view: 'board' | 'write' };
+
 export type SyncSnapshot = {
   phase: 'loading' | 'ready' | 'error' | 'gone';
   error: string;
@@ -31,6 +34,8 @@ export type SyncSnapshot = {
   save: 'idle' | 'saving' | 'saved' | 'offline' | 'error';
   savedAt: string | null;
   live: boolean;
+  /** Everyone signed in with the board open, you included (lot 5). */
+  presence: PresencePerson[];
 };
 
 const BATCH = 50;
@@ -43,8 +48,11 @@ export class ProjectSync {
   private version = 0;
   private pending: Pending[] = [];
   private snap: SyncSnapshot = {
-    phase: 'loading', error: '', project: null, board: null, version: 0, pending: 0, save: 'idle', savedAt: null, live: false,
+    phase: 'loading', error: '', project: null, board: null, version: 0, pending: 0, save: 'idle', savedAt: null, live: false, presence: [],
   };
+  /** The live stream's id, from its `hello`, and what this tab has open (lot 5). */
+  private connection: string | null = null;
+  private focus: { capsuleId: string | null; view: 'board' | 'write' } = { capsuleId: null, view: 'board' };
   private listeners = new Set<() => void>();
   private chain: Promise<void> = Promise.resolve();
   private es: EventSource | null = null;
@@ -55,6 +63,8 @@ export class ProjectSync {
   onNotice: (message: string) => void = () => {};
   /** Called when a source the board cites was edited, deleted, or got a new document. */
   onSources: () => void = () => {};
+  /** Called when a comment was added, edited, resolved or deleted (lot 5). */
+  onComments: () => void = () => {};
 
   constructor(projectId: string, opts: { share?: string | null; actor: Actor | null }) {
     this.projectId = projectId;
@@ -192,6 +202,29 @@ export class ProjectSync {
     es.addEventListener('access', () => this.queue(() => this.reload()));
     es.addEventListener('deleted', () => this.gone('This project was deleted by its owner.'));
     es.addEventListener('sources', () => this.onSources());
+    // Presence (lot 5): each new stream says its id; this tab then says what it has open.
+    es.addEventListener('hello', (ev) => {
+      this.connection = (JSON.parse((ev as MessageEvent).data) as { connection: string }).connection;
+      if (this.focus.capsuleId || this.focus.view !== 'board') this.sendFocus();
+    });
+    es.addEventListener('presence', (ev) => this.emit({ presence: (JSON.parse((ev as MessageEvent).data) as { people: PresencePerson[] }).people }));
+    es.addEventListener('comments', () => this.onComments());
+  }
+
+  /** Says which capsule this tab has open, and in which view, to everyone on the board. */
+  setFocus(capsuleId: string | null, view: 'board' | 'write') {
+    if (this.focus.capsuleId === capsuleId && this.focus.view === view) return;
+    this.focus = { capsuleId, view };
+    this.sendFocus();
+  }
+
+  private sendFocus() {
+    if (!this.connection || !this.actor || this.stopped) return;
+    // Presence is a courtesy: a failure (offline, a stream that just closed) changes nothing here.
+    void client.PUT('/api/projects/{id}/presence', {
+      params: { path: { id: this.projectId } }, headers: shareHeaders(this.share),
+      body: { connection: this.connection, capsuleId: this.focus.capsuleId, view: this.focus.view },
+    }).catch(() => undefined);
   }
 
   // ---- Changes -----------------------------------------------------------------------------
