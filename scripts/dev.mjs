@@ -1,13 +1,17 @@
-// npm run dev: the API server (restarts on change) and Vite (hot reload), side by side.
-// Open http://localhost:5173. Ctrl+C stops both.
+// npm run dev, after building core and the API once and migrating: the TypeScript of core
+// and the API rebuilt on change, the API restarted when its build changes, and Vite with
+// hot reload. Open http://localhost:5173. Ctrl+C stops everything.
 
 import { spawn } from 'node:child_process';
 
+const tsc = 'node_modules/typescript/bin/tsc';
 const procs = [
-  ['api', process.execPath, ['--conditions=source', '--watch-path=src/server', '--watch-path=core/src', 'src/server/index.ts'], '.'],
-  ['web', process.execPath, ['../node_modules/vite/bin/vite.js'], 'web'],
-].map(([name, cmd, args, cwd]) => {
-  const p = spawn(cmd, args, { cwd, stdio: ['inherit', 'pipe', 'pipe'], env: process.env });
+  ['core', [tsc, '-p', 'core/tsconfig.build.json', '--watch', '--preserveWatchOutput'], '.'],
+  ['api:build', [tsc, '-p', 'api/tsconfig.build.json', '--watch', '--preserveWatchOutput'], '.'],
+  ['api', ['--watch-path=api/dist', '--watch-path=core/dist', 'api/dist/main.js'], '.'],
+  ['web', ['../node_modules/vite/bin/vite.js'], 'web'],
+].map(([name, args, cwd]) => {
+  const p = spawn(process.execPath, args, { cwd, stdio: ['inherit', 'pipe', 'pipe'], env: process.env });
   const prefix = (chunk) => chunk.toString().replace(/^(?=.)/gm, `[${name}] `);
   p.stdout.on('data', (c) => process.stdout.write(prefix(c)));
   p.stderr.on('data', (c) => process.stderr.write(prefix(c)));

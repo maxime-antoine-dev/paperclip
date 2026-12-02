@@ -9,30 +9,20 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "dev": "node --conditions=source src/server/migrate.ts && node scripts/dev.mjs",
+    "dev": "npm run build -w core && npm run build -w api && npm run db:migrate && node scripts/dev.mjs",
     "build": "npm run build -w core && npm run build -w api && npm run build -w web",
-    "start": "node --conditions=source src/server/migrate.ts && node --conditions=source src/server/index.ts",
-    "db:migrate": "node --conditions=source src/server/migrate.ts",
+    "start": "npm run db:migrate && node api/dist/main.js",
+    "db:migrate": "node api/dist/migrate.js",
     "test": "vitest run",
-    "typecheck": "tsc -p . && npm run build -w core && npm run typecheck -w core && npm run typecheck -w api && npm run typecheck -w web",
-    "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run openapi:check",
-    "icons": "npm run icons -w web",
+    "typecheck": "npm run build -w core && npm run typecheck -w core && npm run typecheck -w api && npm run typecheck -w web",
     "lint": "npm run lint -w api",
     "openapi:export": "npm run build -w core && npm run build -w api && npm run openapi:export -w api",
-    "openapi:check": "npm run openapi:check -w api"
-  },
-  "dependencies": {
-    "@hono/node-server": "2.1.11",
-    "@paperclip/core": "*",
-    "better-auth": "1.7.29",
-    "better-sqlite3": "12.11.1",
-    "hono": "4.13.23",
-    "nodemailer": "10.6.2"
+    "openapi:check": "npm run openapi:check -w api",
+    "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run openapi:check",
+    "icons": "npm run icons -w web"
   },
   "devDependencies": {
-    "@types/better-sqlite3": "9.6.0",
     "@types/node": "26.6.11",
-    "@types/nodemailer": "8.0.2",
     "typescript": "6.0.3",
     "vitest": "5.1.2"
   },

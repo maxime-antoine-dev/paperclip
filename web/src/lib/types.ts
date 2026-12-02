@@ -1,4 +1,4 @@
-// Shapes the API returns (the server defines them in src/server/store.ts and app.ts).
+// Shapes the API returns. Replaced by the types generated from api/openapi.json (lot 10, step 5).
 import type { Role, Summary } from '@paperclip/core/model';
 
 export type ProjectListItem = {
