@@ -1,5 +1,5 @@
 // Shapes the API returns (the server defines them in src/server/store.ts and app.ts).
-import type { Role, Summary } from '../../shared/model.ts';
+import type { Role, Summary } from '@paperclip/core/model';
 
 export type ProjectListItem = {
   id: string;

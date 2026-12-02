@@ -8,8 +8,8 @@
 //   applyOp is deterministic, so every device ends with the board the server has.
 // - The server announces new versions over server-sent events; other devices then pull the log.
 
-import { applyOp, type LoggedOp, type Op } from '../../shared/ops.ts';
-import { newId, type Actor, type Board, type Role } from '../../shared/model.ts';
+import { applyOp, type LoggedOp, type Op } from '@paperclip/core/ops';
+import { newId, type Actor, type Board, type Role } from '@paperclip/core/model';
 import { api, ApiError, NetworkError, errorText } from './api.ts';
 import { load, save } from './storage.ts';
 

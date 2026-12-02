@@ -6,7 +6,7 @@ import {
 } from 'react';
 import { X } from 'lucide-react';
 import { KindIcon, StatusIcon } from './icons.tsx';
-import { KINDS, type KindId, type StatusId } from '../../shared/model.ts';
+import { KINDS, type KindId, type StatusId } from '@paperclip/core/model';
 
 type Variant = 'default' | 'primary' | 'ghost' | 'danger' | 'danger-solid';
 

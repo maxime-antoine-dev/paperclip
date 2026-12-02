@@ -3,7 +3,7 @@
 // Changing a source needs a connection: unlike capsules, sources are not queued offline.
 
 import { useEffect, useSyncExternalStore } from 'react';
-import type { LibrarySource, ProjectSource, Source, SourceFields } from '../../shared/sources.ts';
+import type { LibrarySource, ProjectSource, Source, SourceFields } from '@paperclip/core/sources';
 import { api, errorText, NetworkError } from './api.ts';
 import { load, save } from './storage.ts';
 import { useSession } from './session.tsx';

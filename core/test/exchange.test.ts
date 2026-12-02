@@ -4,8 +4,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   ImportError, PROMPT_VARIANTS, extractJson, importPrompt, libraryExport, readImport, readImportText,
-} from '../src/shared/exchange.ts';
-import { completeSource } from '../src/shared/sources.ts';
+} from '../src/exchange.ts';
+import { completeSource } from '../src/sources.ts';
 
 const answer = (json: string) => `Sure! Here is the export of our conversation:\n\n\`\`\`json\n${json}\n\`\`\`\n\nLet me know if you want changes.`;
 

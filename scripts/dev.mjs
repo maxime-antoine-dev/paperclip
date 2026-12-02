@@ -4,10 +4,10 @@
 import { spawn } from 'node:child_process';
 
 const procs = [
-  ['api', process.execPath, ['--watch-path=src/server', '--watch-path=src/shared', 'src/server/index.ts']],
-  ['web', process.execPath, ['node_modules/vite/bin/vite.js']],
-].map(([name, cmd, args]) => {
-  const p = spawn(cmd, args, { stdio: ['inherit', 'pipe', 'pipe'], env: process.env });
+  ['api', process.execPath, ['--conditions=source', '--watch-path=src/server', '--watch-path=core/src', 'src/server/index.ts'], '.'],
+  ['web', process.execPath, ['../node_modules/vite/bin/vite.js'], 'web'],
+].map(([name, cmd, args, cwd]) => {
+  const p = spawn(cmd, args, { cwd, stdio: ['inherit', 'pipe', 'pipe'], env: process.env });
   const prefix = (chunk) => chunk.toString().replace(/^(?=.)/gm, `[${name}] `);
   p.stdout.on('data', (c) => process.stdout.write(prefix(c)));
   p.stderr.on('data', (c) => process.stderr.write(prefix(c)));

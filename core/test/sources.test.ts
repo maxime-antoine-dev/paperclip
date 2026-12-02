@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   SourceError, citationMeta, cleanSourceFields, completeSource, documentType, duplicateIndex, findDuplicate, guessKind,
   hasNoIdentifier, isbn13, readSourceKind, readYear, sourceKeys, titleFromFileName, urlKey,
-} from '../src/shared/sources.ts';
+} from '../src/sources.ts';
 
 describe('guessKind', () => {
   const cases: [Parameters<typeof guessKind>[0], string, boolean][] = [

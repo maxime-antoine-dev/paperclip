@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { Button, Dialog, Field, useToast } from '../components/ui.tsx';
 import { api, errorText } from '../lib/api.ts';
-import { TEMPLATES, newId, type Board, type TemplateId } from '../../shared/model.ts';
+import { TEMPLATES, newId, type Board, type TemplateId } from '@paperclip/core/model';
 
 const IMAGE_RE = /\.(png|jpe?g|gif|webp|avif)$/i;
 

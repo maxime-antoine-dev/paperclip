@@ -7,7 +7,7 @@ import { api, errorText, NetworkError } from '../lib/api.ts';
 import { load, save } from '../lib/storage.ts';
 import { ago, plural } from '../lib/format.ts';
 import type { ProjectListItem } from '../lib/types.ts';
-import { STATUSES } from '../../shared/model.ts';
+import { STATUSES } from '@paperclip/core/model';
 import { NewProjectDialog } from './NewProjectDialog.tsx';
 
 const CACHE = 'paperclip:projects';

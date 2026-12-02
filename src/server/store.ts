@@ -3,9 +3,9 @@
 
 import crypto from 'node:crypto';
 import type { DB } from './db.ts';
-import { applyOp, normalizeOp, OpError, type LoggedOp, type Op } from '../shared/ops.ts';
-import { LIMITS, sourceIdsOf, summarize, type Actor, type Board, type Role, type Summary } from '../shared/model.ts';
-import type { LibrarySource, ProjectSource, Source, SourceFields, SourceKindId, Visibility } from '../shared/sources.ts';
+import { applyOp, normalizeOp, OpError, type LoggedOp, type Op } from '@paperclip/core/ops';
+import { LIMITS, sourceIdsOf, summarize, type Actor, type Board, type Role, type Summary } from '@paperclip/core/model';
+import type { LibrarySource, ProjectSource, Source, SourceFields, SourceKindId, Visibility } from '@paperclip/core/sources';
 
 export const RANK: Record<Role, number> = { viewer: 1, editor: 2, owner: 3 };
 const INVITE_DAYS = 14;

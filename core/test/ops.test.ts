@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { applyOp, normalizeOp, OpError, type Op } from '../src/shared/ops.ts';
-import { emptyBoard, INBOX, type Actor, type Board } from '../src/shared/model.ts';
+import { applyOp, normalizeOp, OpError, type Op } from '../src/ops.ts';
+import { emptyBoard, INBOX, type Actor, type Board } from '../src/model.ts';
 
 const me: Actor = { kind: 'user', id: 'u1', name: 'Me' };
 let clock = 0;

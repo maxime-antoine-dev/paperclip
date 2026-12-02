@@ -11,7 +11,7 @@ import { BoardView } from '../board/Board.tsx';
 import { CapsulePanel, type PanelState } from '../board/CapsulePanel.tsx';
 import { ShareDialog } from '../board/ShareDialog.tsx';
 import { TrashDialog } from '../board/TrashDialog.tsx';
-import { KINDS, STATUSES, newId, type Capsule, type KindId, type StatusId } from '../../shared/model.ts';
+import { KINDS, STATUSES, newId, type Capsule, type KindId, type StatusId } from '@paperclip/core/model';
 
 export function ProjectRoute() {
   const { projectId } = useParams();

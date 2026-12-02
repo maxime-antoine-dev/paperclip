@@ -1,10 +1,15 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
-  root: 'src/web',
-  build: { outDir: '../../dist/web', emptyOutDir: true },
+  root: 'src',
+  build: { outDir: '../dist', emptyOutDir: true },
+  // The shared board code is used as TypeScript source, so the app needs no build of it.
+  resolve: {
+    alias: [{ find: /^@paperclip\/core\/(.+)$/, replacement: `${fileURLToPath(new URL('../core/src', import.meta.url))}/$1.ts` }],
+  },
   server: {
     port: 5173,
     strictPort: true,

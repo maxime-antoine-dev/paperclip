@@ -1,7 +1,7 @@
 // The symbols of capsule kinds and statuses (from the original board). Interface icons come
 // from lucide-react.
 
-import type { KindId, StatusId } from '../../shared/model.ts';
+import type { KindId, StatusId } from '@paperclip/core/model';
 
 const kindPaths: Record<KindId, string> = {
   event: '<path d="M4 14.5V2"/><path d="M4 2.6h8.2l-1.9 2.7L12.2 8H4"/>',

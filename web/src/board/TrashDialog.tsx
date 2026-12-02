@@ -1,5 +1,5 @@
-import type { Board } from '../../shared/model.ts';
-import type { Op } from '../../shared/ops.ts';
+import type { Board } from '@paperclip/core/model';
+import type { Op } from '@paperclip/core/ops';
 import { ago } from '../lib/format.ts';
 import { Button, Dialog, KindBadge, useToast } from '../components/ui.tsx';
 

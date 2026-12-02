@@ -71,6 +71,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     maxUploadBytes: (Number(env.MAX_UPLOAD_MB) || 10) * 1024 * 1024,
     maxDocumentBytes: (Number(env.MAX_DOCUMENT_MB) || 30) * 1024 * 1024,
     trustProxy: env.TRUST_PROXY === 'true',
-    webDir: path.resolve(env.WEB_DIR || 'dist/web'),
+    webDir: path.resolve(env.WEB_DIR || 'web/dist'),
   };
 }

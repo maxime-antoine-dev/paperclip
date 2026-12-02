@@ -3,8 +3,8 @@
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react';
-import { byOrder, INBOX, KINDS, STATUSES, type Board, type Capsule, type Topic } from '../../shared/model.ts';
-import type { Op } from '../../shared/ops.ts';
+import { byOrder, INBOX, KINDS, STATUSES, type Board, type Capsule, type Topic } from '@paperclip/core/model';
+import type { Op } from '@paperclip/core/ops';
 import { StatusIcon } from '../components/icons.tsx';
 import { Button, IconButton, KindBadge, Menu, MenuItem } from '../components/ui.tsx';
 

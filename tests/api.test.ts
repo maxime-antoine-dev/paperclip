@@ -4,8 +4,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, beforeAll } from 'vitest';
-import { applyOp, type LoggedOp } from '../src/shared/ops.ts';
-import type { Board } from '../src/shared/model.ts';
+import { applyOp, type LoggedOp } from '@paperclip/core/ops';
+import type { Board } from '@paperclip/core/model';
 import { APP, setup } from './harness.ts';
 
 describe('API', () => {

@@ -15,17 +15,17 @@ import type { Mailer } from './mail.ts';
 import { actionMail } from './mail.ts';
 import type { Hub } from './hub.ts';
 import { RANK, StoreError, sourceOf, type SourceRow, type StoredFile, type Store, type UserRow } from './store.ts';
-import { applyOp, normalizeOp, OpError, type Op } from '../shared/ops.ts';
-import { emptyBoard, INBOX, LIMITS, newId, TEMPLATES, type Actor, type Board, type KindId, type Role } from '../shared/model.ts';
-import { importBoard, remapSources } from '../shared/importer.ts';
+import { applyOp, normalizeOp, OpError, type Op } from '@paperclip/core/ops';
+import { emptyBoard, INBOX, LIMITS, newId, TEMPLATES, type Actor, type Board, type KindId, type Role } from '@paperclip/core/model';
+import { importBoard, remapSources } from '@paperclip/core/importer';
 import {
   DOCUMENT_TYPES, SOURCE_LIMITS, SourceError, cleanSourceFields, completeSource, documentType, duplicateIndex, findDuplicate,
   sourceKeys, titleFromFileName, type SourceFields,
-} from '../shared/sources.ts';
+} from '@paperclip/core/sources';
 import {
   IMPORT_CHECK_CAPSULE, IMPORT_CHECK_SOURCE, ImportError, exportedSource, libraryExport,
   type ImportRequest, type ImportResult, type ImportTarget,
-} from '../shared/exchange.ts';
+} from '@paperclip/core/exchange';
 
 type SessionUser = UserRow & { emailVerified: boolean };
 type Env = { Variables: { user: SessionUser | null } };

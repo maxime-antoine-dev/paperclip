@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { importBoard } from '../src/shared/importer.ts';
-import { INBOX, type Actor } from '../src/shared/model.ts';
+import { importBoard } from '../src/importer.ts';
+import { INBOX, type Actor } from '../src/model.ts';
 
 const me: Actor = { kind: 'user', id: 'u1', name: 'Me' };
 const NOW = '2026-12-02T12:00:00.000Z';
@@ -51,7 +51,7 @@ describe('importBoard', () => {
   });
 
   // The author's real board, when this repo sits next to the chess project (skipped elsewhere).
-  const real = new URL('../../chess/article/board/data/board.json', import.meta.url);
+  const real = new URL('../../../chess/article/board/data/board.json', import.meta.url);
   it.skipIf(!fs.existsSync(real))('imports the chess article board without losing a capsule', () => {
     const raw = JSON.parse(fs.readFileSync(real, 'utf8'));
     const { board, warnings } = importBoard(raw, me, NOW);

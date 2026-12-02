@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ImagePlus, X } from 'lucide-react';
-import { KINDS, STATUSES, newId, type Board, type Capsule, type CapsuleFields } from '../../shared/model.ts';
-import type { Op } from '../../shared/ops.ts';
+import { KINDS, STATUSES, newId, type Board, type Capsule, type CapsuleFields } from '@paperclip/core/model';
+import type { Op } from '@paperclip/core/ops';
 import { api, errorText } from '../lib/api.ts';
 import { imageUrl } from '../lib/sync.ts';
 import { when } from '../lib/format.ts';
