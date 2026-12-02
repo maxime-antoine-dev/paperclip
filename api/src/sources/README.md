@@ -77,9 +77,13 @@ A document is stored on disk at `DATA_DIR/sources/<owner id>/<source id>`.
   `MAX_DOCUMENT_MB` (30), a document is refused before its body is read. A download
   carries the file's hash as `ETag` (`private, no-cache`, 304 when current), and PDFs,
   images and audio open inline. ([`source-documents.service.ts`](source-documents.service.ts))
-- **Files stay outside transactions.** Adding writes the document first, then the row, and
-  removes the document if the row fails. Deleting removes the row, then the document.
-  Path segments must match `^[\w-]+$`.
+- **Files stay outside transactions, and follow the row.** Adding writes the document
+  first, then the row, and removes the document if the row fails. Replacing or removing a
+  document renames the current one aside, writes the row, and only then deletes it; if the
+  row fails, the old document is put back (`replace` and `detach` in
+  [`source-documents.service.ts`](source-documents.service.ts)). Changes to one document
+  run one after the other (a queue in memory: one API process owns `DATA_DIR`). Deleting a source removes
+  the row, then the document. Path segments must match `^[\w-]+$`.
 - **Deleting a source** leaves the capsules that cited it with a dangling `sourceId`.
 
 ## Lot notes
@@ -87,4 +91,6 @@ A document is stored on disk at `DATA_DIR/sources/<owner id>/<source id>`.
 - The whole module is lot 2. Capsules saved before lot 2 have no `sourceId` or `locator`.
 - `visibility` (**Hide from friends**) is stored now and read by no route until lot 5.
   `kindUnsure` marks weak guesses for lot 3's AI to settle.
-- No web interface yet: only `web/src/lib/library.ts` calls these routes, and nothing uses it.
+- The web app uses every route: the library page, the source picker in the capsule form,
+  files and links dropped on a board, and the documents opened from a capsule
+  ([web/README.md](../../../web/README.md#the-library)).

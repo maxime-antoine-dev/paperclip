@@ -21,8 +21,9 @@ export class SetSourceFileHandler implements ICommandHandler<SetSourceFileComman
     const row = ownSource(await this.library.get(sourceId), user);
     if (!file) throw new ApiError('INVALID_REQUEST', 'Send the document as the "file" field.');
     const up = this.documents.read(file);
-    await this.documents.save(row.ownerId, row.id, up);
-    const source = await this.dataSource.transaction((m) => this.library.setFile(m, row.id, up));
+    // The file swap stays outside the transaction, and is undone if the row cannot follow.
+    const source = await this.documents.replace(row.ownerId, row.id, up, () =>
+      this.dataSource.transaction((m) => this.library.setFile(m, row.id, up)));
     this.events.publish(new CitedSourcesChangedEvent(await this.library.projectsCiting(row.id)));
     return { source };
   }

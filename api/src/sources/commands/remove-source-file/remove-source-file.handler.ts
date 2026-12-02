@@ -18,8 +18,8 @@ export class RemoveSourceFileHandler implements ICommandHandler<RemoveSourceFile
 
   async execute({ user, sourceId }: RemoveSourceFileCommand): Promise<{ source: Source }> {
     const row = ownSource(await this.library.get(sourceId), user);
-    await this.documents.remove(row.ownerId, row.id);
-    const source = await this.dataSource.transaction((m) => this.library.setFile(m, row.id, null));
+    const source = await this.documents.detach(row.ownerId, row.id, () =>
+      this.dataSource.transaction((m) => this.library.setFile(m, row.id, null)));
     this.events.publish(new CitedSourcesChangedEvent(await this.library.projectsCiting(row.id)));
     return { source };
   }
