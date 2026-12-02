@@ -111,9 +111,9 @@ function ProjectCard({ p, onRemove }: { p: ProjectListItem; onRemove: (p: Projec
           </div>
         ) : <div className="progress" />}
         <p className="project-card__foot">
-          {p.role !== 'owner' && <span className="pill"><Users size={12} /> {p.owner.name || p.owner.email} · {p.role === 'editor' ? t('can edit') : t('can view')}</span>}
-          {s.toCheck > 0 && <span className="pill pill--check">{t('{n} to check', { n: s.toCheck })}</span>}
-          <span className="pill pill--written">{t('{n} written', { n: s.byStatus.written ?? 0 })}</span>
+          {p.role !== 'owner' && <span className="tag"><Users size={12} /> {p.owner.name || p.owner.email} · {p.role === 'editor' ? t('can edit') : t('can view')}</span>}
+          {s.toCheck > 0 && <span className="tag tag--check">{t('{n} to check', { n: s.toCheck })}</span>}
+          <span className="tag tag--accent">{t('{n} written', { n: s.byStatus.written ?? 0 })}</span>
         </p>
       </Link>
       <div className="project-card__menu">

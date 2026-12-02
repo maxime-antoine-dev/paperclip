@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
-import { ArrowLeft, Download, Monitor, Moon, Sun } from 'lucide-react';
+import { useNavigate } from 'react-router';
+import { Download, Monitor, Moon, Sun } from 'lucide-react';
 import { AppHeader } from '../components/AppHeader.tsx';
 import { Button, Field, useToast } from '../components/ui.tsx';
 import { authClient, authError, useSession } from '../lib/session.tsx';
@@ -56,11 +56,9 @@ export function SettingsPage() {
 
   return (
     <>
-      <AppHeader>
-        <Link to="/" className="icon-btn back-link" aria-label={t('All projects')}><ArrowLeft size={18} /></Link>
-        <h1 className="project-title">{t('Settings')}</h1>
-      </AppHeader>
+      <AppHeader />
       <main className="page page--narrow settings">
+        <div className="page__head"><h1>{t('Settings')}</h1></div>
         <section className="card">
           <h2>{t('Profile')}</h2>
           <form className="form" onSubmit={saveName}>

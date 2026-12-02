@@ -263,8 +263,8 @@ function Preview({ draft, onBack, onDone, defaultTarget, board }: {
                     <SourceLine s={s.fields} />
                     <span className="row import__flags">
                       <span className="source-kind">{t(SOURCE_KINDS.find((k) => k.id === s.fields.kind)?.label ?? '')}</span>
-                      {hasNoIdentifier(s.fields) && <span className="pill pill--warning">{t('No link, DOI or ISBN')}</span>}
-                      {s.file && <span className="pill" title={t('Files are not inside exports')}>{t('Document not included')}</span>}
+                      {hasNoIdentifier(s.fields) && <span className="tag tag--warning">{t('No link, DOI or ISBN')}</span>}
+                      {s.file && <span className="tag" title={t('Files are not inside exports')}>{t('Document not included')}</span>}
                       {dup && (
                         <select className="input input--inline" aria-label={t('Already in your library')} value={s.reuse ? 'use' : 'copy'}
                           onChange={(e) => setSource(s.key, { reuse: e.target.value === 'use' })}>

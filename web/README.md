@@ -130,7 +130,7 @@ settings and serves the file.
   chart whose data was not loaded since the page opened does not draw offline.
 - **Drawing**: core's `drawChart` builds the ECharts option; [`echarts.ts`](src/charts/echarts.ts)
   loads ECharts (its own chunk, about 225 KB gzipped) the first time a chart is shown, with
-  the SVG renderer. Colours are the `--chart-*` tokens, read by [`theme.ts`](src/charts/theme.ts)
+  the SVG renderer. Colours are the `--color-chart-*` tokens, read by [`theme.ts`](src/charts/theme.ts)
   (no React, so the reader of published pages uses it too; the hook is `use-chart-theme.ts`),
   which redraws charts when the theme changes.
 - **The capsule panel** shows the chart with tooltips, legend switches and zoom, its
@@ -273,12 +273,43 @@ commit both with the change.
 
 ## Styles
 
-Colours, spacing, type and radii are tokens in
-[`src/styles/tokens.css`](src/styles/tokens.css), light by default with a dark theme.
-Components and the other stylesheets use the tokens, never raw colours, so a design pass
-can swap the tokens.
+The look is the "paper on a desk" design system (lot 11): a warm canvas, white cards and
+pages, a pine accent, and one colour per meaning (plum for the AI, burnt orange for "to
+check", six colours for people).
+
+- **Tokens.** Colours, type, spacing, radii, sizes, layers and motion are CSS variables in
+  [`src/styles/tokens.css`](src/styles/tokens.css), named after Tailwind v4's namespaces
+  (`--color-*`, `--text-*`, `--space-*`, `--radius-*`, `--shadow-*`, `--size-*`) but plain
+  CSS: no Tailwind. Light by default; dark follows the system, or Settings
+  (`data-theme`). Components and the other stylesheets use the tokens, never raw colours,
+  so a design pass changes `tokens.css` only.
+- **A guard test** ([`test/styles.test.ts`](test/styles.test.ts)) fails when a stylesheet
+  or a component uses a raw colour, reads a variable that is defined nowhere, or brings back
+  a name the design system retired (`--color-bg`, `--color-text`, `--shadow-1`, …).
+- **Fonts.** Instrument Sans for the interface, Newsreader for the piece (Write mode,
+  exports, published pages), as variable WOFF2 files in `src/public/fonts/`, served by the
+  app and precached by the service worker. Both are under the SIL Open Font License
+  (`OFL.txt` next to them).
+- **Breakpoints.** Phone under 640px, tablet to 1023px, desktop from 1024px. A project and
+  the library fill the screen (`.shell`): the header and toolbar stay, the work area
+  scrolls, and a panel sits beside it on a desktop, over it on a tablet, and becomes a
+  bottom sheet on a phone. `hide-sm` and `show-sm` switch at the phone breakpoint.
+- **Shared parts** are in [`components/ui.tsx`](src/components/ui.tsx): `Button` (default,
+  primary, ghost, danger, AI), `Avatar` (a person colour from the name), `KindBadge`,
+  `StatusSwatch`, `Mark` (AI, to check, unsure, hidden), `Menu`, `Dialog` and `SidePanel`.
 
 ## Lot notes
+
+- Lot 11 is the design pass: the tokens and fonts above, the header with the app's places
+  (or a project's breadcrumb, with the project menu on its title), the project toolbar
+  (Board or Write, the four views, undo, search, filters, **Ask your AI**, **New capsule**;
+  Write mode's actions sit in the same bar), the board's columns and cards (kind, status,
+  who has it open, cited source, "to check", date, tags, comments), topic tabs and a
+  **New capsule** button on phones, the capsule and source panels (kind in the head,
+  **Edit** and **Delete** in its menu, status and topic changed in place), Write mode's
+  outline, page and suggestions, the writing settings as a panel, the chat as a sheet on
+  phones, and the library as a table with filter chips. One **Sign in** button, in the
+  header, for someone reading through a share link.
 
 - Lot 7 added the landing page for a signed-out visitor, the terms gate and the sign-up
   checkbox (only when the server has terms), the terms and privacy pages, the report form

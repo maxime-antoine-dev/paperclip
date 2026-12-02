@@ -231,7 +231,6 @@ export const library: Readonly<Record<string, string>> = {
   'Applied, except one change.': 'Appliqué, sauf un changement.',
   'Applied, except {n} changes.': 'Appliqué, sauf {n} changements.',
   'Applied to the board.': 'Appliqué au tableau.',
-  'Ask AI': 'Demander à l’IA',
   'Clear the chat': 'Effacer la discussion',
   'Keep': 'Garder',
   'Connect an AI to ask it about this board: Claude, ChatGPT, OpenRouter, or the Ollama of this server, with your own key.': 'Connectez une IA pour l’interroger sur ce tableau : Claude, ChatGPT, OpenRouter ou l’Ollama de ce serveur, avec votre propre clé.',
@@ -276,4 +275,11 @@ export const library: Readonly<Record<string, string>> = {
 
   // server/ai.ts
   'The connection to the server was lost.': 'La connexion au serveur a été perdue.',
+  // Lot 11: the library as a table.
+  '{n} from a friend': '{n} d’un ami',
+  '{n} from friends': '{n} d’amis',
+  'Any kind': 'Tous les types',
+  'Selected': 'Sélection',
+  'Whose': 'À qui',
+  'You': 'Vous',
 };

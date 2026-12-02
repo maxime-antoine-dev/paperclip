@@ -42,6 +42,8 @@ export function pageCsp(assets: PageContext['assets']): string {
     assets === 'dev' ? "style-src 'self' 'unsafe-inline'" : "style-src 'self'",
     "style-src-attr 'unsafe-inline'",
     "img-src 'self' data: blob:",
+    // The reading fonts, served by the app (lot 11).
+    "font-src 'self'",
     assets === 'dev' ? "connect-src 'self' ws:" : "connect-src 'self'",
     "base-uri 'none'",
     "form-action 'none'",
@@ -53,7 +55,7 @@ const e = escapeHtml;
 
 /** Tables and big numbers are laid out here; they take no colour from the theme. */
 const PLAIN: ChartTheme = {
-  palette: [], muted: '', sequential: ['', ''], diverging: ['', '', ''], text: '', faint: '', grid: '', surface: '', font: '',
+  palette: [], muted: '', sequential: ['', ''], diverging: ['', '', ''], text: '', faint: '', grid: '', axis: '', surface: '', font: '',
 };
 
 /** "2 December 2026" or "2 décembre 2026", in UTC, the same on every server. */
@@ -154,8 +156,10 @@ function head(title: string, extra: string, ctx: Pick<PageContext, 'assets'>, la
   const assets = ctx.assets === 'dev'
     ? '<script type="module" src="/reader/main.ts"></script>'
     : '<link rel="stylesheet" href="/reader/reader.css"><script type="module" src="/reader/reader.js"></script>';
+  // The reading face first: the page is mostly Newsreader.
+  const fonts = '<link rel="preload" href="/fonts/Newsreader-Variable.woff2" as="font" type="font/woff2" crossorigin>';
   return `<!doctype html>\n<html lang="${e(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">`
-    + `<meta name="color-scheme" content="light dark"><title>${e(title)}</title>${extra}${assets}</head>`;
+    + `<meta name="color-scheme" content="light dark"><title>${e(title)}</title>${extra}${fonts}${assets}</head>`;
 }
 
 export function renderPage(snap: Snapshot, page: PageContext): string {

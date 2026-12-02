@@ -1,173 +1,369 @@
-/* Design tokens. Every colour, size and radius the app uses is defined here, so a redesign
-   (e.g. from Claude Design) replaces this file and leaves the components alone.
-   Light theme by default; dark follows the system unless the person picks a theme. */
+/* Design tokens (lot 11), from the paperclip design system made in Claude Design: "paper on
+   a desk". Every colour, size, radius, shadow and type style the app uses is defined here,
+   and nowhere else (web/test/styles.test.ts checks it), so a design pass changes this file.
+
+   Names follow Tailwind v4's theme namespaces (--color-*, --space-* on a 4px grid, --radius-*,
+   --shadow-*, --text-*), so the design system's Tailwind theme can replace this file one day
+   without a rename. Light is the default; data-theme="dark" or "light" on <html> is the
+   person's choice in Settings, and without it the system's prefers-color-scheme decides.
+   Every colour is declared again for dark, aliases included, because a variable that points
+   to another is resolved where it is declared. */
+
+/* Instrument Sans (the interface) and Newsreader (the piece), SIL Open Font License, served
+   by the app itself: published pages allow only their own fonts, and a self-hosted server
+   calls no other site. Latin subset: the seven piece languages. */
+@font-face { font-family: "Instrument Sans"; src: url("/fonts/InstrumentSans-Variable.woff2") format("woff2"); font-weight: 400 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "Instrument Sans"; src: url("/fonts/InstrumentSans-Italic-Variable.woff2") format("woff2"); font-weight: 400 700; font-style: italic; font-display: swap; }
+@font-face { font-family: "Newsreader"; src: url("/fonts/Newsreader-Variable.woff2") format("woff2"); font-weight: 300 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "Newsreader"; src: url("/fonts/Newsreader-Italic-Variable.woff2") format("woff2"); font-weight: 300 700; font-style: italic; font-display: swap; }
 
 :root {
-  --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: "Instrument Sans", ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-serif: Newsreader, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  /* The piece as it reads (redact mode, prints). */
-  --font-serif: ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
-  --measure: 68ch;
 
-  --text-xs: 12px;
-  --text-sm: 13px;
-  --text-md: 14px;
-  --text-lg: 16px;
-  --text-xl: 20px;
-  --text-2xl: 26px;
-  /* A published piece (lot 9): body text and title, for reading rather than working. */
-  --text-read: 18px;
-  --text-title: 36px;
+  /* Type styles: size and line height (the weight is set where the style is used, as the
+     design system's table gives it). Interface text is never below 12px. */
+  --text-xs: 12px;            --text-xs--line-height: 16px;   /* 500: chips, badges, card metadata */
+  --text-sm: 13px;            --text-sm--line-height: 18px;   /* card text, rows, menus, help */
+  --text-md: 14px;            --text-md--line-height: 20px;   /* the default; 600 for labels and titles */
+  --text-lg: 16px;            --text-lg--line-height: 24px;   /* 600: column titles, panel sections */
+  --text-xl: 20px;            --text-xl--line-height: 28px;   /* 600: dialog and panel titles */
+  --text-2xl: 26px;           --text-2xl--line-height: 32px;  /* 600: page titles */
+  --text-quote-card: 15px;    --text-quote-card--line-height: 22px;    /* serif italic: a quote on its card */
+  --text-draft-note: 14px;    --text-draft-note--line-height: 21px;    /* serif: notes, references, captions */
+  --text-draft-body: 18px;    --text-draft-body--line-height: 30px;    /* serif: Write mode text */
+  --text-draft-section: 26px; --text-draft-section--line-height: 32px; /* serif 500 */
+  --text-draft-title: 38px;   --text-draft-title--line-height: 44px;   /* serif 500 */
+  --text-read-body: 20px;     --text-read-body--line-height: 33px;     /* serif: the published page */
+  --text-read-standfirst: 23px; --text-read-standfirst--line-height: 33px;
+  --text-read-title: 52px;    --text-read-title--line-height: 56px;    /* serif 500 */
+  --text-mono-sm: 12.5px;     --text-mono-sm--line-height: 18px;       /* data, formulas, DOIs */
 
+  /* A 4px grid; --space-6 is 24px, as Tailwind's p-6. Cards pad 3, columns 4, panels and
+     dialogs 6; cards sit 2 apart, columns 5. */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
-  --space-5: 24px;
-  --space-6: 32px;
-  --space-7: 48px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
 
+  /* xs chips and tags; sm buttons, inputs, menu items; md cards, menus, toasts, figures;
+     lg dialogs, sheets, columns; full avatars, toggles, pills. */
+  --radius-xs: 4px;
   --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-pill: 999px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-full: 9999px;
 
-  --header-h: 56px;
-  --page-max: 1180px;
-  --panel-w: 460px;
+  --size-header: 52px;
+  --size-toolbar: 48px;
+  --size-control-sm: 28px;
+  --size-control-md: 36px;
+  --size-control-lg: 44px;    /* everything on a phone: the touch-target floor */
+  --size-column: 300px;       /* a topic column; 272px on a phone */
+  --size-panel: 560px;
+  --size-measure: 68ch;
+  --size-measure-read: 66ch;
+  --size-page: 1200px;
 
-  --color-bg: #f7f7f5;
-  --color-surface: #ffffff;
-  --color-surface-2: #f2f2ef;
-  --color-surface-3: #e9e9e5;
-  --color-border: #e2e2dd;
-  --color-border-strong: #cbcbc4;
-  --color-text: #1c1d1f;
-  --color-muted: #63666b;
-  --color-faint: #93969b;
+  --z-sticky: 10;
+  --z-panel: 20;
+  --z-popover: 40;
+  --z-dialog: 50;
+  --z-toast: 60;
+
+  /* Motion: hover and press, panels and menus entering, leaving. */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --duration-press: 120ms;
+  --duration-enter: 180ms;
+  --duration-leave: 140ms;
+
+  /* Behind a picture that may be transparent, in both themes: still pictures are drawn on
+     paper white. */
+  --color-picture-ground: #ffffff;
+
+  --color-canvas: #f5f3ee;
+  --color-surface: #fffdf9;
+  --color-surface-sunken: #efece6;
+  --color-surface-strong: #e6e2da;
+  --color-overlay: rgba(31, 28, 24, 0.40);
+  --color-ink: #1f1c18;
+  --color-ink-muted: #5c564d;
+  --color-ink-faint: #6e675c;
+  --color-on-ink: #fffdf9;
+  --color-line: #e2ddd3;
+  --color-line-strong: #cbc4b7;
+  --color-line-control: #8d8578;
   --color-accent: #2f5f4f;
-  --color-accent-hover: #264d40;
-  --color-accent-contrast: #ffffff;
-  --color-on-solid: #ffffff; /* text and knobs on solid colours, and behind figures; same in both themes */
-  --color-accent-soft: #e4eee9;
-  --color-focus: #3567d6;
-  --color-danger: #b42318;
-  --color-danger-soft: #fdeceb;
-  --color-warning: #b45309;
-  --color-warning-soft: #fff4e0;
-  --color-overlay: rgba(20, 22, 24, 0.36);
-
-  --mark-check: #d9480f;
-  --mark-ai: #6d4ae0;
-
-  /* Status: background, line, foreground */
-  --st-new-bg: #f1f2f0;   --st-new-line: #a2a6a3;   --st-new-fg: #3a3f3c;
-  --st-todo-bg: #fff3d6;  --st-todo-line: #cf930c;  --st-todo-fg: #573f02;
-  --st-progress-bg: #e3edfc; --st-progress-line: #3a71cf; --st-progress-fg: #16376f;
-  --st-ready-bg: #daf1ea; --st-ready-line: #1b8f73; --st-ready-fg: #0b4637;
-  --st-written-bg: #2f6a52; --st-written-line: #2f6a52; --st-written-fg: #ffffff;
-
-  /* Kind badge: own work (solid), by others (outlined), material (soft) */
-  --kind-own-bg: #1c1d1f;    --kind-own-fg: #ffffff;
-  --kind-others-bg: #ffffff; --kind-others-fg: #1c1d1f;
-  --kind-material-bg: rgba(28, 29, 31, 0.08); --kind-material-fg: #1c1d1f;
-
-  /* Charts (lot 8): eight series colours from the Okabe–Ito palette (told apart with the
-     common colour-vision deficiencies), the grey of what is not highlighted, and the ends
-     of the heatmap scales. Charts name them chart-1 to chart-8, never a raw colour. */
-  --chart-1: #0072b2; --chart-2: #e69f00; --chart-3: #009e73; --chart-4: #d55e00;
-  --chart-5: #56b4e9; --chart-6: #cc79a7; --chart-7: #a89200; --chart-8: #8c6d4f;
-  --chart-muted: #c9cbc7;
-  --chart-seq-low: #e6f0f7; --chart-seq-high: #0b4f86;
-  --chart-div-low: #b2541a; --chart-div-mid: #f2f2ef; --chart-div-high: #1f6aa5;
-
-  --shadow-1: 0 1px 2px rgba(20, 22, 24, 0.06);
-  --shadow-2: 0 1px 2px rgba(20, 22, 24, 0.05), 0 6px 20px rgba(20, 22, 24, 0.07);
-  --shadow-pop: 0 4px 12px rgba(20, 22, 24, 0.1), 0 16px 40px rgba(20, 22, 24, 0.14);
+  --color-accent-hover: #254c3f;
+  --color-on-accent: #ffffff;
+  --color-accent-soft: #e3ede7;
+  --color-focus: #2457c5;
+  --color-selection: rgba(36, 87, 197, 0.18);
+  --color-highlight: #f8e7a4;
+  --color-success: #0d6676;
+  --color-success-soft: #e0eff1;
+  --color-warning: #8a5300;
+  --color-warning-soft: #faefd9;
+  --color-danger: #b3261e;
+  --color-on-danger: #ffffff;
+  --color-danger-soft: #fbe8e5;
+  --color-info: #36558f;
+  --color-info-soft: #e7ecf5;
+  --color-mark-ai: #8b3a78;
+  --color-mark-ai-soft: #f6e8f1;
+  --color-mark-check: #a3470a;
+  --color-mark-check-soft: #fcecdf;
+  --color-mark-unsure: #56627a;
+  --color-mark-unsure-soft: #edeff4;
+  --color-mark-hidden: #4f4a43;
+  --color-mark-hidden-soft: #ebe7e0;
+  --color-status-new-bg: #efece6;
+  --color-status-new-line: #8a8275;
+  --color-status-new-fg: #4d473f;
+  --color-status-todo-bg: #faefd6;
+  --color-status-todo-line: #a6780f;
+  --color-status-todo-fg: #5a4106;
+  --color-status-progress-bg: #e6ecf6;
+  --color-status-progress-line: #4a6aab;
+  --color-status-progress-fg: #223c70;
+  --color-status-ready-bg: #ddeff0;
+  --color-status-ready-line: #23808e;
+  --color-status-ready-fg: #0d4851;
+  --color-status-written-bg: var(--color-accent-soft);
+  --color-status-written-line: var(--color-accent);
+  --color-status-written-fg: var(--color-accent);
+  --color-kind-own-bg: var(--color-ink);
+  --color-kind-own-fg: var(--color-on-ink);
+  --color-kind-others-bg: var(--color-surface);
+  --color-kind-others-line: var(--color-line-control);
+  --color-kind-others-fg: var(--color-ink);
+  --color-kind-material-bg: var(--color-surface-strong);
+  --color-kind-material-fg: var(--color-ink);
+  --color-person-1: #2f5f8f;
+  --color-person-2: #8f3a4e;
+  --color-person-3: #6b4a8f;
+  --color-person-4: #5f5a1f;
+  --color-person-5: #8a4b12;
+  --color-person-6: #2f6b3f;
+  --color-on-person: #ffffff;
+  --color-diff-add-bg: var(--color-success-soft);
+  --color-diff-add-fg: var(--color-success);
+  --color-diff-del-bg: var(--color-danger-soft);
+  --color-diff-del-fg: var(--color-danger);
+  --color-chart-1: #1f6fb2;
+  --color-chart-2: #c26a00;
+  --color-chart-3: #00876a;
+  --color-chart-4: #cf4f1f;
+  --color-chart-5: #428dc8;
+  --color-chart-6: #a8508a;
+  --color-chart-7: #8a7600;
+  --color-chart-8: #7b6bb8;
+  --color-chart-muted: #c9c2b6;
+  --color-chart-grid: #e8e3da;
+  --color-chart-axis: #8d8578;
+  --color-chart-seq-low: #e3edf6;
+  --color-chart-seq-high: #14508a;
+  --color-chart-div-low: #b5541c;
+  --color-chart-div-mid: #eeebe5;
+  --color-chart-div-high: #1f6fb2;
+  --shadow-xs: 0 1px 0 rgba(31, 28, 24, 0.05);
+  --shadow-sm: 0 1px 2px rgba(31, 28, 24, 0.06), 0 3px 8px rgba(31, 28, 24, 0.06);
+  --shadow-md: 0 2px 6px rgba(31, 28, 24, 0.08), 0 12px 28px rgba(31, 28, 24, 0.12);
+  --shadow-lg: 0 4px 12px rgba(31, 28, 24, 0.10), 0 24px 56px rgba(31, 28, 24, 0.18);
 
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --color-bg: #141517;
-    --color-surface: #1b1c1f;
-    --color-surface-2: #222327;
-    --color-surface-3: #2b2c31;
-    --color-border: #2e3034;
-    --color-border-strong: #43464c;
-    --color-text: #e8e9eb;
-    --color-muted: #a2a5ab;
-    --color-faint: #73767c;
-    --color-accent: #7cc4a4;
-    --color-accent-hover: #93d3b6;
-    --color-accent-contrast: #0c1a14;
-    --color-accent-soft: #1d3a2e;
-    --color-focus: #7aa7f0;
-    --color-danger: #ff8278;
-    --color-danger-soft: #3a1c1a;
-    --color-warning: #f2b35c;
-    --color-warning-soft: #3a2c14;
-    --color-overlay: rgba(0, 0, 0, 0.55);
-    --mark-check: #ff8a4c;
-    --mark-ai: #a68dff;
-    --st-new-bg: #25272a;   --st-new-line: #6b6f75;   --st-new-fg: #d2d5d9;
-    --st-todo-bg: #3a2f10;  --st-todo-line: #c99a2e;  --st-todo-fg: #f4e0a6;
-    --st-progress-bg: #172a46; --st-progress-line: #5b8fe0; --st-progress-fg: #d0e1fb;
-    --st-ready-bg: #123a30; --st-ready-line: #3bb591; --st-ready-fg: #c3efe1;
-    --st-written-bg: #3bad85; --st-written-line: #3bad85; --st-written-fg: #07170f;
-    --kind-own-bg: #e8e9eb;    --kind-own-fg: #141517;
-    --kind-others-bg: #141517; --kind-others-fg: #e8e9eb;
-    --kind-material-bg: rgba(232, 233, 235, 0.12); --kind-material-fg: #e8e9eb;
-    --chart-1: #5aa9e6; --chart-2: #f0b340; --chart-3: #3cc49a; --chart-4: #f07a3a;
-    --chart-5: #8fd0f5; --chart-6: #e099c4; --chart-7: #dcc54a; --chart-8: #c4a07e;
-    --chart-muted: #4a4d52;
-    --chart-seq-low: #1d2a36; --chart-seq-high: #7fc0f0;
-    --chart-div-low: #e08a50; --chart-div-mid: #2b2c31; --chart-div-high: #6aa8e0;
-    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3);
-    --shadow-2: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 20px rgba(0, 0, 0, 0.35);
-    --shadow-pop: 0 4px 12px rgba(0, 0, 0, 0.4), 0 16px 40px rgba(0, 0, 0, 0.5);
+    --color-canvas: #141311;
+    --color-surface: #1c1a17;
+    --color-surface-sunken: #23211d;
+    --color-surface-strong: #2c2925;
+    --color-overlay: rgba(0, 0, 0, 0.60);
+    --color-ink: #ede8df;
+    --color-ink-muted: #b3ab9e;
+    --color-ink-faint: #968e81;
+    --color-on-ink: #1c1a17;
+    --color-line: #34302b;
+    --color-line-strong: #4a453e;
+    --color-line-control: #7a7368;
+    --color-accent: #86c8aa;
+    --color-accent-hover: #a2d7be;
+    --color-on-accent: #0d1f17;
+    --color-accent-soft: #1d3229;
+    --color-focus: #8db0ff;
+    --color-selection: rgba(141, 176, 255, 0.28);
+    --color-highlight: #5a4913;
+    --color-success: #6ccadb;
+    --color-success-soft: #133239;
+    --color-warning: #efb85e;
+    --color-warning-soft: #382a12;
+    --color-danger: #ff8e80;
+    --color-on-danger: #2b0d09;
+    --color-danger-soft: #3c1c18;
+    --color-info: #a4bcec;
+    --color-info-soft: #1f2a3e;
+    --color-mark-ai: #e7a0d3;
+    --color-mark-ai-soft: #381f32;
+    --color-mark-check: #ffa466;
+    --color-mark-check-soft: #3c2514;
+    --color-mark-unsure: #aab4c9;
+    --color-mark-unsure-soft: #262b34;
+    --color-mark-hidden: #c4bdb2;
+    --color-mark-hidden-soft: #2b2824;
+    --color-status-new-bg: #26231f;
+    --color-status-new-line: #8a8275;
+    --color-status-new-fg: #d6cfc4;
+    --color-status-todo-bg: #382c10;
+    --color-status-todo-line: #d4a849;
+    --color-status-todo-fg: #f3dfaa;
+    --color-status-progress-bg: #1d2840;
+    --color-status-progress-line: #7f9ed9;
+    --color-status-progress-fg: #d3def4;
+    --color-status-ready-bg: #123137;
+    --color-status-ready-line: #55b8c6;
+    --color-status-ready-fg: #c7ecf0;
+    --color-status-written-bg: var(--color-accent-soft);
+    --color-status-written-line: var(--color-accent);
+    --color-status-written-fg: var(--color-accent);
+    --color-kind-own-bg: var(--color-ink);
+    --color-kind-own-fg: var(--color-on-ink);
+    --color-kind-others-bg: var(--color-surface);
+    --color-kind-others-line: var(--color-line-control);
+    --color-kind-others-fg: var(--color-ink);
+    --color-kind-material-bg: var(--color-surface-strong);
+    --color-kind-material-fg: var(--color-ink);
+    --color-person-1: #8fb7e6;
+    --color-person-2: #ef9fb1;
+    --color-person-3: #c3a6e6;
+    --color-person-4: #cfc77a;
+    --color-person-5: #e9a86a;
+    --color-person-6: #8fd19e;
+    --color-on-person: #141311;
+    --color-diff-add-bg: var(--color-success-soft);
+    --color-diff-add-fg: var(--color-success);
+    --color-diff-del-bg: var(--color-danger-soft);
+    --color-diff-del-fg: var(--color-danger);
+    --color-chart-1: #3f8fd2;
+    --color-chart-2: #d4861a;
+    --color-chart-3: #24a07f;
+    --color-chart-4: #df6236;
+    --color-chart-5: #4fa2e6;
+    --color-chart-6: #c868a5;
+    --color-chart-7: #a8921c;
+    --color-chart-8: #9a8bd6;
+    --color-chart-muted: #4d4841;
+    --color-chart-grid: #2e2b27;
+    --color-chart-axis: #7a7368;
+    --color-chart-seq-low: #1c2a38;
+    --color-chart-seq-high: #8cc2f0;
+    --color-chart-div-low: #e88a52;
+    --color-chart-div-mid: #2c2925;
+    --color-chart-div-high: #6aaae6;
+    --shadow-xs: 0 1px 0 rgba(0, 0, 0, 0.35);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4), 0 3px 8px rgba(0, 0, 0, 0.3);
+    --shadow-md: 0 2px 6px rgba(0, 0, 0, 0.45), 0 12px 28px rgba(0, 0, 0, 0.5);
+    --shadow-lg: 0 4px 12px rgba(0, 0, 0, 0.5), 0 24px 56px rgba(0, 0, 0, 0.6);
     color-scheme: dark;
   }
 }
 
 :root[data-theme="dark"] {
-  --color-bg: #141517;
-  --color-surface: #1b1c1f;
-  --color-surface-2: #222327;
-  --color-surface-3: #2b2c31;
-  --color-border: #2e3034;
-  --color-border-strong: #43464c;
-  --color-text: #e8e9eb;
-  --color-muted: #a2a5ab;
-  --color-faint: #73767c;
-  --color-accent: #7cc4a4;
-  --color-accent-hover: #93d3b6;
-  --color-accent-contrast: #0c1a14;
-  --color-accent-soft: #1d3a2e;
-  --color-focus: #7aa7f0;
-  --color-danger: #ff8278;
-  --color-danger-soft: #3a1c1a;
-  --color-warning: #f2b35c;
-  --color-warning-soft: #3a2c14;
-  --color-overlay: rgba(0, 0, 0, 0.55);
-  --mark-check: #ff8a4c;
-  --mark-ai: #a68dff;
-  --st-new-bg: #25272a;   --st-new-line: #6b6f75;   --st-new-fg: #d2d5d9;
-  --st-todo-bg: #3a2f10;  --st-todo-line: #c99a2e;  --st-todo-fg: #f4e0a6;
-  --st-progress-bg: #172a46; --st-progress-line: #5b8fe0; --st-progress-fg: #d0e1fb;
-  --st-ready-bg: #123a30; --st-ready-line: #3bb591; --st-ready-fg: #c3efe1;
-  --st-written-bg: #3bad85; --st-written-line: #3bad85; --st-written-fg: #07170f;
-  --kind-own-bg: #e8e9eb;    --kind-own-fg: #141517;
-  --kind-others-bg: #141517; --kind-others-fg: #e8e9eb;
-  --kind-material-bg: rgba(232, 233, 235, 0.12); --kind-material-fg: #e8e9eb;
-  --chart-1: #5aa9e6; --chart-2: #f0b340; --chart-3: #3cc49a; --chart-4: #f07a3a;
-  --chart-5: #8fd0f5; --chart-6: #e099c4; --chart-7: #dcc54a; --chart-8: #c4a07e;
-  --chart-muted: #4a4d52;
-  --chart-seq-low: #1d2a36; --chart-seq-high: #7fc0f0;
-  --chart-div-low: #e08a50; --chart-div-mid: #2b2c31; --chart-div-high: #6aa8e0;
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-2: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 20px rgba(0, 0, 0, 0.35);
-  --shadow-pop: 0 4px 12px rgba(0, 0, 0, 0.4), 0 16px 40px rgba(0, 0, 0, 0.5);
+  --color-canvas: #141311;
+  --color-surface: #1c1a17;
+  --color-surface-sunken: #23211d;
+  --color-surface-strong: #2c2925;
+  --color-overlay: rgba(0, 0, 0, 0.60);
+  --color-ink: #ede8df;
+  --color-ink-muted: #b3ab9e;
+  --color-ink-faint: #968e81;
+  --color-on-ink: #1c1a17;
+  --color-line: #34302b;
+  --color-line-strong: #4a453e;
+  --color-line-control: #7a7368;
+  --color-accent: #86c8aa;
+  --color-accent-hover: #a2d7be;
+  --color-on-accent: #0d1f17;
+  --color-accent-soft: #1d3229;
+  --color-focus: #8db0ff;
+  --color-selection: rgba(141, 176, 255, 0.28);
+  --color-highlight: #5a4913;
+  --color-success: #6ccadb;
+  --color-success-soft: #133239;
+  --color-warning: #efb85e;
+  --color-warning-soft: #382a12;
+  --color-danger: #ff8e80;
+  --color-on-danger: #2b0d09;
+  --color-danger-soft: #3c1c18;
+  --color-info: #a4bcec;
+  --color-info-soft: #1f2a3e;
+  --color-mark-ai: #e7a0d3;
+  --color-mark-ai-soft: #381f32;
+  --color-mark-check: #ffa466;
+  --color-mark-check-soft: #3c2514;
+  --color-mark-unsure: #aab4c9;
+  --color-mark-unsure-soft: #262b34;
+  --color-mark-hidden: #c4bdb2;
+  --color-mark-hidden-soft: #2b2824;
+  --color-status-new-bg: #26231f;
+  --color-status-new-line: #8a8275;
+  --color-status-new-fg: #d6cfc4;
+  --color-status-todo-bg: #382c10;
+  --color-status-todo-line: #d4a849;
+  --color-status-todo-fg: #f3dfaa;
+  --color-status-progress-bg: #1d2840;
+  --color-status-progress-line: #7f9ed9;
+  --color-status-progress-fg: #d3def4;
+  --color-status-ready-bg: #123137;
+  --color-status-ready-line: #55b8c6;
+  --color-status-ready-fg: #c7ecf0;
+  --color-status-written-bg: var(--color-accent-soft);
+  --color-status-written-line: var(--color-accent);
+  --color-status-written-fg: var(--color-accent);
+  --color-kind-own-bg: var(--color-ink);
+  --color-kind-own-fg: var(--color-on-ink);
+  --color-kind-others-bg: var(--color-surface);
+  --color-kind-others-line: var(--color-line-control);
+  --color-kind-others-fg: var(--color-ink);
+  --color-kind-material-bg: var(--color-surface-strong);
+  --color-kind-material-fg: var(--color-ink);
+  --color-person-1: #8fb7e6;
+  --color-person-2: #ef9fb1;
+  --color-person-3: #c3a6e6;
+  --color-person-4: #cfc77a;
+  --color-person-5: #e9a86a;
+  --color-person-6: #8fd19e;
+  --color-on-person: #141311;
+  --color-diff-add-bg: var(--color-success-soft);
+  --color-diff-add-fg: var(--color-success);
+  --color-diff-del-bg: var(--color-danger-soft);
+  --color-diff-del-fg: var(--color-danger);
+  --color-chart-1: #3f8fd2;
+  --color-chart-2: #d4861a;
+  --color-chart-3: #24a07f;
+  --color-chart-4: #df6236;
+  --color-chart-5: #4fa2e6;
+  --color-chart-6: #c868a5;
+  --color-chart-7: #a8921c;
+  --color-chart-8: #9a8bd6;
+  --color-chart-muted: #4d4841;
+  --color-chart-grid: #2e2b27;
+  --color-chart-axis: #7a7368;
+  --color-chart-seq-low: #1c2a38;
+  --color-chart-seq-high: #8cc2f0;
+  --color-chart-div-low: #e88a52;
+  --color-chart-div-mid: #2c2925;
+  --color-chart-div-high: #6aaae6;
+  --shadow-xs: 0 1px 0 rgba(0, 0, 0, 0.35);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4), 0 3px 8px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 2px 6px rgba(0, 0, 0, 0.45), 0 12px 28px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 4px 12px rgba(0, 0, 0, 0.5), 0 24px 56px rgba(0, 0, 0, 0.6);
   color-scheme: dark;
 }

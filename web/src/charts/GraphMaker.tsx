@@ -16,7 +16,7 @@ import { sourceTitle, type LibrarySource } from '@paperclip/core/sources';
 import { runSteps, type Step, type StepProblem } from '@paperclip/core/steps';
 import type { Capsule } from '@paperclip/core/model';
 import type { Op } from '@paperclip/core/ops';
-import { Button, Dialog, Field, Spinner, useToast } from '../components/ui.tsx';
+import { Button, Dialog, Field, Spinner, useToast, Mark } from '../components/ui.tsx';
 import { t } from '../lib/i18n.ts';
 import { SourceLine } from '../library/SourceBits.tsx';
 import { chartAi, useAiSettings, type ChartIdea } from '../server/ai.ts';
@@ -221,7 +221,7 @@ function Maker({ onClose, capsule, projectId, share, dispatch, sources, library,
       <div className="maker__preview" aria-label={t('Preview')}>
         {trying && read?.ok && (
           <div className="callout callout--ai maker__trying">
-            <span className="mark mark--ai" />
+            <Mark kind="ai" bare />
             <div>
               <p>{t('This is your AI’s chart. Yours is kept until you use this one.')}</p>
               <div className="row">

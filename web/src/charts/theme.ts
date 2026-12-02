@@ -8,13 +8,14 @@ function read(): ChartTheme {
   const s = getComputedStyle(document.documentElement);
   const v = (name: string) => s.getPropertyValue(name).trim();
   return {
-    palette: Array.from({ length: 8 }, (_, i) => v(`--chart-${i + 1}`)),
-    muted: v('--chart-muted'),
-    sequential: [v('--chart-seq-low'), v('--chart-seq-high')],
-    diverging: [v('--chart-div-low'), v('--chart-div-mid'), v('--chart-div-high')],
-    text: v('--color-text'),
-    faint: v('--color-muted'),
-    grid: v('--color-border'),
+    palette: Array.from({ length: 8 }, (_, i) => v(`--color-chart-${i + 1}`)),
+    muted: v('--color-chart-muted'),
+    sequential: [v('--color-chart-seq-low'), v('--color-chart-seq-high')],
+    diverging: [v('--color-chart-div-low'), v('--color-chart-div-mid'), v('--color-chart-div-high')],
+    text: v('--color-ink'),
+    faint: v('--color-ink-muted'),
+    grid: v('--color-chart-grid'),
+    axis: v('--color-chart-axis'),
     surface: v('--color-surface'),
     font: v('--font-sans'),
   };

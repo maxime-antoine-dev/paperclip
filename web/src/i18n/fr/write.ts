@@ -121,10 +121,6 @@ export const write: Readonly<Record<string, string>> = {
   '{n} capsules are in Unsorted, not in the piece.': '{n} capsules sont dans « À trier », pas dans le texte.',
   'Sort on the board': 'Trier sur le tableau',
   'The capsules, in order': 'Les capsules, dans l’ordre',
-  'words of {target}': 'mots sur {target}',
-  'word': 'mot',
-  'words': 'mots',
-  'Asking your AI': 'Interrogation de votre IA',
   '{prompt}: section {n} of {total}': '{prompt} : section {n} sur {total}',
   'Stop': 'Arrêter',
   '{n} suggestion to review': '{n} suggestion à examiner',
@@ -169,4 +165,10 @@ export const write: Readonly<Record<string, string>> = {
   'it draws {n} rows, over {max}: filter or group them in its steps': 'il trace {n} lignes, au-delà de {max} : filtrez-les ou regroupez-les dans ses étapes',
   'it could not be drawn': 'il n’a pas pu être tracé',
   "The charts' data is too large to publish at once ({size}, over {max}): filter or group the largest tables in their steps.": 'Les données des graphiques sont trop volumineuses pour être publiées d’un coup ({size}, au-delà de {max}) : filtrez ou regroupez les plus grandes tables dans leurs étapes.',
+  // Lot 11: the design pass.
+  '{n} of {target} words': '{n} mots sur {target}',
+  'target {n}': 'objectif {n}',
+  '{n} word written': '{n} mot écrit',
+  '{n} words written': '{n} mots écrits',
+  'Export as {format}': 'Exporter en {format}',
 };

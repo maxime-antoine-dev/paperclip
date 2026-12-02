@@ -1,6 +1,5 @@
 import { useDeferredValue, useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
-import { ArrowLeft, ExternalLink } from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import { REPORT_REASONS } from '@paperclip/core/moderation';
 import { AppHeader } from '../components/AppHeader.tsx';
 import { Button, Dialog, Field, Spinner, useToast } from '../components/ui.tsx';
@@ -37,10 +36,7 @@ export function AdminPage() {
 
   return (
     <>
-      <AppHeader>
-        <Link to="/" className="icon-btn back-link" aria-label={t('All projects')}><ArrowLeft size={18} /></Link>
-        <h1 className="project-title">{t('Admin')}</h1>
-      </AppHeader>
+      <AppHeader />
       {!me?.admin ? (
         <main className="center">
           <h1>{t('Nothing here')}</h1>
@@ -48,6 +44,7 @@ export function AdminPage() {
         </main>
       ) : (
         <main className="page admin">
+          <div className="page__head"><h1>{t('Admin')}</h1></div>
           <Overview />
           <Reports act={act} onSuspend={setSuspending} />
           <Accounts act={act} onSuspend={setSuspending} />
@@ -121,13 +118,13 @@ function ReportItem({ r, act, onSuspend }: { r: AdminReport; act: Act; onSuspend
     <li className="admin__item">
       <div className="row">
         <a href={r.page.url} target="_blank" rel="noopener" className="admin__title">{r.page.title} <ExternalLink size={13} /></a>
-        <span className={r.page.state === 'up' ? 'pill' : 'pill pill--warning'}>{state}</span>
+        <span className={r.page.state === 'up' ? 'tag' : 'tag tag--warning'}>{state}</span>
       </div>
       <p><strong>{reasonLabel(r.reason)}</strong> · {ago(r.createdAt)}{r.email && <> · <a href={`mailto:${r.email}`}>{r.email}</a></>}</p>
       {r.details && <blockquote className="admin__details">{r.details}</blockquote>}
       <p className="muted">
         {t('Owner: {name} ({email})', { name: r.page.owner.name || r.page.owner.email.split('@')[0], email: r.page.owner.email })}
-        {r.page.owner.suspended && <> <span className="pill pill--warning">{t('Suspended')}</span></>}
+        {r.page.owner.suspended && <> <span className="tag tag--warning">{t('Suspended')}</span></>}
       </p>
       {r.resolvedAt ? (
         <p className="muted">{r.resolution === 'removed' ? t('Closed {when}: the page was removed.', { when: ago(r.resolvedAt) }) : t('Closed {when}: dismissed.', { when: ago(r.resolvedAt) })}</p>
@@ -174,8 +171,8 @@ function AccountItem({ a, quota, act, onSuspend }: { a: AdminAccount; quota: num
       <div className="row">
         <strong className="admin__title">{a.name || a.email.split('@')[0]}</strong>
         <span className="muted">{a.email}</span>
-        {!a.emailVerified && <span className="pill">{t('Unconfirmed')}</span>}
-        {a.suspension && <span className="pill pill--warning">{t('Suspended')}</span>}
+        {!a.emailVerified && <span className="tag">{t('Unconfirmed')}</span>}
+        {a.suspension && <span className="tag tag--warning">{t('Suspended')}</span>}
       </div>
       <p className="muted">
         {t('Joined {when}', { when: ago(a.createdAt) })}

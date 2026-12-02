@@ -58,7 +58,7 @@ export function ChatPanel({ projectId, canEdit, hidden, onClose, draft }: {
   }, [hidden, chat.data?.messages.length, live?.text, live?.proposals.length]);
   useEffect(() => {
     if (hidden) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) onClose(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('dialog[open], .menu__list')) onClose(); };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [hidden, onClose]);
@@ -130,9 +130,12 @@ export function ChatPanel({ projectId, canEdit, hidden, onClose, draft }: {
   for (const p of proposals) if (p.messageId) byMessage.set(p.messageId, [...(byMessage.get(p.messageId) ?? []), p]);
 
   return (
-    <aside className="panel chat" aria-label={t('Ask AI')} hidden={hidden}>
+    <>
+    {/* On a phone the chat is a sheet over the board: tapping beside it closes it. */}
+    {!hidden && <div className="panel-backdrop" onClick={onClose} aria-hidden="true" />}
+    <aside className="panel chat" aria-label={t('Ask your AI')} hidden={hidden}>
       <div className="chat__top">
-        <span className="panel__kind"><Sparkles size={16} /> {t('Ask AI')}</span>
+        <span className="panel__kind"><Sparkles size={16} /> {t('Ask your AI')}</span>
         <div className="row">
           {messages.length > 0 && !live && (
             confirmClear
@@ -195,6 +198,7 @@ export function ChatPanel({ projectId, canEdit, hidden, onClose, draft }: {
         </>
       )}
     </aside>
+    </>
   );
 }
 

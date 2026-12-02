@@ -12,12 +12,128 @@
 | 8 | Data and charts: graph capsules from CSV or JSON, table steps, a graph maker with kinds that fit the data, columns to roles, colours, interactive charts, AI chart help | **Done**, not yet deployed anywhere |
 | 9 | Publishing online: a public link to a finished piece, with interactive charts, as a snapshot you republish, safe to show strangers | **Done**, not yet deployed anywhere |
 | 10 | An API and a web app, on CQRS: a NestJS API with commands and queries, TypeORM on SQLite, OpenAPI, and the React app typed from it; a refactor with no change for users | **Done**, not yet deployed anywhere |
+| 11 | The design pass: the design system's tokens, fonts and components, and the board, capsule panel, Write mode and library redrawn from its screens, in light and dark, on a phone too | **Done**, not yet deployed anywhere |
+| 12 | Abuse limits: a write rate per account, deleted projects in the quota, the MCP connector's sign-up rules, terms enforced by the API, race-free quota and sign-up caps | Proposed, before deploying |
+| 13 | Accessibility: an audit with axe, the keyboard and a screen reader, keyboard moves, focus and live regions | Proposed, before deploying |
+| 14 | Lighter builds: routes loaded on demand, a smaller precache and API image | Proposed |
+| 15 | TypeORM 1 and an `npm audit` pass | Proposed |
 
-Every lot in the brainstorm is done; what comes next is the follow-up lists below, and
-deploying on the owner's server. Decisions so far are listed in
+Lots 1 to 11 are done. Before deploying on the owner's server come lots 12 (abuse limits)
+and 13 (accessibility), from the follow-up lists below; lots 14 and 15 do not block it, and
+lots 16 to 24 come after it (all in [docs/brainstorm.md](docs/brainstorm.md)). Decisions so far are listed in
 [docs/brainstorm.md](docs/brainstorm.md#decided).
 
 The scope of each proposed lot is in [docs/brainstorm.md](docs/brainstorm.md).
+
+## Lot 11: the boundary
+
+The design pass, from the two Claude Design artifacts the owner made for paperclip: a design
+system ("paper on a desk": tokens, type, components, copy rules) and screens of the board,
+a capsule open, Write mode, the library and two phone screens, each in light and dark.
+Branch `lot-11-design`.
+
+In:
+
+- **Tokens.** `web/src/styles/tokens.css` takes the design system's names and values:
+  colours named as Tailwind v4 namespaces (`--color-canvas`, `--color-ink`, `--color-line`,
+  `--color-status-*`, `--color-kind-*`, `--color-mark-*`, `--color-chart-*`, and the new
+  people, diff, success and info colours), spacing on a 4px grid named like Tailwind's
+  (`--space-6` is 24px), radii, shadows `xs` to `lg`, sizes (`--size-header`, `--size-panel`,
+  `--size-column`...), layers (`--z-*`), and the type styles. Every stylesheet is renamed to
+  match. A test fails on any retired name.
+- **Fonts.** Instrument Sans for the interface, Newsreader for the piece (Write mode, the
+  capsule's text, quotes on cards, the published page), served by the app itself and
+  preloaded; the published page's Content-Security-Policy allows its own fonts.
+- **Light and dark** keep the person's choice in Settings and the system's otherwise, with
+  the new values; the browser's theme colour follows.
+- **Charts** read their colours from the same tokens, so they follow the theme.
+- **Components** restyled as the design system draws them: buttons, fields, segmented
+  controls, tabs, toggles, menus, tags, kind badges, status chips, markers, avatars,
+  notices, toasts, empty states, dialogs, side panels and bottom sheets, AI suggestions and
+  diffs, the sync indicator.
+- **Screens** redrawn from the design: the app header (projects, library, friends; on a
+  project its breadcrumb, who is here, share), the board's toolbar, topics as columns side
+  by side with capsules as cards (kind, status, title, text, cited source, tags, date,
+  comments, who has it open), the capsule panel, Write mode (outline, page, settings
+  beside it), the library's table and its panel, and the phone layouts (one topic at a
+  time, panels as sheets).
+- **Copy** where the design system's rules touch what this lot redraws: sentence case,
+  verbs that name their result, British spelling.
+- From the follow-up lists, the items that waited for this pass: one **Sign in** button for
+  an anonymous viewer of a shared link (lot 1), the chat as a **sheet on a phone** (lot 3),
+  and the **cited source on a board card** (lot 2).
+
+## Follow-ups (out of lot 11)
+
+- **Tailwind.** The tokens carry Tailwind v4's names, so the design system's theme file
+  can replace `tokens.css` later without a rename. Moving every component to utility
+  classes is a rewrite no user would see, and not this lot.
+- **Write mode's formatting buttons** (bold, italic, link, **Cite**) in the toolbar. The
+  blocks take Markdown as typed, and citing goes through the capsule's source; buttons that
+  edit the Markdown under the cursor are an editor feature, not a restyle.
+- **Write mode's phone bar** (back arrow, the words and save state under the title, a
+  section picker, undo and formatting at the bottom). On a phone, the prompts, the export
+  and publishing share one **More** menu instead; the rest waits for the formatting
+  buttons above.
+- **Suggestions shown as a diff** (struck and inserted words). Suggestions show the
+  proposed text whole, as before; a word diff needs core code and tests of its own.
+- **AI drafting shown in place** (the plum block with its skeleton lines while a pass
+  writes an empty block) and the **Write it** button on an empty block. The pass's banner
+  says what it is doing; the drafting state per block needs the pass to report per block.
+- **The outline lists capsules under each topic**, where the design shows topics only: it
+  is where blocks are dragged to reorder, which the design's outline does not do.
+- **The library's sort and paging** ("Recently added", "12 of 214, scroll for more"). The
+  table shows every source in the order the API sends; a sort control and paging belong
+  with lot 21's library work, when libraries are large enough to need them.
+- **Dropping files on the library page.** Lot 21 (library intake), with the share target:
+  the board's drop stays the way to bring files in.
+- **The source panel's "Fix with AI"** as the design's table of fields (now, proposed). The
+  proposal keeps lot 3's list of changes, restyled with the tokens.
+- **Pages the design did not draw** (sign-in, landing, Friends, Settings, Admin, the
+  dialogs) took the new tokens and components but no screen-by-screen pass: there is no
+  screen to follow. Worth a look once people use them.
+- **The status as a native select** in the capsule panel: the design's chip with a menu
+  needs a listbox with keyboard support, which belongs with lot 13's audit.
+
+## Lot 11: what was verified
+
+- `npm run check` passes: type-check, lint, the tests, the build, and the OpenAPI file and
+  web types are current.
+- **The guard test** (`web/test/styles.test.ts`) passes: no raw colour outside `tokens.css`
+  (in stylesheets, and as string literals in components), every `var(--…)` the code reads
+  is defined, and none of the retired names comes back. The French test passes: every new
+  sentence has its translation and no translation is left over.
+- **The real app, driven in headless Chrome** against `npm run dev`, with a project seeded
+  through the API (seven capsules of different kinds and statuses, three library sources,
+  one cited with a page, one "to check", one waiting for AI), screenshots compared side by
+  side with the design's: the board (light, dark, a tablet at 820px, a phone at 390px), a
+  capsule open in its panel (light, dark, and as a bottom sheet on a phone), Write mode
+  (light, dark, phone), the table view, the projects page (light, dark), Settings, the
+  library with a source open in its panel (light, dark, phone). Pages the design did not
+  draw were looked at too: the landing page, sign-in (desktop and phone), Friends, Search,
+  the project menu and the share dialog.
+- **After the review**: adding a topic scrolls the board to its column on a desktop (not to
+  the hidden phone tab) and shows it on a phone; the views and undo stay on a phone, on
+  the toolbar's second row; Escape closes an open menu without closing the panel under it;
+  the chart test gives the axis its own colour and checks it.
+- **A published page** read by a stranger loads Newsreader and Instrument Sans from the
+  app, under the page's own Content-Security-Policy (`font-src 'self'`), with no console
+  error; light, dark and phone.
+- Charts take the axis colour from its own token (`axis` in core's chart theme, with the
+  chart tests updated).
+
+## Lot 11: what was not verified
+
+- **Firefox and Safari.** Only Chrome drew these screens. `field-sizing: content` (the
+  in-place selects sized to their value) is Chrome's; elsewhere they are as wide as their
+  longest option, which is only less tidy.
+- **A screen reader** on the new header, toolbar, panels and library table: that is lot
+  13's audit. The new marks carry a name where they say something (a "to check" flag with
+  its note), and the rest are hidden from assistive technology.
+- **Fonts offline after an update**: the service worker precaches them, but an installed
+  app updating from lot 10 was not tried.
+- **The admin page, the other dialogs and the graph maker** were not looked at in this lot:
+  they took the new tokens and components with no design to compare with.
 
 ## Lot 7: the boundary
 

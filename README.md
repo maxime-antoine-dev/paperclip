@@ -45,8 +45,8 @@ version or run your own.
 - **Source library**: one per account, across projects. A source has its citation
   (authors, year, where it was published, DOI, ISBN, link, pages), tags, a private note,
   a "to check" note and at most one document (PDF, image, Word, text, table, EPUB, audio).
-  The library is grouped by kind, guessed from the DOI, ISBN, link or file, with search
-  and filters by year, project, tag and "to check". A capsule cites a source with a
+  The library is a table of your sources, each with its kind, guessed from the DOI, ISBN,
+  link or file, with search and filters by kind, year, project, tag and "to check". A capsule cites a source with a
   locator, such as a page; people in the project see the citation and can open the
   document, never your notes.
 - **Bring material in fast**: drop files or links on the board or on a topic (or use
@@ -253,8 +253,11 @@ core/   board model, operations, importer, sources, data and charts (API and bro
 docs/   architecture, API errors, brainstorm
 ```
 
-Design tokens (colours, spacing, type) all live in `web/src/styles/tokens.css`, so the
-look can change without touching components. More in [docs/architecture.md](docs/architecture.md).
+Design tokens (colours, spacing, type, radii, sizes) all live in
+`web/src/styles/tokens.css`, light and dark, so the look can change without touching
+components; a test fails on a raw colour anywhere else. The interface is set in Instrument
+Sans and the piece in Newsreader, both served with the app (SIL Open Font License,
+`web/src/public/fonts/OFL.txt`). More in [docs/architecture.md](docs/architecture.md).
 
 ## Not verified yet
 

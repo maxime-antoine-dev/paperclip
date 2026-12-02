@@ -79,7 +79,6 @@ export const pages: Readonly<Record<string, string>> = {
 
   // pages/FriendsPage.tsx
   'Request sent to {name}.': 'Demande envoyée à {name}.',
-  'All projects': 'Tous les projets',
   'Asking to be your friend': 'Demandes d’ami reçues',
   'You and {name} are friends.': 'Vous et {name} êtes amis.',
   'Accept': 'Accepter',
@@ -144,8 +143,6 @@ export const pages: Readonly<Record<string, string>> = {
   'Add a source': 'Ajouter une source',
   'Import from a conversation': 'Importer depuis une conversation',
   'Your friends’ sources': 'Les sources de vos amis',
-  'Kinds': 'Types',
-  'All': 'Toutes',
   'Whose sources': 'Sources affichées',
   'Yours and your friends’': 'Les vôtres et celles de vos amis',
   '{name}’s': 'De {name}',
@@ -225,10 +222,8 @@ export const pages: Readonly<Record<string, string>> = {
   'The board': 'Le tableau',
   'Board': 'Tableau',
   'A list, by topic': 'Une liste, par thème',
-  'List': 'Liste',
   'A table, sorted by any column': 'Une table, triée selon n’importe quelle colonne',
   'The capsules with a date, in order': 'Les capsules datées, dans l’ordre',
-  'Timeline': 'Frise',
   'Write the piece from the board': 'Rédiger le texte à partir du tableau',
   'Write': 'Rédiger',
   'Undo: {what}': 'Annuler : {what}',
@@ -241,8 +236,6 @@ export const pages: Readonly<Record<string, string>> = {
   'Adding documents': 'Ajout des documents',
   'Adding {n} of {total}…': 'Ajout de {n} sur {total}…',
   'Ask your AI about this board': 'Interroger votre IA sur ce tableau',
-  'Ask AI': 'Demander à l’IA',
-  'Add files as sources, each with a capsule': 'Ajouter des fichiers comme sources, chacun avec une capsule',
   'Add documents': 'Ajouter des documents',
   'New topic': 'Nouveau thème',
   'New capsule': 'Nouvelle capsule',
@@ -443,4 +436,10 @@ export const pages: Readonly<Record<string, string>> = {
   'You use {used}.': 'Vous utilisez {used}.',
   'Storage used': 'Stockage utilisé',
   'Images {images} · documents {documents} · boards and their history {boards} · published pieces {published}. Projects you deleted are not counted.': 'Images {images} · documents {documents} · tableaux et leur historique {boards} · textes publiés {published}. Les projets que vous avez supprimés ne comptent pas.',
+  // Lot 11: the design pass.
+  'Main': 'Navigation principale',
+  'Where you are': 'Où vous êtes',
+  'Show the board as': 'Afficher le tableau en',
+  'Columns, by topic': 'Colonnes, par thème',
+  'Search, or #tag': 'Rechercher, ou #tag',
 };

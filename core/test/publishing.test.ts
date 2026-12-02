@@ -12,7 +12,7 @@ import { assemblePiece, defaultWriting, type CiteSource } from '../src/writing.t
 const theme: ChartTheme = {
   palette: ['#0072b2', '#e69f00', '#009e73', '#d55e00', '#cc79a7', '#56b4e9', '#f0e442', '#555555'],
   muted: '#cccccc', sequential: ['#eeeeee', '#0b4f80'], diverging: ['#d55e00', '#f3f3f0', '#0072b2'],
-  text: '#1c1d1f', faint: '#93969b', grid: '#e2e2dd', surface: '#ffffff', font: 'sans-serif',
+  text: '#1c1d1f', faint: '#93969b', grid: '#e2e2dd', axis: '#e2e2dd', surface: '#ffffff', font: 'sans-serif',
 };
 const chart = (over: Partial<Chart>): Chart => cleanChart({ ...emptyChart(), ...over });
 const rents = readData(

@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import {
-  ArrowLeft, CalendarDays, Check, CloudOff, Download, FilePlus, FolderInput, History, LayoutGrid, List, ListFilter, LogOut, MessageSquareQuote,
-  MoreHorizontal, PenLine, Plus, Redo2, Search, Share2, Sparkles, Table2, Trash2, Undo2,
+  CalendarDays, ChevronDown, Cloud, CloudOff, Columns3, Download, FilePlus, FolderInput, History, LayoutGrid, List, ListFilter, LogOut, MessageSquareQuote,
+  PenLine, Pencil, Plus, Redo2, Search, Share2, Sparkles, Table2, Trash2, TriangleAlert, Undo2,
 } from 'lucide-react';
 import { AppHeader } from '../components/AppHeader.tsx';
-import { Avatar, Button, Dialog, Menu, MenuItem, Spinner, KindBadge, StatusSwatch, useToast } from '../components/ui.tsx';
+import { Avatar, Button, Dialog, Menu, MenuItem, Spinner, KindBadge, StatusSwatch, useToast, Mark } from '../components/ui.tsx';
 import { useSession } from '../lib/session.tsx';
 import { ProjectSync, type SyncSnapshot } from '../lib/sync.ts';
 import { client, unwrap, errorText, type Schemas } from '../server/client.ts';
@@ -91,7 +91,15 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
   // The board, or the piece written from it (lot 4): kept in the address, so a link opens either.
   const [params, setParams] = useSearchParams();
   const view: View = VIEWS.find((v) => v === params.get('view')) ?? 'board';
-  const setView = (v: View) => setParams((p) => { const n = new URLSearchParams(p); if (v !== 'board') n.set('view', v); else n.delete('view'); return n; }, { replace: true });
+  const setView = (v: View) => {
+    if (v !== 'write') setBoardView(v);
+    setParams((p) => { const n = new URLSearchParams(p); if (v !== 'board') n.set('view', v); else n.delete('view'); return n; }, { replace: true });
+  };
+  // Board or Write (lot 11): Board comes back to the way you were looking at it.
+  const [boardView, setBoardView] = useState<Exclude<View, 'write'>>(view === 'write' ? 'board' : view);
+  // Write mode puts its own actions in the toolbar.
+  const [slot, setSlot] = useState<HTMLDivElement | null>(null);
+  const [renaming, setRenaming] = useState(false);
   const [filters, setFilters] = useState<Filters>({ kinds: new Set(), statuses: new Set(), tags: new Set(), marks: new Set(), q: '' });
   const [showFilters, setShowFilters] = useState(false);
   const [dialog, setDialog] = useState<null | 'share' | 'trash' | 'delete' | 'import' | 'activity'>(null);
@@ -296,6 +304,20 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
   };
   const pickDocuments = (topic: string) => { pickInto.current = topic; filePicker.current?.click(); };
 
+  /** Adds a topic and brings its column into view; returns its id (the phone's tabs pick it). */
+  function addTopic(): string | undefined {
+    const id = newId('t');
+    const err = sync.dispatch({ op: 'addTopic', topic: { id, title: t('New topic') } });
+    if (err) { toast(err); return undefined; }
+    // The column, not the phone's tab of the same topic (hidden on a desktop).
+    setTimeout(() => {
+      for (const el of document.querySelectorAll<HTMLElement>(`[data-topic="${id}"]`)) {
+        if (el.offsetParent) el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+      }
+    }, 50);
+    return id;
+  }
+
   async function remove() {
     try {
       await removeProject(projectId, project.role);
@@ -306,103 +328,116 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
   return (
     <ChartSourcesContext.Provider value={chartSources}>
     <CapsuleMarksContext.Provider value={marks}>
-      <AppHeader actions={project.role === 'owner' && (
-        <Button size="sm" onClick={() => setDialog('share')}><Share2 size={15} /> <span className="hide-sm">{t('Share')}</span></Button>
-      )}>
-        {me && <Link to="/" className="icon-btn back-link" aria-label={t('All projects')}><ArrowLeft size={18} /></Link>}
-        <ProjectTitle title={project.title} canEdit={canEdit} onRename={(t) => sync.rename(t).catch((e) => toast(errorText(e)))} />
-        <SaveState snap={snap} />
-        {others.length > 0 && (
-          <span className="presence" aria-label={t('Also here: {names}', { names: others.map((p) => p.name).join(', ') })}>
-            {others.slice(0, 5).map((p) => {
-              const open = p.capsuleId ? board.capsules.find((c) => c.id === p.capsuleId)?.title : null;
-              const doing = open ? t('{name}: has “{title}” open', { name: p.name, title: open })
-                : p.view === 'write' ? t('{name}: writing', { name: p.name }) : t('{name}: on the board', { name: p.name });
-              return <span key={p.id} title={doing}><Avatar name={p.name} size={26} /></span>;
-            })}
-          </span>
+      <div className="shell">
+      <AppHeader
+        crumb={(
+          <nav className="crumb" aria-label={t('Where you are')}>
+            {me && <><Link to="/" className="hide-sm">{t('Projects')}</Link><span className="crumb__sep hide-sm" aria-hidden="true">/</span></>}
+            {renaming ? (
+              <ProjectTitle title={project.title} onDone={(next) => {
+                setRenaming(false);
+                if (next) sync.rename(next).catch((e) => toast(errorText(e)));
+              }} />
+            ) : (
+              <Menu label={t('Project options')} align="start" button={(
+                <span className="crumb__here"><span className="crumb__title">{project.title}</span><ChevronDown size={16} aria-hidden="true" /></span>
+              )}>
+                {(close) => (
+                  <>
+                    {canEdit && <MenuItem onClick={() => { close(); setRenaming(true); }}><Pencil size={16} /> {t('Rename')}</MenuItem>}
+                    {canEdit && <MenuItem onClick={() => { close(); addTopic(); }}><FolderInput size={16} /> {t('New topic')}</MenuItem>}
+                    {canBring && <MenuItem onClick={() => { close(); pickDocuments(INBOX); }}><FilePlus size={16} /> {t('Add documents')}</MenuItem>}
+                    {canBring && !share && <MenuItem onClick={() => { close(); setDialog('import'); }}><MessageSquareQuote size={16} /> {t('Import from a conversation')}</MenuItem>}
+                    <MenuItem onClick={() => { close(); setDialog('activity'); }}><History size={16} /> {t('Activity')}</MenuItem>
+                    <MenuItem onClick={() => { close(); setDialog('trash'); }}><Trash2 size={16} /> {t('Trash ({n})', { n: board.trash.length })}</MenuItem>
+                    <MenuItem onClick={() => { close(); location.href = `/api/projects/${projectId}/export${share ? `?share=${encodeURIComponent(share)}` : ''}`; }}><Download size={16} /> {t('Export as JSON')}</MenuItem>
+                    {me && project.role === 'owner' && <MenuItem onClick={() => { close(); setDialog('share'); }}><Share2 size={16} /> {t('Share')}</MenuItem>}
+                    {me && !share && (
+                      <>
+                        <div className="menu__sep" />
+                        <MenuItem danger onClick={() => { close(); setDialog('delete'); }}>
+                          {project.role === 'owner' ? <><Trash2 size={16} /> {t('Delete project')}</> : <><LogOut size={16} /> {t('Leave project')}</>}
+                        </MenuItem>
+                      </>
+                    )}
+                  </>
+                )}
+              </Menu>
+            )}
+          </nav>
         )}
-      </AppHeader>
+        actions={(
+          <>
+            {others.length > 0 && (
+              <span className="avatars presence" aria-label={t('Also here: {names}', { names: others.map((p) => p.name).join(', ') })}>
+                {others.slice(0, 5).map((p) => {
+                  const open = p.capsuleId ? board.capsules.find((c) => c.id === p.capsuleId)?.title : null;
+                  const doing = open ? t('{name}: has “{title}” open', { name: p.name, title: open })
+                    : p.view === 'write' ? t('{name}: writing', { name: p.name }) : t('{name}: on the board', { name: p.name });
+                  return <span key={p.id} title={doing}><Avatar name={p.name} size={26} /></span>;
+                })}
+              </span>
+            )}
+            <button type="button" className="icon-btn hide-sm" aria-label={t('Activity')} title={t('Activity')} onClick={() => setDialog('activity')}><History size={16} /></button>
+            {project.role === 'owner' && <Button size="sm" onClick={() => setDialog('share')}><Share2 size={15} /> <span className="hide-sm">{t('Share')}</span></Button>}
+          </>
+        )}
+      />
 
       {share && !me && (
         <div className="banner">
           <span>{linkRole === 'editor' ? t('You can view this board. Sign in to edit it.') : t('You are viewing a shared board.')}</span>
-          <Link className="btn btn--sm" to={`/signin?next=${encodeURIComponent(`/s/${share}`)}`}>{t('Sign in')}</Link>
         </div>
       )}
 
-      <div className="board-toolbar">
-        <div className="board-toolbar__inner">
-          <div className="segmented" role="group" aria-label={t('View')}>
-            <button type="button" aria-pressed={view === 'board'} onClick={() => setView('board')} title={t('The board')}><LayoutGrid size={16} /> <span className="hide-md">{t('Board')}</span></button>
-            <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')} title={t('A list, by topic')}><List size={16} /> <span className="hide-md">{t('List')}</span></button>
-            <button type="button" aria-pressed={view === 'table'} onClick={() => setView('table')} title={t('A table, sorted by any column')}><Table2 size={16} /> <span className="hide-md">{t('Table')}</span></button>
-            <button type="button" aria-pressed={view === 'timeline'} onClick={() => setView('timeline')} title={t('The capsules with a date, in order')}><CalendarDays size={16} /> <span className="hide-md">{t('Timeline')}</span></button>
-            <button type="button" aria-pressed={view === 'write'} onClick={() => setView('write')} title={t('Write the piece from the board')}><PenLine size={16} /> <span className="hide-md">{t('Write')}</span></button>
+      <div className="toolbar">
+          <div className="seg" role="group" aria-label={t('View')}>
+            <button type="button" aria-pressed={view !== 'write'} onClick={() => setView(boardView)} title={t('The board')}><LayoutGrid size={16} /> {t('Board')}</button>
+            <button type="button" aria-pressed={view === 'write'} onClick={() => setView('write')} title={t('Write the piece from the board')}><PenLine size={16} /> {t('Write')}</button>
           </div>
+          {view !== 'write' && (
+            <div className="seg seg--icons" role="group" aria-label={t('Show the board as')}>
+              <button type="button" aria-pressed={view === 'board'} onClick={() => setView('board')} title={t('Columns, by topic')} aria-label={t('Columns, by topic')}><Columns3 size={16} /></button>
+              <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')} title={t('A list, by topic')} aria-label={t('A list, by topic')}><List size={16} /></button>
+              <button type="button" aria-pressed={view === 'table'} onClick={() => setView('table')} title={t('A table, sorted by any column')} aria-label={t('A table, sorted by any column')}><Table2 size={16} /></button>
+              <button type="button" aria-pressed={view === 'timeline'} onClick={() => setView('timeline')} title={t('The capsules with a date, in order')} aria-label={t('The capsules with a date, in order')}><CalendarDays size={16} /></button>
+            </div>
+          )}
           {canEdit && (
-            <span className="undo">
+            <span className="toolbar__group toolbar__undo">
+              <span className="toolbar__sep" aria-hidden="true" />
               <button type="button" className="icon-btn" aria-label={snap.undo ? t('Undo: {what}', { what: snap.undo }) : t('Nothing to undo')} title={snap.undo ? t('Undo: {what}', { what: snap.undo }) : t('Nothing to undo')}
-                disabled={!snap.undo} onClick={() => undo('undo')}><Undo2 size={17} /></button>
+                disabled={!snap.undo} onClick={() => undo('undo')}><Undo2 size={16} /></button>
               <button type="button" className="icon-btn" aria-label={snap.redo ? t('Redo: {what}', { what: snap.redo }) : t('Nothing to redo')} title={snap.redo ? t('Redo: {what}', { what: snap.redo }) : t('Nothing to redo')}
-                disabled={!snap.redo} onClick={() => undo('redo')}><Redo2 size={17} /></button>
+                disabled={!snap.redo} onClick={() => undo('redo')}><Redo2 size={16} /></button>
+              <span className="toolbar__sep" aria-hidden="true" />
             </span>
           )}
           {view !== 'write' && <>
           <label className="search">
             <Search size={16} aria-hidden="true" />
             <span className="visually-hidden">{t('Search capsules')}</span>
-            <input type="search" placeholder={t('Search')} value={filters.q} onChange={(e) => setFilters((f) => ({ ...f, q: e.target.value }))} />
+            <input type="search" placeholder={t('Search, or #tag')} value={filters.q} onChange={(e) => setFilters((f) => ({ ...f, q: e.target.value }))} />
           </label>
-          <Button onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters} className={activeFilters ? 'is-active' : ''}>
-            <ListFilter size={16} /> <span className="hide-sm">{t('Filters')}</span>{activeFilters ? ` (${activeFilters})` : ''}
+          <Button variant="ghost" onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters} aria-label={t('Filters')} className={activeFilters ? 'is-active' : ''}>
+            <ListFilter size={16} /> <span className="hide-sm">{t('Filters')}</span>{activeFilters ? <span className="count">{activeFilters}</span> : null}
           </Button>
-          {(activeFilters > 0 || filters.q) && <span className="muted hide-sm">{t('{shown} of {total}', { shown, total: board.capsules.length })}</span>}
+          {(activeFilters > 0 || filters.q) && <span className="muted hide-sm num">{t('{shown} of {total}', { shown, total: board.capsules.length })}</span>}
           </>}
-          {bringing && <span className="sync"><Spinner label={t('Adding documents')} /> {t('Adding {n} of {total}…', { n: Math.min(bringing.done + 1, bringing.total), total: bringing.total })}</span>}
+          {bringing && <span className="sync-state"><Spinner label={t('Adding documents')} /> {t('Adding {n} of {total}…', { n: Math.min(bringing.done + 1, bringing.total), total: bringing.total })}</span>}
           <div className="grow" />
-          {me && !share && (
-            <Button onClick={() => { setPanel(null); setChat((c) => (c === 'open' ? 'hidden' : 'open')); }} aria-pressed={chat === 'open'}
-              className={chat === 'open' ? 'is-active' : ''} title={t('Ask your AI about this board')}>
-              <Sparkles size={16} /> <span className="hide-sm">{t('Ask AI')}</span>
+          <SaveState snap={snap} />
+          {view === 'write' && <div className="toolbar__slot" ref={setSlot} />}
+          {me && !share && view !== 'write' && (
+            <Button variant="ai" onClick={() => { setPanel(null); setChat((c) => (c === 'open' ? 'hidden' : 'open')); }} aria-pressed={chat === 'open'}
+              title={t('Ask your AI about this board')}>
+              <Sparkles size={16} /> <span className="hide-sm">{t('Ask your AI')}</span>
             </Button>
-          )}
-          {canBring && view === 'board' && (
-            <Button onClick={() => pickDocuments(INBOX)} disabled={Boolean(bringing)} title={t('Add files as sources, each with a capsule')}>
-              <FilePlus size={16} /> <span className="hide-sm">{t('Add documents')}</span>
-            </Button>
-          )}
-          {canEdit && view === 'board' && (
-            <Button className="hide-sm" onClick={() => {
-              const id = newId('t');
-              const err = sync.dispatch({ op: 'addTopic', topic: { id, title: t('New topic') } });
-              if (err) toast(err); else setTimeout(() => document.querySelector(`[data-topic="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
-            }}><FolderInput size={16} /> {t('New topic')}</Button>
           )}
           {canEdit && view !== 'write' && <Button variant="primary" className="hide-sm" onClick={() => setPanel({ mode: 'add', topic: 'inbox' })}><Plus size={16} /> {t('New capsule')}</Button>}
-          <Menu label={t('Project options')} icon={<MoreHorizontal size={18} />}>
-            {(close) => (
-              <>
-                {canEdit && <MenuItem onClick={() => { close(); const id = newId('t'); const err = sync.dispatch({ op: 'addTopic', topic: { id, title: t('New topic') } }); if (err) toast(err); }}><FolderInput size={16} /> {t('New topic')}</MenuItem>}
-                {canBring && !share && <MenuItem onClick={() => { close(); setDialog('import'); }}><MessageSquareQuote size={16} /> {t('Import from a conversation')}</MenuItem>}
-                <MenuItem onClick={() => { close(); setDialog('activity'); }}><History size={16} /> {t('Activity')}</MenuItem>
-                <MenuItem onClick={() => { close(); setDialog('trash'); }}><Trash2 size={16} /> {t('Trash ({n})', { n: board.trash.length })}</MenuItem>
-                <MenuItem onClick={() => { close(); location.href = `/api/projects/${projectId}/export${share ? `?share=${encodeURIComponent(share)}` : ''}`; }}><Download size={16} /> {t('Export as JSON')}</MenuItem>
-                {me && project.role === 'owner' && <MenuItem onClick={() => { close(); setDialog('share'); }}><Share2 size={16} /> {t('Share')}</MenuItem>}
-                {me && !share && (
-                  <>
-                    <div className="menu__sep" />
-                    <MenuItem danger onClick={() => { close(); setDialog('delete'); }}>
-                      {project.role === 'owner' ? <><Trash2 size={16} /> {t('Delete project')}</> : <><LogOut size={16} /> {t('Leave project')}</>}
-                    </MenuItem>
-                  </>
-                )}
-              </>
-            )}
-          </Menu>
-        </div>
+      </div>
         {showFilters && view !== 'write' && (
-          <div className="board-toolbar__inner filters">
+          <div className="filters">
             <div className="chips" role="group" aria-label={t('Kind')}>
               {KINDS.map((k) => (
                 <button key={k.id} type="button" className="chip" aria-pressed={filters.kinds.has(k.id)} onClick={() => toggle('kinds', k.id)}>
@@ -428,21 +463,21 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
             )}
             <div className="chips" role="group" aria-label={t('Marks')}>
               <button type="button" className="chip" aria-pressed={filters.marks.has('check')} onClick={() => toggle('marks', 'check')}>
-                <span className="mark mark--check">!</span> {t('To check')} <span className="chip__n">{board.capsules.filter((c) => c.check).length}</span>
+                <Mark kind="check" bare /> {t('To check')} <span className="chip__n">{board.capsules.filter((c) => c.check).length}</span>
               </button>
               <button type="button" className="chip" aria-pressed={filters.marks.has('optional')} onClick={() => toggle('marks', 'optional')}>{t('Optional')}</button>
               {me && <button type="button" className="chip" aria-pressed={filters.marks.has('mine')} onClick={() => toggle('marks', 'mine')}>{t('Added by me')}</button>}
               {board.capsules.some((c) => c.aiRequest === 'waiting') && (
                 <button type="button" className="chip" aria-pressed={filters.marks.has('ai')} onClick={() => toggle('marks', 'ai')}>
-                  <span className="mark mark--ai" /> {t('Waiting for AI')}
+                  <Mark kind="ai" bare /> {t('Waiting for AI')}
                 </button>
               )}
               {activeFilters > 0 && <Button size="sm" variant="ghost" onClick={() => setFilters((f) => ({ ...f, kinds: new Set(), statuses: new Set(), tags: new Set(), marks: new Set() }))}>{t('Clear')}</Button>}
             </div>
           </div>
         )}
-      </div>
 
+      <div className="shell__body">
       {view === 'write' ? (
         <main className="write-page">
           <WriteView board={board} title={project.title} projectId={projectId} share={share} canEdit={canEdit}
@@ -450,13 +485,13 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
             owner={project.role === 'owner'} boardVersion={snap.version} pending={snap.pending} dispatch={dispatch} sources={sources}
             onOpen={(id) => setPanel({ mode: 'view', id })}
             onChat={(text) => { setPanel(null); setChat('open'); setChatDraft((d) => ({ text, n: (d?.n ?? 0) + 1 })); }}
-            onBoard={() => setView('board')} />
+            onBoard={() => setView(boardView)} slot={slot} />
         </main>
       ) : view === 'board' ? (
         <main className="board" {...dropProps}>
           <BoardView board={board} canEdit={canEdit} openId={panel && 'id' in panel ? panel.id : null} matches={matches}
             onOpen={(id) => setPanel({ mode: 'view', id })} onAdd={(topic) => setPanel({ mode: 'add', topic })} dispatch={dispatch}
-            dropTopic={dropTopic} onAddDocuments={canBring ? pickDocuments : undefined} />
+            dropTopic={dropTopic} onAddDocuments={canBring ? pickDocuments : undefined} onAddTopic={canEdit ? addTopic : undefined} sourceOf={sourceTitle} />
         </main>
       ) : (
         <main className="views">
@@ -470,7 +505,7 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
         onChange={(e) => { const files = [...(e.target.files ?? [])]; e.target.value = ''; if (files.length) void bring({ files, links: [] }, pickInto.current); }} />
 
       {canEdit && view !== 'write' && (
-        <button type="button" className="fab show-sm" aria-label={t('New capsule')} onClick={() => setPanel({ mode: 'add', topic: 'inbox' })}><Plus size={24} /></button>
+        <button type="button" className="fab show-sm" onClick={() => setPanel({ mode: 'add', topic: 'inbox' })}><Plus size={20} aria-hidden="true" /> {t('New capsule')}</button>
       )}
 
       {chat !== 'closed' && me && !share && (
@@ -478,6 +513,8 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
       )}
       <CapsulePanel state={panel} setState={setPanel} board={board} projectId={projectId} share={share} canEdit={canEdit} dispatch={dispatch}
         sources={sources} library={library.data ?? []} signedIn={Boolean(me)} meId={me?.id ?? null} owner={project.role === 'owner'} />
+      </div>
+      </div>
       <ActivityDialog open={dialog === 'activity'} onClose={() => setDialog(null)} projectId={projectId} share={share}
         onOpenCapsule={(id) => setPanel({ mode: 'view', id })} exists={(id) => board.capsules.some((c) => c.id === id)} />
       {canBring && !share && (
@@ -500,35 +537,29 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
   );
 }
 
-function ProjectTitle({ title, canEdit, onRename }: { title: string; canEdit: boolean; onRename: (t: string) => void }) {
-  const [editing, setEditing] = useState(false);
+function ProjectTitle({ title, onDone }: { title: string; onDone: (next: string | null) => void }) {
   const [value, setValue] = useState(title);
-  useEffect(() => setValue(title), [title]);
-  if (!canEdit) return <h1 className="project-title">{title}</h1>;
-  if (!editing) {
-    return <h1 className="project-title"><button type="button" className="project-title__btn" title={t('Rename')} onClick={() => setEditing(true)}>{title}</button></h1>;
-  }
   const commit = () => {
-    setEditing(false);
-    const t = value.trim();
-    if (t && t !== title) onRename(t); else setValue(title);
+    const next = value.trim();
+    onDone(next && next !== title ? next : null);
   };
   return (
-    <input className="input project-title__input" aria-label={t('Project title')} autoFocus value={value} maxLength={160}
-      onChange={(e) => setValue(e.target.value)} onBlur={commit}
-      onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') { setValue(title); setEditing(false); } }} />
+    <input className="input crumb__input" aria-label={t('Project title')} autoFocus value={value} maxLength={160}
+      onChange={(e) => setValue(e.target.value)} onBlur={commit} onFocus={(e) => e.currentTarget.select()}
+      onKeyDown={(e) => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') onDone(null); }} />
   );
 }
 
+/** Saved, saving, offline with changes waiting, or not saved: an icon and a word. */
 function SaveState({ snap }: { snap: SyncSnapshot }) {
   if (snap.save === 'offline') {
-    return <span className="sync sync--offline" title={t('Changes are kept on this device and sent when the connection is back.')}><CloudOff size={14} /> <span className="hide-sm">{t('Offline')}{snap.pending ? ` · ${t('{n} waiting', { n: snap.pending })}` : ''}</span></span>;
+    return <span className="sync-state sync-state--offline" title={t('Changes are kept on this device and sent when the connection is back.')}><CloudOff size={14} /> <span className="hide-sm">{t('Offline')}{snap.pending ? ` · ${t('{n} waiting', { n: snap.pending })}` : ''}</span></span>;
   }
-  if (snap.save === 'saving' || snap.pending) return <span className="sync"><Spinner label={t('Saving')} /> <span className="hide-sm">{t('Saving…')}</span></span>;
-  if (snap.save === 'error') return <span className="sync sync--error">{t('Not saved')}</span>;
+  if (snap.save === 'saving' || snap.pending) return <span className="sync-state"><Spinner label={t('Saving')} /> <span className="hide-sm">{t('Saving…')}</span></span>;
+  if (snap.save === 'error') return <span className="sync-state sync-state--error"><TriangleAlert size={14} /> {t('Not saved')}</span>;
   return (
-    <span className="sync" title={snap.savedAt ? t('Saved {when}', { when: when(snap.savedAt) }) : t('Everything is saved')}>
-      <Check size={14} /> <span className="hide-sm">{t('Saved')}</span>
+    <span className="sync-state sync-state--saved" title={snap.savedAt ? t('Saved {when}', { when: when(snap.savedAt) }) : t('Everything is saved')}>
+      <Cloud size={14} /> <span className="hide-sm">{t('Saved')}</span>
     </span>
   );
 }

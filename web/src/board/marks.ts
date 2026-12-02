@@ -20,6 +20,3 @@ export function hereLabel(names: string[]): string {
   if (names.length === 1) return t('{name} has it open', { name: names[0] });
   return t('{names} and {last} have it open', { names: names.slice(0, -1).join(', '), last: names[names.length - 1] });
 }
-
-/** The initials shown on a card for who has it open: one or two letters each. */
-export const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';

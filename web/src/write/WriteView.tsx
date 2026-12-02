@@ -5,8 +5,9 @@
 // Its owner publishes it from here (lot 9).
 
 import { useContext, useMemo, useRef, useState, type DragEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router';
-import { BookOpen, Download, FileText, Globe, LayoutGrid, Printer, Settings2, Sparkles, Square } from 'lucide-react';
+import { BookOpen, CircleStop, Download, FileText, Globe, LayoutGrid, MoreHorizontal, Printer, Settings2, Sparkles } from 'lucide-react';
 import type { Board } from '@paperclip/core/model';
 import type { Op } from '@paperclip/core/ops';
 import { BUILT_IN_PROMPTS, fillPrompt, promptVariables, type PromptScope, type PromptTarget } from '@paperclip/core/prompts';
@@ -26,7 +27,7 @@ import { PrintPiece } from './PrintPiece.tsx';
 import { PromptsDialog } from './PromptsDialog.tsx';
 import { publishedCharts } from './publish.ts';
 import { PublishDialog } from './PublishDialog.tsx';
-import { WritingSettingsDialog } from './WritingSettingsDialog.tsx';
+import { WritingSettingsPanel } from './WritingSettingsPanel.tsx';
 
 export type Choice = PromptChoice & { scope: PromptScope[]; body: string };
 
@@ -53,6 +54,8 @@ type Props = {
   /** Opens the project chat with a message ready to send (an outline prompt). */
   onChat: (text: string) => void;
   onBoard: () => void;
+  /** Where the toolbar keeps room for Write mode's own actions (lot 11). */
+  slot?: HTMLElement | null;
 };
 
 const FORMAT_LABEL: Record<ExportFormat, string> = { docx: 'Word (.docx)', pdf: t('PDF (print)'), md: 'Markdown' };
@@ -60,7 +63,7 @@ const FORMAT_ICON: Record<ExportFormat, typeof FileText> = { docx: FileText, pdf
 /** The built-in prompts, named in the interface's language; their body, sent to the AI, stays as it is. */
 const BUILT_IN = BUILT_IN_PROMPTS.map((p) => ({ ...p, name: t(p.name), help: t(p.help) }));
 
-export function WriteView({ board, title, projectId, share, canEdit, canAsk, member, owner, boardVersion, pending: unsaved, dispatch, sources, onOpen, onChat, onBoard }: Props) {
+export function WriteView({ board, title, projectId, share, canEdit, canAsk, member, owner, boardVersion, pending: unsaved, dispatch, sources, onOpen, onChat, onBoard, slot }: Props) {
   const toast = useToast();
   const navigate = useNavigate();
   const chartSources = useContext(ChartSourcesContext);
@@ -201,20 +204,94 @@ export function WriteView({ board, title, projectId, share, canEdit, canAsk, mem
   const scrollTo = (id: string) => document.querySelector(`[data-capsule="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   const target = piece.writing.length;
 
+  const settingsLine = `${t(preset.label)} · ${t(CITATION_STYLES.find((c) => c.id === piece.writing.citations)?.label ?? '').toLowerCase()}`;
+  const canPublish = member && (owner || live);
+  const openPublish = () => { setDialog('publish'); void publication.refetch(); };
+  const publishLabel = live ? (publication.data?.publication?.stale && owner ? t('Published · changed') : t('Published')) : t('Publish');
+  // The toolbar's room for Write mode (lot 11), or a bar of its own when there is none.
+  const actions = (
+    <>
+      <span className="toolbar__words num hide-sm">
+        {target ? t('{n} of {target} words', { n: piece.words.toLocaleString(lang), target: target.toLocaleString(lang) }) : tn(piece.words, '{n} word', '{n} words')}
+      </span>
+      {canAsk && (
+        <Menu label={t('Ask your AI about the whole piece')} icon={<Sparkles size={16} />} text={t('AI')} variant="ai" disabled={Boolean(running)}>
+          {(close) => offered('piece').map((p) => (
+            <MenuItem key={p.id} onClick={() => { close(); void run(p, { kind: 'piece' }); }}>
+              <span className="menu__two"><strong>{p.name}</strong><span>{p.answers === 'chat' ? t('In the chat.') : t('Section by section.')} {p.help}</span></span>
+            </MenuItem>
+          ))}
+        </Menu>
+      )}
+      {canAsk && <button type="button" className="icon-btn hide-sm" onClick={() => setDialog('prompts')} title={t('Built-in prompts and your own')} aria-label={t('Prompts')}><BookOpen size={16} /></button>}
+      {canEdit && (
+        <button type="button" className="icon-btn" aria-pressed={dialog === 'settings'} onClick={() => setDialog((d) => (d === 'settings' ? null : 'settings'))}
+          title={t('Preset, citations, style and length')} aria-label={t('Writing settings')}><Settings2 size={16} /></button>
+      )}
+      <span className="hide-sm">
+        <Menu label={t('Export the piece')} icon={exporting ? <Spinner label={t('Exporting')} /> : <Download size={16} />} text={t('Export')} disabled={exporting}>
+          {(close) => preset.export.formats.map((f) => {
+            const Icon = FORMAT_ICON[f];
+            return <MenuItem key={f} onClick={() => { close(); void exportAs(f); }}><Icon size={16} /> {FORMAT_LABEL[f]}</MenuItem>;
+          })}
+        </Menu>
+      </span>
+      {canPublish && (
+        <Button className="hide-sm" variant={live ? 'default' : 'primary'} onClick={openPublish} title={live ? t('Where it is published') : t('Publish the piece at a public address')}>
+          <Globe size={16} /> {publishLabel}
+        </Button>
+      )}
+      {/* On a phone, the prompts, the export and publishing share one menu. */}
+      <span className="show-sm">
+        <Menu label={t('More')} icon={exporting ? <Spinner label={t('Exporting')} /> : <MoreHorizontal size={18} />} disabled={exporting}>
+          {(close) => (
+            <>
+              {canAsk && <MenuItem onClick={() => { close(); setDialog('prompts'); }}><BookOpen size={16} /> {t('Prompts')}</MenuItem>}
+              {preset.export.formats.map((f) => {
+                const Icon = FORMAT_ICON[f];
+                return <MenuItem key={f} onClick={() => { close(); void exportAs(f); }}><Icon size={16} /> {t('Export as {format}', { format: FORMAT_LABEL[f] })}</MenuItem>;
+              })}
+              {canPublish && <MenuItem onClick={() => { close(); openPublish(); }}><Globe size={16} /> {publishLabel}</MenuItem>}
+            </>
+          )}
+        </Menu>
+      </span>
+    </>
+  );
+
   return (
     <div className="write" onDragEnd={() => setDrop(null)}>
+      {slot ? createPortal(actions, slot) : <div className="write__bar">{actions}<Button className="show-sm" onClick={onBoard} title={t('Back to the board')}><LayoutGrid size={16} /></Button></div>}
+      {(running || pending > 0) && (
+        <div className="pass" role="status">
+          <Sparkles size={16} className="pass__icon" aria-hidden="true" />
+          {running ? (
+            <>
+              <span>{running.total > 1 ? t('{prompt}: section {n} of {total}', { prompt: running.name, n: running.done + 1, total: running.total }) : running.name}…</span>
+              <span className="pass__bar" aria-hidden="true"><i style={{ width: `${Math.round(((running.done + 0.5) / running.total) * 100)}%` }} /></span>
+              <span className="grow" />
+              <Button size="sm" variant="ghost" onClick={() => abort.current?.abort()}><CircleStop size={14} /> {t('Stop')}</Button>
+            </>
+          ) : (
+            <>
+              <span>{tn(pending, '{n} suggestion to review', '{n} suggestions to review')}</span>
+              <span className="grow" />
+              <Button size="sm" onClick={acceptAll}>{t('Accept all')}</Button>
+              <Button size="sm" variant="ghost" onClick={() => setSuggested(new Map())}>{t('Reject all')}</Button>
+            </>
+          )}
+        </div>
+      )}
+      <div className="write__cols">
       <aside className="write__outline" aria-label={t('The capsules, in order')}>
-        <p className="write__total">
-          <span><strong>{piece.words.toLocaleString(lang)}</strong> {target ? t('words of {target}', { target: target.toLocaleString(lang) }) : tn(piece.words, 'word', 'words')}</span>
-          {target ? <span className="write__meter" aria-hidden="true"><span style={{ width: `${Math.min(100, (piece.words / target) * 100)}%` }} /></span> : null}
-        </p>
+        <p className="write__outline-head">{t('Outline')}</p>
         {piece.sections.map((s) => (
           <section key={s.topic.id} className="outline__section" onDragOver={(e) => dragOver(e, s.topic.id, null)} onDrop={dropped}>
             <h3 className="outline__topic">
               <button type="button" onClick={() => document.getElementById(`sec-${s.topic.id}`)?.scrollIntoView({ behavior: 'smooth' })}>
-                {s.number ? `${s.number}. ` : ''}{s.topic.title}
+                <span className="outline__title">{s.number ? `${s.number}. ` : ''}{s.topic.title}</span>
+                <span className="outline__words num">{s.words}</span>
               </button>
-              <span>{s.words ? `${s.words}` : ''}</span>
             </h3>
             <ol>
               {s.blocks.map((b, i) => (
@@ -224,56 +301,24 @@ export function WriteView({ board, title, projectId, share, canEdit, canAsk, mem
                   <button type="button" onClick={() => scrollTo(b.capsule.id)}>
                     <StatusSwatch status={b.capsule.status} />
                     <span className="outline__title">{b.capsule.title}</span>
-                    <span className="outline__words">{b.words || (b.figure ? '' : '–')}</span>
+                    <span className="outline__words num">{b.words || (b.figure ? '' : '–')}</span>
                   </button>
                 </li>
               ))}
             </ol>
           </section>
         ))}
+        <div className="write__total">
+          <p><span className="num">{tn(piece.words, '{n} word written', '{n} words written', { n: piece.words.toLocaleString(lang) })}</span>{target ? <span className="num">{t('target {n}', { n: target.toLocaleString(lang) })}</span> : null}</p>
+          {target ? <span className="progress progress--accent" aria-hidden="true"><span style={{ width: `${Math.min(100, (piece.words / target) * 100)}%` }} /></span> : null}
+        </div>
         {unsorted}
       </aside>
 
-      <div className="write__main">
-        <div className="write__bar">
-          {running ? (
-            <span className="sync"><Spinner label={t('Asking your AI')} /> {running.total > 1 ? t('{prompt}: section {n} of {total}', { prompt: running.name, n: running.done + 1, total: running.total }) : running.name}…
-              <Button size="sm" variant="ghost" onClick={() => abort.current?.abort()}><Square size={12} /> {t('Stop')}</Button>
-            </span>
-          ) : pending > 0 ? (
-            <span className="sync">{tn(pending, '{n} suggestion to review', '{n} suggestions to review')}
-              <Button size="sm" onClick={acceptAll}>{t('Accept all')}</Button>
-              <Button size="sm" variant="ghost" onClick={() => setSuggested(new Map())}>{t('Reject all')}</Button>
-            </span>
-          ) : <span className="muted hide-sm">{t(preset.label)} · {t(CITATION_STYLES.find((c) => c.id === piece.writing.citations)?.label ?? '').toLowerCase()}</span>}
-          <div className="grow" />
-          {canAsk && (
-            <Menu label={t('Ask your AI about the whole piece')} icon={<Sparkles size={16} />} text={t('AI')} disabled={Boolean(running)}>
-              {(close) => offered('piece').map((p) => (
-                <MenuItem key={p.id} onClick={() => { close(); void run(p, { kind: 'piece' }); }}>
-                  <span className="menu__two"><strong>{p.name}</strong><span>{p.answers === 'chat' ? t('In the chat.') : t('Section by section.')} {p.help}</span></span>
-                </MenuItem>
-              ))}
-            </Menu>
-          )}
-          {canAsk && <Button onClick={() => setDialog('prompts')} title={t('Built-in prompts and your own')}><BookOpen size={16} /> <span className="hide-sm">{t('Prompts')}</span></Button>}
-          {canEdit && <Button onClick={() => setDialog('settings')} title={t('Preset, citations, style and length')}><Settings2 size={16} /> <span className="hide-sm">{t('Settings')}</span></Button>}
-          <Menu label={t('Export the piece')} icon={exporting ? <Spinner label={t('Exporting')} /> : <Download size={16} />} text={t('Export')} disabled={exporting}>
-            {(close) => preset.export.formats.map((f) => {
-              const Icon = FORMAT_ICON[f];
-              return <MenuItem key={f} onClick={() => { close(); void exportAs(f); }}><Icon size={16} /> {FORMAT_LABEL[f]}</MenuItem>;
-            })}
-          </Menu>
-          {member && (owner || live) && (
-            <Button variant={live ? 'default' : 'primary'} onClick={() => { setDialog('publish'); void publication.refetch(); }} title={live ? t('Where it is published') : t('Publish the piece at a public address')}>
-              <Globe size={16} /> <span className="hide-sm">{live ? (publication.data?.publication?.stale && owner ? t('Published · changed') : t('Published')) : t('Publish')}</span>
-            </Button>
-          )}
-          <Button className="show-sm" onClick={onBoard} title={t('Back to the board')}><LayoutGrid size={16} /></Button>
-        </div>
-
+      <div className="write__desk">
         <article className="piece" lang={piece.writing.language}>
           <h1 className="piece__title">{title}</h1>
+          <p className="piece__meta">{settingsLine}</p>
           {/* The outline is hidden on narrow screens: the reminder shows here instead. */}
           <div className="write__narrow">{unsorted}</div>
           {!piece.sections.length && (
@@ -284,7 +329,7 @@ export function WriteView({ board, title, projectId, share, canEdit, canAsk, mem
               onDragOver={(e) => dragOver(e, s.topic.id, null)} onDrop={dropped}>
               <div className="piece__head">
                 <h2>{s.number ? `${s.number}. ` : ''}{s.topic.title}</h2>
-                <span className="muted">{s.words ? tn(s.words, '{n} word', '{n} words') : ''}{preset.export.script && s.words ? ` · ${s.minutes} min` : ''}</span>
+                <span className="muted num">{s.words ? tn(s.words, '{n} word', '{n} words') : ''}{preset.export.script && s.words ? ` · ${s.minutes} min` : ''}</span>
                 {offered('topic').length > 0 && s.blocks.length > 0 && (
                   <Menu label={t('Ask your AI about “{title}”', { title: s.topic.title })} icon={<Sparkles size={15} />} disabled={Boolean(running)}>
                     {(close) => offered('topic').map((p) => (
@@ -325,6 +370,8 @@ export function WriteView({ board, title, projectId, share, canEdit, canAsk, mem
           )}
         </article>
       </div>
+      {canEdit && <WritingSettingsPanel open={dialog === 'settings'} onClose={() => setDialog(null)} writing={piece.writing} dispatch={dispatch} />}
+      </div>
 
       {canAsk && <PromptsDialog open={dialog === 'prompts'} onClose={() => setDialog(null)} projectId={projectId} canShare={canEdit} builtIn={BUILT_IN} custom={custom.data ?? []} />}
       {printing && <PrintPiece piece={printing.piece} title={title} figures={printing.figures} onDone={() => setPrinting(null)} />}
@@ -333,7 +380,6 @@ export function WriteView({ board, title, projectId, share, canEdit, canAsk, mem
           checking={publication.isFetching} boardVersion={boardVersion} pending={unsaved}
           charts={() => { const ctx = exportContext(); return publishedCharts(exportedPiece(ctx), ctx); }} />
       )}
-      {canEdit && <WritingSettingsDialog open={dialog === 'settings'} onClose={() => setDialog(null)} writing={piece.writing} dispatch={dispatch} />}
     </div>
   );
 }

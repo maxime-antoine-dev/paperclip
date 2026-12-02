@@ -1,16 +1,16 @@
-// The source library: every source of your account, grouped by kind, with search and filters
-// (year, project, tag, "to check"). Sources are added by hand, by import, or by bringing
+// The source library: every source of your account in a table, with search and filters
+// (kind, year, project, tag, "to check"), and the open source in a panel beside it. Sources are added by hand, by import, or by bringing
 // files and links to a board. A switch shows your friends' sources too, or one friend's
 // (lot 5): read-only citations you can add to your own library.
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
-import { Download, FileText, MoreHorizontal, Plus, Search, Upload, Users } from 'lucide-react';
+import { ChevronDown, Download, FileText, Plus, Search, Upload, Users } from 'lucide-react';
 import {
-  SOURCE_KINDS, duplicateIndex, findDuplicate, sourceHaystack, sourceTitle, type FriendSource, type LibrarySource, type SourceKindId,
+  SOURCE_KINDS, SOURCE_KIND_LABEL, duplicateIndex, findDuplicate, sourceHaystack, sourceTitle, type FriendSource, type LibrarySource, type SourceKindId,
 } from '@paperclip/core/sources';
 import { AppHeader } from '../components/AppHeader.tsx';
-import { Button, Menu, MenuItem, Spinner, useToast } from '../components/ui.tsx';
+import { Avatar, Button, Menu, MenuItem, Spinner, useToast, Mark } from '../components/ui.tsx';
 import { errorText, NetworkError } from '../server/client.ts';
 import { copyFriendSource, useFriendSources, useFriends } from '../server/friends.ts';
 import { exportLibraryUrl, useLibrary } from '../server/library.ts';
@@ -106,7 +106,6 @@ export function LibraryPage() {
     return m;
   }, [filtered]);
   const shown = f.kind ? filtered.filter((it) => sourceOf(it).kind === f.kind) : filtered;
-  const groups = SOURCE_KINDS.map((k) => ({ kind: k, items: shown.filter((it) => sourceOf(it).kind === k.id) })).filter((g) => g.items.length);
   const toCheck = (sources ?? []).filter((s) => s.check).length;
   const filtering = f.q || f.year || f.project || f.tag || f.toCheck || f.kind;
 
@@ -117,15 +116,23 @@ export function LibraryPage() {
   });
   const chosen = [...selected].filter((id) => sources?.some((s) => s.id === id));
 
+  const theirs = (items ?? []).filter((it) => it.theirs).length;
+  const countLine = items === null ? '' : theirs
+    ? `${tn(items.length - theirs, '{n} source', '{n} sources')} · ${tn(theirs, '{n} from a friend', '{n} from friends')}`
+    : tn(items.length, '{n} source', '{n} sources');
+
   return (
-    <>
+    <div className="shell">
       <AppHeader />
-      <main className="page page--library">
-        <div className="page__head">
-          <h1>{t('Library')}{items ? <span className="page__count">{items.length}</span> : null}</h1>
+      <div className="shell__body">
+      <main className="lib">
+        <div className="lib__head">
+          <h1 className="lib__title">{t('Library')}</h1>
+          {items && <p className="lib__count">{countLine}</p>}
+          <span className="grow" />
           <div className="row">
-            <Button onClick={() => setDialog('import')}><Upload size={16} /> {t('Import')}</Button>
-            <Menu label={t('Export')} icon={<Download size={18} />}>
+            <Button variant="ghost" onClick={() => setDialog('import')}><Upload size={16} /> <span className="hide-sm">{t('Import')}</span></Button>
+            <Menu label={t('Export')} icon={<Download size={16} />} text={t('Export')} variant="ghost">
               {(close) => (
                 <>
                   <MenuItem onClick={() => { close(); location.href = exportLibraryUrl(); }}>{t('Export the whole library')}</MenuItem>
@@ -135,7 +142,7 @@ export function LibraryPage() {
                 </>
               )}
             </Menu>
-            <Button variant="primary" onClick={() => setDialog('add')}><Plus size={16} /> {t('Add source')}</Button>
+            <Button variant="primary" onClick={() => setDialog('add')}><Plus size={16} /> {t('Add a source')}</Button>
           </div>
         </div>
         {error && <p className="callout callout--warning">{error}</p>}
@@ -155,146 +162,161 @@ export function LibraryPage() {
             </div>
           </div>
         ) : (
-          <div className="library">
-            <nav className="library__kinds" aria-label={t('Kinds')}>
-              <button type="button" className="library__kind" aria-pressed={!f.kind} onClick={() => setF((x) => ({ ...x, kind: null }))}>
-                {t('All')} <span className="chip__n">{filtered.length}</span>
-              </button>
-              {SOURCE_KINDS.filter((k) => counts.get(k.id) || f.kind === k.id).map((k) => (
-                <button key={k.id} type="button" className="library__kind" aria-pressed={f.kind === k.id}
-                  onClick={() => setF((x) => ({ ...x, kind: x.kind === k.id ? null : k.id }))}>
-                  {t(k.label)} <span className="chip__n">{counts.get(k.id) ?? 0}</span>
-                </button>
-              ))}
-            </nav>
-
-            <div className="library__main">
-              <div className="library__filters">
-                {friendList.length > 0 && (
-                  <label className="library__whose">
-                    <Users size={16} aria-hidden="true" />
-                    <select className="input library__select" aria-label={t('Whose sources')} value={whose} onChange={(e) => setParam('friend', e.target.value === 'mine' ? null : e.target.value, true)}>
-                      <option value="mine">{t('Your sources')}</option>
-                      <option value="all">{t('Yours and your friends’')}</option>
-                      {friendList.map((fr) => <option key={fr.id} value={fr.id}>{t('{name}’s', { name: fr.name || fr.email })}</option>)}
-                    </select>
-                  </label>
-                )}
-                <label className="search grow">
-                  <Search size={16} aria-hidden="true" />
-                  <span className="visually-hidden">{t('Search sources')}</span>
-                  <input type="search" placeholder={t('Search titles, authors, tags, notes')} value={f.q} onChange={(e) => setF((x) => ({ ...x, q: e.target.value }))} />
-                </label>
-                {facets.years.length > 0 && (
-                  <select className="input library__select" aria-label={t('Year')} value={f.year} onChange={(e) => setF((x) => ({ ...x, year: e.target.value }))}>
-                    <option value="">{t('Any year')}</option>
-                    {facets.years.map((y) => <option key={y} value={y}>{y}</option>)}
-                  </select>
-                )}
-                {facets.projects.length > 0 && (
-                  <select className="input library__select" aria-label={t('Cited in')} value={f.project} onChange={(e) => setF((x) => ({ ...x, project: e.target.value }))}>
-                    <option value="">{t('Any project')}</option>
-                    {facets.projects.map(([id, title]) => <option key={id} value={id}>{title}</option>)}
-                  </select>
-                )}
-                {facets.tags.length > 0 && (
-                  <select className="input library__select" aria-label={t('Tag')} value={f.tag} onChange={(e) => setF((x) => ({ ...x, tag: e.target.value }))}>
-                    <option value="">{t('Any tag')}</option>
-                    {facets.tags.map((t) => <option key={t} value={t}>{t}</option>)}
-                  </select>
-                )}
-                {toCheck > 0 && (
-                  <button type="button" className="chip" aria-pressed={f.toCheck} onClick={() => setF((x) => ({ ...x, toCheck: !x.toCheck }))}>
-                    <span className="mark mark--check">!</span> {t('To check')} <span className="chip__n">{toCheck}</span>
-                  </button>
-                )}
-                {filtering && <Button size="sm" variant="ghost" onClick={() => setF(NO_FILTERS)}>{t('Clear')}</Button>}
-              </div>
-
-              {chosen.length > 0 && (
-                <div className="library__selection">
-                  <span>{tn(chosen.length, '{n} source selected', '{n} sources selected')}</span>
-                  <Button size="sm" onClick={() => { location.href = exportLibraryUrl(chosen); }}><Download size={14} /> {t('Export')}</Button>
-                  <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>{t('Clear')}</Button>
-                </div>
+          <>
+            <div className="lib__filters">
+              <label className="search">
+                <Search size={16} aria-hidden="true" />
+                <span className="visually-hidden">{t('Search sources')}</span>
+                <input type="search" placeholder={t('Search titles, authors, tags, notes')} value={f.q} onChange={(e) => setF((x) => ({ ...x, q: e.target.value }))} />
+              </label>
+              {friendList.length > 0 && (
+                <Pick on={whose !== 'mine'} icon={<Users size={14} aria-hidden="true" />} label={t('Whose sources')} value={whose}
+                  onChange={(v) => setParam('friend', v === 'mine' ? null : v, true)}>
+                  <option value="mine">{t('Your sources')}</option>
+                  <option value="all">{t('Yours and your friends’')}</option>
+                  {friendList.map((fr) => <option key={fr.id} value={fr.id}>{t('{name}’s', { name: fr.name || fr.email })}</option>)}
+                </Pick>
               )}
+              <Pick on={Boolean(f.kind)} label={t('Kind')} value={f.kind ?? ''} onChange={(v) => setF((x) => ({ ...x, kind: (v || null) as SourceKindId | null }))}>
+                <option value="">{t('Any kind')}</option>
+                {SOURCE_KINDS.filter((k) => counts.get(k.id) || f.kind === k.id).map((k) => (
+                  <option key={k.id} value={k.id}>{t(k.label)} ({counts.get(k.id) ?? 0})</option>
+                ))}
+              </Pick>
+              {facets.years.length > 0 && (
+                <Pick on={Boolean(f.year)} label={t('Year')} value={f.year} onChange={(v) => setF((x) => ({ ...x, year: v }))}>
+                  <option value="">{t('Any year')}</option>
+                  {facets.years.map((y) => <option key={y} value={y}>{y}</option>)}
+                </Pick>
+              )}
+              {facets.projects.length > 0 && (
+                <Pick on={Boolean(f.project)} label={t('Cited in')} value={f.project} onChange={(v) => setF((x) => ({ ...x, project: v }))}>
+                  <option value="">{t('Any project')}</option>
+                  {facets.projects.map(([id, title]) => <option key={id} value={id}>{title}</option>)}
+                </Pick>
+              )}
+              {facets.tags.length > 0 && (
+                <Pick on={Boolean(f.tag)} label={t('Tag')} value={f.tag} onChange={(v) => setF((x) => ({ ...x, tag: v }))}>
+                  <option value="">{t('Any tag')}</option>
+                  {facets.tags.map((t) => <option key={t} value={t}>{t}</option>)}
+                </Pick>
+              )}
+              {toCheck > 0 && (
+                <button type="button" className="chip" aria-pressed={f.toCheck} onClick={() => setF((x) => ({ ...x, toCheck: !x.toCheck }))}>
+                  <Mark kind="check" bare /> {t('To check')} <span className="chip__n">{toCheck}</span>
+                </button>
+              )}
+              {filtering && <Button size="sm" variant="ghost" onClick={() => setF(NO_FILTERS)}>{t('Clear')}</Button>}
+            </div>
 
-              {whose !== 'mine' && friendSources.isLoading ? <div className="center"><Spinner label={t('Loading your friends’ sources')} /></div> : null}
-              {whose !== 'mine' && friendSources.error ? <p className="form-error">{errorText(friendSources.error)}</p> : null}
-              {groups.length === 0 ? (
-                <p className="muted library__none">{whose !== 'mine' && whose !== 'all' && !friendSources.isLoading ? t('This friend shares no source with friends yet.') : t('No source matches.')}</p>
-              ) : groups.map((g) => (
-                <section key={g.kind.id} className="library__group" aria-label={t(g.kind.label)}>
-                  {!f.kind && <h2 className="section-title">{t(g.kind.label)} <span className="chip__n">{g.items.length}</span></h2>}
-                  <ul className="source-list">
-                    {g.items.map((it) => it.mine ? (
-                      <SourceRow key={it.mine.id} s={it.mine} open={it.mine.id === openId} selected={selected.has(it.mine.id)}
+            {chosen.length > 0 && (
+              <div className="lib__selection" role="status">
+                <span>{tn(chosen.length, '{n} source selected', '{n} sources selected')}</span>
+                <Button size="sm" onClick={() => { location.href = exportLibraryUrl(chosen); }}><Download size={14} /> {t('Export')}</Button>
+                <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>{t('Clear')}</Button>
+              </div>
+            )}
+
+            {whose !== 'mine' && friendSources.isLoading ? <div className="center"><Spinner label={t('Loading your friends’ sources')} /></div> : null}
+            {whose !== 'mine' && friendSources.error ? <p className="form-error">{errorText(friendSources.error)}</p> : null}
+            {shown.length === 0 ? (
+              <p className="muted lib__none">{whose !== 'mine' && whose !== 'all' && !friendSources.isLoading ? t('This friend shares no source with friends yet.') : t('No source matches.')}</p>
+            ) : (
+              <div className="tablebox">
+                <table className="lib-table">
+                  <thead>
+                    <tr>
+                      <th className="lib-table__check"><span className="visually-hidden">{t('Selected')}</span></th>
+                      <th>{t('Source')}</th>
+                      <th className="hide-sm">{t('Kind')}</th>
+                      <th className="num hide-sm">{t('Projects')}</th>
+                      {whose !== 'mine' && <th className="hide-sm">{t('Whose')}</th>}
+                      <th className="lib-table__marks"><span className="visually-hidden">{t('Marks')}</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {shown.map((it) => it.mine ? (
+                      <SourceRow key={it.mine.id} s={it.mine} open={it.mine.id === openId} selected={selected.has(it.mine.id)} whose={whose !== 'mine'}
                         onToggle={() => toggle(it.mine.id)} onOpen={() => setOpen(it.mine.id)} />
                     ) : (
                       <FriendSourceRow key={`f-${it.theirs.id}`} s={it.theirs} have={findDuplicate(it.theirs, mineIndex)}
                         onCopy={() => void copy(it.theirs)} onOpenMine={(id) => setOpen(id)} />
                     ))}
-                  </ul>
-                </section>
-              ))}
-            </div>
-          </div>
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </>
         )}
       </main>
-
       {open && <SourcePanel source={open} onClose={() => setOpen(null)} />}
+      </div>
+
       <AddSourceDialog open={dialog === 'add'} onClose={() => setDialog(null)} library={sources ?? []}
         onAdded={(s) => setOpen(s.id)} onOpenExisting={(id) => setOpen(id)} />
       <ImportDialog open={dialog === 'import'} onClose={() => setDialog(null)} defaultTarget={{ kind: 'library' }} />
-    </>
+    </div>
   );
 }
 
-function SourceRow({ s, open, selected, onToggle, onOpen }: { s: LibrarySource; open: boolean; selected: boolean; onToggle: () => void; onOpen: () => void }) {
+/** A filter as a chip: a quiet select that shows when it narrows the list. */
+function Pick({ on, icon, label, value, onChange, children }: {
+  on: boolean; icon?: ReactNode; label: string; value: string; onChange: (v: string) => void; children: ReactNode;
+}) {
   return (
-    <li className={`source-row${open ? ' is-open' : ''}`}>
-      <input type="checkbox" className="source-row__check" checked={selected} onChange={onToggle} aria-label={t('Select {title}', { title: sourceTitle(s) })} />
-      <button type="button" className="source-row__body" onClick={onOpen}>
-        <SourceLine s={s} />
-        <span className="source-row__tags">
-          {s.kindUnsure && <SourceKindTag kind={s.kind} unsure />}
-          {s.file && <span className="pill"><FileText size={12} /> {t('Document')}</span>}
-          {s.check && <span className="pill pill--check">{t('To check')}</span>}
-          {s.copiedFrom && <span className="pill" title={t('Copied from a friend’s library')}>{t('From {name}’s library', { name: s.copiedFrom })}</span>}
-          {s.projects.length > 0 && <span className="pill">{tn(s.projects.length, '{n} project', '{n} projects')}</span>}
-          {s.tags.slice(0, 3).map((t) => <span key={t} className="pill">{t}</span>)}
-        </span>
-      </button>
-      <div className="source-row__menu">
-        <Menu label={t('Options for {title}', { title: sourceTitle(s) })} icon={<MoreHorizontal size={16} />}>
-          {(close) => (
-            <>
-              <MenuItem onClick={() => { close(); onOpen(); }}>{t('Open')}</MenuItem>
-              <MenuItem onClick={() => { close(); location.href = exportLibraryUrl([s.id]); }}><Download size={15} /> {t('Export as JSON')}</MenuItem>
-            </>
-          )}
-        </Menu>
-      </div>
-    </li>
+    <span className={`pick pick--chip${on ? ' is-on' : ''}`}>
+      {icon}
+      <select aria-label={label} title={label} value={value} onChange={(e) => onChange(e.target.value)}>{children}</select>
+      <ChevronDown size={14} aria-hidden="true" />
+    </span>
+  );
+}
+
+function SourceRow({ s, open, selected, whose, onToggle, onOpen }: {
+  s: LibrarySource; open: boolean; selected: boolean; whose: boolean; onToggle: () => void; onOpen: () => void;
+}) {
+  return (
+    <tr aria-selected={open} onClick={onOpen}>
+      <td className="lib-table__check" onClick={(e) => e.stopPropagation()}>
+        <input type="checkbox" checked={selected} onChange={onToggle} aria-label={t('Select {title}', { title: sourceTitle(s) })} />
+      </td>
+      <td>
+        <button type="button" className="lib-table__open" onClick={(e) => { e.stopPropagation(); onOpen(); }}><SourceLine s={s} /></button>
+        {(s.copiedFrom || s.tags.length > 0) && (
+          <span className="lib-table__tags">
+            {s.copiedFrom && <span className="tag" title={t('Copied from a friend’s library')}>{t('From {name}’s library', { name: s.copiedFrom })}</span>}
+            {s.tags.slice(0, 3).map((t) => <span key={t} className="tag">#{t}</span>)}
+          </span>
+        )}
+      </td>
+      <td className="hide-sm">{s.kindUnsure ? <SourceKindTag kind={s.kind} unsure /> : t(SOURCE_KIND_LABEL[s.kind] ?? 'Other')}</td>
+      <td className="num hide-sm">{s.projects.length}</td>
+      {whose && <td className="hide-sm"><span className="owner">{t('You')}</span></td>}
+      <td className="lib-table__marks">
+        {s.file && <span className="lib-table__mark" role="img" aria-label={t('Document')} title={t('Document')}><FileText size={14} /></span>}
+        {s.visibility === 'private' && <Mark kind="hidden" bare title={t('Hidden from friends.')} />}
+        {s.check && <Mark kind="check" bare title={t('To check: {check}', { check: s.check })} />}
+      </td>
+    </tr>
   );
 }
 
 /** A friend's source (lot 5): its citation, whose it is, and adding it to your library. */
 function FriendSourceRow({ s, have, onCopy, onOpenMine }: { s: FriendSource; have: LibrarySource | null; onCopy: () => void; onOpenMine: (id: string) => void }) {
   return (
-    <li className="source-row source-row--friend">
-      <span className="source-row__check" aria-hidden="true" />
-      <div className="source-row__body">
+    <tr className="lib-table__friend">
+      <td className="lib-table__check" />
+      <td>
         <SourceLine s={s} link />
-        <span className="source-row__tags">
-          <span className="pill pill--friend"><Users size={12} /> {t('{name}’s', { name: s.owner.name })}</span>
-          {s.tags.slice(0, 3).map((t) => <span key={t} className="pill">{t}</span>)}
-        </span>
-      </div>
-      <div className="source-row__menu">
+        {s.tags.length > 0 && <span className="lib-table__tags">{s.tags.slice(0, 3).map((t) => <span key={t} className="tag">#{t}</span>)}</span>}
+      </td>
+      <td className="hide-sm">{t(SOURCE_KIND_LABEL[s.kind] ?? 'Other')}</td>
+      <td className="num hide-sm">–</td>
+      <td className="hide-sm"><span className="owner"><Avatar name={s.owner.name} size={20} /> {s.owner.name}</span></td>
+      <td className="lib-table__marks">
         {have ? <Button size="sm" variant="ghost" onClick={() => onOpenMine(have.id)}>{t('In your library')}</Button>
           : <Button size="sm" onClick={onCopy}><Plus size={14} /> <span className="hide-sm">{t('Add to my library')}</span></Button>}
-      </div>
-    </li>
+      </td>
+    </tr>
   );
 }

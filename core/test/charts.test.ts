@@ -10,7 +10,7 @@ import { cleanStep, runSteps } from '../src/steps.ts';
 const theme: ChartTheme = {
   palette: ['#0072b2', '#e69f00', '#009e73', '#d55e00', '#cc79a7', '#56b4e9', '#f0e442', '#555555'],
   muted: '#cccccc', sequential: ['#eeeeee', '#0b4f80'], diverging: ['#d55e00', '#f3f3f0', '#0072b2'],
-  text: '#1c1d1f', faint: '#93969b', grid: '#e2e2dd', surface: '#ffffff', font: 'sans-serif',
+  text: '#1c1d1f', faint: '#93969b', grid: '#e2e2dd', axis: '#8a8c90', surface: '#ffffff', font: 'sans-serif',
 };
 
 const table = (csv: string): Table => readData(csv, 'csv').table;
@@ -119,6 +119,9 @@ describe('drawing', () => {
     expect(s.map((x) => [x.name, x.itemStyle.color])).toEqual([['France', '#0072b2'], ['Italy', '#d55e00']]);
     expect(s[0].data).toEqual([[Date.UTC(2024, 0, 1), 1.5], [Date.UTC(2024, 1, 1), 1.7]]);
     expect((d.option.xAxis as any).type).toBe('time');
+    // Axis lines and ticks take the axis colour (3:1 against the page); the grid stays faint.
+    const y = d.option.yAxis as any;
+    expect([y.axisLine.lineStyle.color, y.axisTick.lineStyle.color, y.splitLine.lineStyle.color]).toEqual(['#8a8c90', '#8a8c90', '#e2e2dd']);
     const tip = (d.option.tooltip as any).formatter([{ marker: '', seriesName: '<i>x</i>', value: [Date.UTC(2024, 1, 1), 1.7] }]);
     expect(tip).toBe('Feb 2024<br/>&lt;i&gt;x&lt;/i&gt;&nbsp;&nbsp;<b>1.7</b>');
   });

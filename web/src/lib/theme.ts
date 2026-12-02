@@ -12,8 +12,9 @@ export function applyTheme(t: ThemeChoice = getTheme()) {
   const root = document.documentElement;
   if (t === 'system') root.removeAttribute('data-theme');
   else root.setAttribute('data-theme', t);
-  const dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#141517' : '#f7f7f5');
+  // The browser's bar takes the app's ground, read from the tokens once the theme applies.
+  const canvas = getComputedStyle(root).getPropertyValue('--color-canvas').trim();
+  if (canvas) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', canvas);
 }
 
 export function setTheme(t: ThemeChoice) {

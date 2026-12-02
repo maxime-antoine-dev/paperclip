@@ -3,9 +3,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { EyeOff, Paperclip, X } from 'lucide-react';
+import { EyeOff, MoreHorizontal, Paperclip, Pencil, Trash2, X } from 'lucide-react';
 import { DOCUMENT_ACCEPT, SOURCE_KIND_LABEL, sourceHref, sourceTitle, type LibrarySource } from '@paperclip/core/sources';
-import { Button, IconButton, useToast } from '../components/ui.tsx';
+import { Button, IconButton, Menu, MenuItem, useToast, Mark } from '../components/ui.tsx';
 import { errorText } from '../server/client.ts';
 import { deleteSource, documentUrl, removeDocument, replaceDocument, updateSource } from '../server/library.ts';
 import { useSession } from '../lib/session.tsx';
@@ -23,7 +23,7 @@ export function SourcePanel({ source, onClose }: { source: LibrarySource; onClos
   useEffect(() => {
     ref.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+      if (e.key !== 'Escape' || document.querySelector('dialog[open], .menu__list')) return;
       if (editing) setEditing(false); else onClose();
     };
     document.addEventListener('keydown', onKey);
@@ -35,14 +35,16 @@ export function SourcePanel({ source, onClose }: { source: LibrarySource; onClos
       <div className="panel-backdrop" onClick={onClose} aria-hidden="true" />
       <aside className="panel" ref={ref} aria-label={sourceTitle(source)}>
         {editing ? (
+          <>
+          <div className="panel__head">
+            <h2 className="panel__heading">{t('Edit source')}</h2>
+            <IconButton label={t('Cancel')} onClick={() => setEditing(false)}><X size={18} /></IconButton>
+          </div>
           <div className="panel__inner">
-            <div className="panel__top">
-              <span className="panel__kind">{t('Edit source')}</span>
-              <IconButton label={t('Cancel')} onClick={() => setEditing(false)}><X size={18} /></IconButton>
-            </div>
             <SourceForm initial={source} mode="edit" sourceId={source.id} onCancel={() => setEditing(false)}
               onSubmit={async (patch) => { if (Object.keys(patch).length) await updateSource(source.id, patch); setEditing(false); }} />
           </div>
+          </>
         ) : (
           <SourceView s={source} onEdit={() => setEditing(true)} onClose={onClose} />
         )}
@@ -72,13 +74,36 @@ function SourceView({ s, onEdit, onClose }: { s: LibrarySource; onEdit: () => vo
   }
 
   return (
+    <>
+    <div className="panel__head">
+      <SourceKindTag kind={s.kind} unsure={s.kindUnsure} />
+      <span className="grow" />
+      <Menu label={t('More')} icon={<MoreHorizontal size={18} />}>
+        {(close) => (
+          <>
+            <MenuItem onClick={() => { close(); onEdit(); }}><Pencil size={16} /> {t('Edit')}</MenuItem>
+            <MenuItem danger onClick={() => { close(); setConfirm(true); }}><Trash2 size={16} /> {t('Delete')}</MenuItem>
+          </>
+        )}
+      </Menu>
+      <IconButton label={t('Close')} onClick={onClose}><X size={18} /></IconButton>
+    </div>
     <div className="panel__inner">
-      <div className="panel__top">
-        <span className="panel__kind"><SourceKindTag kind={s.kind} unsure={s.kindUnsure} /></span>
-        <IconButton label={t('Close')} onClick={onClose}><X size={18} /></IconButton>
-      </div>
       <h2 className="panel__title" tabIndex={-1} data-autofocus>{sourceTitle(s)}</h2>
       {s.authors.length > 0 && <p className="panel__meta">{s.authors.join('; ')}</p>}
+      {confirm && (
+        <div className="confirm" role="alert">
+          <p>
+            {s.file ? t('Delete this source and its document? This cannot be undone.') : t('Delete this source? This cannot be undone.')}
+            {s.projects.length > 0 && <> {tn(s.projects.length, 'Capsules in {n} project cite it: they keep their text but lose the citation.', 'Capsules in {n} projects cite it: they keep their text but lose the citation.')}</>}
+          </p>
+          <div className="row">
+            <Button size="sm" variant="danger-solid" disabled={busy}
+              onClick={() => run(async () => { await deleteSource(s.id); onClose(); }, t('Source deleted.'))}>{t('Delete')}</Button>
+            <Button size="sm" onClick={() => setConfirm(false)}>{t('Cancel')}</Button>
+          </div>
+        </div>
+      )}
 
       {s.kindUnsure && (
         <div className="callout">
@@ -95,7 +120,7 @@ function SourceView({ s, onEdit, onClose }: { s: LibrarySource; onEdit: () => vo
       )}
       {s.check && (
         <div className="callout callout--check">
-          <span className="mark mark--check">!</span>
+          <Mark kind="check" bare />
           <p><strong>{t('To check:')} </strong>{s.check}</p>
         </div>
       )}
@@ -113,7 +138,7 @@ function SourceView({ s, onEdit, onClose }: { s: LibrarySource; onEdit: () => vo
           {s.accessed && <><dt>{t('Accessed')}</dt><dd>{s.accessed}</dd></>}
         </dl>
         {href && !s.url && <a href={href} target="_blank" rel="noopener noreferrer">{t('Open the DOI')}</a>}
-        {s.tags.length > 0 && <p className="row">{s.tags.map((t) => <span key={t} className="pill">{t}</span>)}</p>}
+        {s.tags.length > 0 && <p className="row">{s.tags.map((t) => <span key={t} className="tag">{t}</span>)}</p>}
       </section>
 
       <section>
@@ -154,26 +179,7 @@ function SourceView({ s, onEdit, onClose }: { s: LibrarySource; onEdit: () => vo
             : t('Added {added}.', { added: ago(s.createdAt) })}
         </p>
       </section>
-
-      <section>
-        <div className="row">
-          <Button onClick={onEdit}>{t('Edit')}</Button>
-          <Button variant="danger" onClick={() => setConfirm(true)}>{t('Delete')}</Button>
-        </div>
-        {confirm && (
-          <div className="confirm">
-            <p>
-              {s.file ? t('Delete this source and its document? This cannot be undone.') : t('Delete this source? This cannot be undone.')}
-              {s.projects.length > 0 && <> {tn(s.projects.length, 'Capsules in {n} project cite it: they keep their text but lose the citation.', 'Capsules in {n} projects cite it: they keep their text but lose the citation.')}</>}
-            </p>
-            <div className="row">
-              <Button size="sm" variant="danger-solid" disabled={busy}
-                onClick={() => run(async () => { await deleteSource(s.id); onClose(); }, t('Source deleted.'))}>{t('Delete')}</Button>
-              <Button size="sm" onClick={() => setConfirm(false)}>{t('Cancel')}</Button>
-            </div>
-          </div>
-        )}
-      </section>
     </div>
+    </>
   );
 }

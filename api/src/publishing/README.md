@@ -102,8 +102,9 @@ development forward `/a/` to the API.
 - **Everything on the page is escaped.** The text comes from core's Markdown tree (no node
   for HTML; links only http, https and mailto, marked `nofollow ugc`); chart data is in a
   JSON island with `<`, `>` and `&` escaped.
-- **A strict Content-Security-Policy on every page**: scripts, styles and pictures from the
-  site only, no inline script, no framing, no forms. Style attributes are allowed because
+- **A strict Content-Security-Policy on every page**: scripts, styles, fonts (the piece's
+  Newsreader, preloaded, lot 11) and pictures from the site only, no inline script, no
+  framing, no forms. Style attributes are allowed because
   the charts' tooltips use them. While developing (`READER_ASSETS=dev`, set by
   `npm run dev`), Vite's injected styles and socket are allowed too.
 - **Nothing reaches another site from a reader's browser**: pictures from other sites are

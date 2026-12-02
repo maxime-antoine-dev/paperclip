@@ -23,7 +23,10 @@ export type ChartTheme = {
   diverging: [string, string, string];
   text: string;
   faint: string;
+  /** Split lines behind the data. */
   grid: string;
+  /** Axis lines and ticks, which must be seen (3:1). */
+  axis: string;
   surface: string;
   font: string;
 };
@@ -211,8 +214,8 @@ class Drawer {
       name,
       nameLocation: 'end',
       nameTextStyle: { color: theme.faint, align: 'left', padding: [0, 0, 4, 0] },
-      axisLine: { lineStyle: { color: theme.grid } },
-      axisTick: { lineStyle: { color: theme.grid } },
+      axisLine: { lineStyle: { color: theme.axis } },
+      axisTick: { lineStyle: { color: theme.axis } },
       axisLabel: { color: theme.faint, hideOverlap: true },
       splitLine: { lineStyle: { color: theme.grid } },
     };
@@ -338,7 +341,7 @@ class Drawer {
     if (axisType === 'value' && [...xs.values()].every((x) => typeof x !== 'number' || Number.isInteger(x))) xAxis.minInterval = 1;
     if (axisType === 'category') {
       xAxis.data = keys.map((k) => label(xs.get(k) ?? null));
-      if (!this.opts.still) xAxis.axisTick = { alignWithLabel: true, lineStyle: { color: theme.grid } };
+      if (!this.opts.still) xAxis.axisTick = { alignWithLabel: true, lineStyle: { color: theme.axis } };
     } else {
       // The axis spans the data, also in a still picture (else years start from 0).
       xAxis.min = 'dataMin';

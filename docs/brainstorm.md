@@ -15,7 +15,7 @@ from the product owner, the others from the first brainstorm.
 ## How the lots depend on each other
 
 Build order: 10 in the middle of 2, then the rest of 2, then 3, then 8, then 4, then 9, then 5, then 6,
-then 7 (all done). "Leaves room for"
+then 7, then 11 (all done). "Leaves room for"
 means the lot must not close the door on a later one. It does not mean building it.
 
 | Lot | Needs | Leaves room for |
@@ -29,6 +29,7 @@ means the lot must not close the door on a later one. It does not mean building 
 | 5 Working together | 2 for source visibility, 9 for sharing articles | A commenter role and @mentions: comments keep their author and capsule. Email notifications: the activity is read from rows that keep who and when. Lot 7: presence and live events in a shared bus with several processes, quotas that follow a transferred project's `owner_id`, abuse limits for friend requests. Live co-editing: presence already says who is on which capsule. |
 | 6 Everyday comfort | 4 for the piece's language, 9 for the published page's words | More interface languages: one dictionary file each, checked by the same test. Undo across tabs: inverses are plain operations, computed by core. A read-only public board: the list and table views render without editing. |
 | 7 Public server | 9 for the pages it lets readers report, 5 for quotas that follow `owner_id` | More than one server: quotas, reports, suspensions and terms are rows, and the in-memory limits all go through one `RateLimiter`. An error-reporting service: every error goes through one logger. Emailing friend requests: the per-address mail limit is there. Per-account AI limits, should the server ever pay for AI. |
+| 11 Design pass | 1 to 10 | Tailwind: the tokens carry its names, so its theme file can replace `tokens.css`. Lot 13: one `SidePanel`, one `Menu`, one `Mark` to fix for the keyboard and screen readers. |
 
 ## Lot 1: Foundation (done)
 
@@ -221,6 +222,61 @@ replacing Better Auth (it would change how people sign in), a job queue (nothing
 before lot 3, whose queue lives in SQLite), splitting the board document into rows (CQRS
 does not need it under the 5 MB cap), rebuilding tables from events (only the board needs
 a log, and it has one), and Postgres (lot 7, with several servers).
+
+## Lot 11: The design pass (done)
+
+paperclip took the look of the design system the owner made with Claude Design ("paper on
+a desk"): its tokens (named like Tailwind v4's, but plain CSS), Instrument Sans and
+Newsreader served with the app, its components, and the screens it drew: the header, the
+board's toolbar, columns and cards, the capsule panel, Write mode, the library as a table,
+and the phone layouts, in light and dark. A test keeps raw colours, undefined variables
+and retired names out. What was verified is in [STATUS.md](../STATUS.md).
+
+Left out, with reasons: Tailwind itself, Write mode's formatting buttons and its phone bar,
+suggestions shown as a diff, the library's sort and paging, and a screen-by-screen pass on
+pages the design did not draw (sign-in, Friends, Settings, Admin).
+
+## The follow-ups, as lots (proposed)
+
+The follow-up lists in STATUS.md, sorted into lots on 2026-12-02. Lots 12 and 13 come
+before deploying on the owner's server; the others do not block it. Each item's reason is
+in its follow-up list.
+
+### Lot 12: Abuse limits (before deploying)
+
+- A limit on the bytes an account writes per hour (board ops, comments, sources, the
+  chat), and writes refused when the owner is well over the quota: today the op log and
+  comments grow without a check, and the quota is checked only when something new is
+  stored. `ProjectSync` retries a 429 and never drops an op.
+- Deleted projects count until the purge, with a "free this space now" for their owner.
+- Better Auth's rules for the MCP connector's authorize and register endpoints.
+- The terms enforced by the API (a 403 code) and not only by the web app, MCP included.
+- The quota and `MAX_USERS` checks made race-free in SQL.
+
+### Lot 13: Accessibility (before deploying)
+
+An audit with axe, the keyboard and a screen reader over the redrawn screens: moving a
+capsule or a block with the keyboard, a name on every icon button, focus back where it was
+when a panel closes, live regions for the sync state and errors.
+
+### Lot 14: Lighter builds
+
+Routes loaded on demand (the main chunk is 254 KB gzipped), what the service worker
+precaches, and a smaller API image (650 MB).
+
+### Lot 15: TypeORM 1
+
+TypeORM 1.1 and an `npm audit` pass; better-sqlite3 13 stays blocked until TypeORM
+supports it.
+
+### After deploying
+
+Lot 16 account export (documents in a zip, friends and comments), 17 more piece languages,
+18 email notifications, 19 roles (a commenter role, editors who share, comments of a
+deleted account), 20 charts and pages (the chart follow-ups of lots 8 and 9), 21 library
+intake (BibTeX and RIS, duplicates and tags in the import, the share target, dropping files
+on the library page), 22 a safe fetch for links, 23 a queue for long AI runs, 24 the
+server's messages in the interface's language.
 
 ## Decided
 
@@ -447,6 +503,23 @@ a log, and it has one), and Postgres (lot 7, with several servers).
     - **Admin needs a confirmed address, even without SMTP**: the operator signs in once
       with the link printed in the log. Otherwise whoever signed up first with the
       address would be admin.
+
+- **2026-12-02 and 03, the design pass (lot 11)**:
+  - **The design comes before the follow-ups, and both before deploying**: the owner's
+    call, with the design system and screens they made in Claude Design as the reference.
+  - **Tailwind stays out**: the tokens take its v4 names in plain CSS, so its theme file can
+    replace `tokens.css` one day without a rename; no component moves to utility classes.
+  - **The fonts are served by the app**, not by a font service: nothing reaches another
+    site from a reader's browser, the published page's CSP stays `'self'`, and the service
+    worker keeps them offline.
+  - **The library is a table**: the kind is a filter and a column, no longer a sidebar
+    and groups; the open source sits in a panel beside it, like a capsule on the board.
+  - **A panel's Edit and Delete go in its menu**, and a capsule's status and topic change
+    in place, in the panel's facts.
+  - **The AI's colour is plum and never the accent**: its button, suggestions, passes and
+    marks; "to check" is burnt orange with a flag.
+  - **The follow-ups become lots 12 to 24**: abuse limits (12) and accessibility (13) before
+    deploying; lighter builds (14) and TypeORM 1 (15) do not block it; 16 to 24 after.
 
 ## Open decisions
 

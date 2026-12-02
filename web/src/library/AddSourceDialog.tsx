@@ -60,7 +60,7 @@ function AddSourceBody({ onClose, library, initial, onAdded, onOpenExisting, exi
         <span className="field__label">{t('Document')}</span>
         {file ? (
           <div className="row">
-            <span className="pill"><Paperclip size={12} /> {file.name}</span>
+            <span className="tag"><Paperclip size={12} /> {file.name}</span>
             <Button size="sm" variant="ghost" onClick={() => setFile(null)}><X size={14} /> {t('Remove')}</Button>
           </div>
         ) : (

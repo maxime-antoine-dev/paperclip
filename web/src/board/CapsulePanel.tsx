@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { CalendarDays, ChartColumn, ImagePlus, X } from 'lucide-react';
+import { CalendarDays, ChartColumn, ChevronDown, ImagePlus, MoreHorizontal, Pencil, Trash2, X } from 'lucide-react';
 import { KINDS, STATUSES, newId, type Board, type Capsule, type CapsuleFields } from '@paperclip/core/model';
 import type { Op } from '@paperclip/core/ops';
 import { writingOf } from '@paperclip/core/writing';
@@ -10,7 +10,7 @@ import { client, unwrap, formBody, errorText } from '../server/client.ts';
 import { imageUrl } from '../lib/sync.ts';
 import { capsuleDate, when } from '../lib/format.ts';
 import { t } from '../lib/i18n.ts';
-import { Button, Field, IconButton, KindBadge, StatusSwatch, useToast } from '../components/ui.tsx';
+import { Button, Field, IconButton, KindBadge, Menu, MenuItem, StatusSwatch, useToast, Mark } from '../components/ui.tsx';
 import type { LibrarySource } from '@paperclip/core/sources';
 import { documentUrl, type AnySource } from '../server/library.ts';
 import { DocumentLink, SourceKindTag, SourceLine, isImageFile } from '../library/SourceBits.tsx';
@@ -52,7 +52,7 @@ export function CapsulePanel(props: Props) {
     ref.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || document.body.classList.contains('is-dragging')) return;
-      if (document.querySelector('dialog[open]')) return;
+      if (document.querySelector('dialog[open], .menu__list')) return;
       if (state.mode === 'edit') setState({ mode: 'view', id: state.id });
       else setState(null);
     };
@@ -80,7 +80,6 @@ function View({ c, board, projectId, share, canEdit, dispatch, setState, sources
   const via: Via = library.some((s) => s.id === c.sourceId) ? null : { projectId, share };
   const canChart = !c.chart && canEdit && (c.type === 'figure' || c.type === 'external' || isDataSource(cited));
   const [uploading, setUploading] = useState(false);
-  const kind = KINDS.find((k) => k.id === c.type);
   const status = STATUSES.find((s) => s.id === c.status);
   const topic = board.topics.find((t) => t.id === c.topic);
   const img = c.image ? imageUrl(c.image, projectId, share) : null;
@@ -99,30 +98,71 @@ function View({ c, board, projectId, share, canEdit, dispatch, setState, sources
     }
   }
 
+  const added = t('{name}, {when}', {
+    name: c.origin.kind === 'ai' ? t('{name} (AI)', { name: c.origin.name }) : c.origin.name, when: when(c.createdAt),
+  });
+
   return (
-    <div className="panel__inner">
-      <div className="panel__top">
-        <span className="panel__kind"><KindBadge kind={c.type} /> {kind && t(kind.label)}</span>
-        <IconButton label={t('Close')} onClick={() => setState(null)}><X size={18} /></IconButton>
-      </div>
-      <h2 className="panel__title" tabIndex={-1} data-autofocus>{c.title}</h2>
-      <p className="panel__meta">
-        {t('{status} · in “{topic}” · added by {name}, {when}', {
-          status: status ? t(status.label) : '', topic: topic?.title ?? t('Unsorted'),
-          name: c.origin.kind === 'ai' ? t('{name} (AI)', { name: c.origin.name }) : c.origin.name, when: when(c.createdAt),
-        })}
-        {c.optional ? ` · ${t('optional')}` : ''}
-      </p>
-      {(c.date || c.tags?.length) && (
-        <p className="panel__tags">
-          {c.date && <span className="date-tag"><CalendarDays size={13} aria-hidden="true" /> {capsuleDate(c.date)}</span>}
-          {c.tags?.map((tag) => <span key={tag} className="tag">#{tag}</span>)}
-        </p>
+    <>
+    <div className="panel__head">
+      <KindBadge kind={c.type} label />
+      <span className="grow" />
+      {canEdit && (
+        <Menu label={t('More')} icon={<MoreHorizontal size={18} />}>
+          {(close) => (
+            <>
+              <MenuItem onClick={() => { close(); setState({ mode: 'edit', id: c.id }); }}><Pencil size={16} /> {t('Edit')}</MenuItem>
+              <MenuItem danger onClick={() => { close(); setConfirmDelete(true); }}><Trash2 size={16} /> {t('Delete')}</MenuItem>
+            </>
+          )}
+        </Menu>
       )}
+      <IconButton label={t('Close')} onClick={() => setState(null)}><X size={18} /></IconButton>
+    </div>
+    <div className="panel__inner">
+      <h2 className="panel__title" tabIndex={-1} data-autofocus>{c.title}</h2>
+      {confirmDelete && (
+        <div className="confirm" role="alert">
+          <p>{t('Delete this capsule? It goes to the trash of this project, where it can be restored.')}</p>
+          <div className="row">
+            <Button size="sm" variant="danger-solid" onClick={() => { setState(null); change({ op: 'deleteCapsule', id: c.id }); toast(t('Moved to the trash.')); }}>{t('Delete')}</Button>
+            <Button size="sm" onClick={() => setConfirmDelete(false)}>{t('Cancel')}</Button>
+          </div>
+        </div>
+      )}
+      <dl className="facts facts--capsule">
+        <dt>{canEdit ? <label htmlFor="v-status">{t('Status')}</label> : t('Status')}</dt>
+        <dd>
+          {canEdit ? (
+            <span className="pick pick--status" title={status ? t(status.help) : undefined}>
+              <StatusSwatch status={c.status} />
+              <select id="v-status" value={c.status} onChange={(e) => change({ op: 'updateCapsule', id: c.id, patch: { status: e.target.value as Capsule['status'] } })}>
+                {STATUSES.map((s) => <option key={s.id} value={s.id}>{t(s.label)}</option>)}
+              </select>
+              <ChevronDown size={14} aria-hidden="true" />
+            </span>
+          ) : <span className="pick pick--status"><StatusSwatch status={c.status} /> {status ? t(status.label) : ''}</span>}
+        </dd>
+        <dt>{canEdit ? <label htmlFor="v-topic">{t('Topic')}</label> : t('Topic')}</dt>
+        <dd>
+          {canEdit ? (
+            <span className="pick">
+              <select id="v-topic" value={c.topic} onChange={(e) => change({ op: 'moveCapsule', id: c.id, topic: e.target.value, before: null })}>
+                {board.topics.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+              </select>
+              <ChevronDown size={14} aria-hidden="true" />
+            </span>
+          ) : (topic?.title ?? t('Unsorted'))}
+        </dd>
+        {c.date && <><dt>{t('Date')}</dt><dd><span className="date-tag"><CalendarDays size={13} aria-hidden="true" /> {capsuleDate(c.date)}</span></dd></>}
+        {c.tags?.length ? <><dt>{t('Tags')}</dt><dd className="panel__tags">{c.tags.map((tag) => <span key={tag} className="tag">#{tag}</span>)}</dd></> : null}
+        <dt>{t('Added by')}</dt>
+        <dd>{added}{c.optional ? ` · ${t('optional')}` : ''}</dd>
+      </dl>
 
       {c.aiRequest === 'waiting' && (
         <div className="callout callout--ai">
-          <span className="mark mark--ai" />
+          <Mark kind="ai" bare />
           <div>
             <p>{t('Waiting for AI help. Nothing answers these requests yet: ask your AI about it in the chat.')}</p>
             {canEdit && <Button size="sm" onClick={() => change({ op: 'updateCapsule', id: c.id, patch: { aiRequest: null } })}>{t('Withdraw the request')}</Button>}
@@ -131,31 +171,9 @@ function View({ c, board, projectId, share, canEdit, dispatch, setState, sources
       )}
       {c.check && (
         <div className="callout callout--check">
-          <span className="mark mark--check">!</span>
+          <Mark kind="check" bare />
           <p><strong>{t('To check:')} </strong>{c.check}</p>
         </div>
-      )}
-
-      <section>
-        <h3>{t('Status')}</h3>
-        <div className="seg" role="group" aria-label={t('Status')}>
-          {STATUSES.map((s) => (
-            <button key={s.id} type="button" aria-pressed={c.status === s.id} title={t(s.help)} disabled={!canEdit}
-              onClick={() => change({ op: 'updateCapsule', id: c.id, patch: { status: s.id } })}>
-              <StatusSwatch status={s.id} /> {t(s.label)}
-            </button>
-          ))}
-        </div>
-      </section>
-
-      {canEdit && (
-        <section>
-          <h3><label htmlFor="v-topic">{t('Topic')}</label></h3>
-          <select id="v-topic" className="input" value={c.topic}
-            onChange={(e) => change({ op: 'moveCapsule', id: c.id, topic: e.target.value, before: null })}>
-            {board.topics.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
-          </select>
-        </section>
       )}
 
       <section>
@@ -206,24 +224,6 @@ function View({ c, board, projectId, share, canEdit, dispatch, setState, sources
         </section>
       )}
 
-      {canEdit && (
-        <section>
-          <div className="row">
-            <Button onClick={() => setState({ mode: 'edit', id: c.id })}>{t('Edit')}</Button>
-            <Button variant="danger" onClick={() => setConfirmDelete(true)}>{t('Delete')}</Button>
-          </div>
-          {confirmDelete && (
-            <div className="confirm">
-              <p>{t('Delete this capsule? It goes to the trash of this project, where it can be restored.')}</p>
-              <div className="row">
-                <Button size="sm" variant="danger-solid" onClick={() => { setState(null); change({ op: 'deleteCapsule', id: c.id }); toast(t('Moved to the trash.')); }}>{t('Delete')}</Button>
-                <Button size="sm" onClick={() => setConfirmDelete(false)}>{t('Cancel')}</Button>
-              </div>
-            </div>
-          )}
-        </section>
-      )}
-
       <CapsuleComments projectId={projectId} share={share} capsuleId={c.id} canComment={canEdit && signedIn} meId={meId} owner={owner} />
 
       {c.history.length > 0 && (
@@ -241,6 +241,7 @@ function View({ c, board, projectId, share, canEdit, dispatch, setState, sources
         </section>
       )}
     </div>
+    </>
   );
 }
 
@@ -293,11 +294,12 @@ function Form({ c, state, board, projectId, dispatch, setState, sources, library
   }
 
   return (
+    <>
+    <div className="panel__head">
+      <h2 className="panel__heading">{editing ? t('Edit capsule') : t('New capsule')}</h2>
+      <IconButton label={t('Cancel')} onClick={cancel}><X size={18} /></IconButton>
+    </div>
     <form className="panel__inner form" onSubmit={submit} noValidate>
-      <div className="panel__top">
-        <span className="panel__kind">{editing ? t('Edit capsule') : t('New capsule')}</span>
-        <IconButton label={t('Cancel')} onClick={cancel}><X size={18} /></IconButton>
-      </div>
       <Field label={t('Title')} htmlFor="f-title">
         <input id="f-title" data-autofocus value={v.title} maxLength={160} required onChange={(e) => set('title', e.target.value)}
           placeholder={t('Short and specific, e.g. “Hou Yifan quits the women’s cycle”')} />
@@ -367,6 +369,7 @@ function Form({ c, state, board, projectId, dispatch, setState, sources, library
         <Button onClick={cancel}>{t('Cancel')}</Button>
       </div>
     </form>
+    </>
   );
 }
 

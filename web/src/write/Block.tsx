@@ -8,7 +8,7 @@ import { parseMarkdown, plainText } from '@paperclip/core/markdown';
 import { LIMITS, KINDS, newId, type Board } from '@paperclip/core/model';
 import type { Op } from '@paperclip/core/ops';
 import type { PieceBlock } from '@paperclip/core/writing';
-import { Button, IconButton, KindBadge, Menu, MenuItem, useToast } from '../components/ui.tsx';
+import { Avatar, Button, IconButton, KindBadge, Mark, Menu, MenuItem, useToast } from '../components/ui.tsx';
 import { CitedChart } from '../charts/CitedChart.tsx';
 import { t, tn } from '../lib/i18n.ts';
 import type { Via } from '../charts/dataset.ts';
@@ -16,7 +16,7 @@ import { imageUrl } from '../lib/sync.ts';
 import type { AnySource } from '../server/library.ts';
 import { MarkdownBlocks, MarkdownLine } from './Markdown.tsx';
 import { CAPSULE_DRAG, moveBy } from './moves.ts';
-import { hereLabel, initials, useCapsuleMarks } from '../board/marks.ts';
+import { hereLabel, useCapsuleMarks } from '../board/marks.ts';
 
 export type Suggestion = { kind: 'text' | 'check'; value: string; by: string };
 export type PromptChoice = { id: string; name: string; help: string; answers: 'text' | 'check' | 'chat' };
@@ -119,13 +119,13 @@ export function Block({ block, board, notes, projectId, share, canEdit, dispatch
         <div className="block__label">
           <KindBadge kind={c.type} />
           <button type="button" className="block__title" onClick={onOpen} title={t('Open “{title}”', { title: c.title })}>{c.title}</button>
-          {c.check && <span className="mark mark--check" title={t('To check: {check}', { check: c.check })}>!</span>}
+          {c.check && <Mark kind="check" bare title={t('To check: {check}', { check: c.check })} />}
           {comments > 0 && (
             <button type="button" className="block__comments" onClick={onOpen} title={tn(comments, '{n} open comment: open the capsule', '{n} open comments: open the capsule')}>
               <MessageSquare size={13} /> {comments}
             </button>
           )}
-          {here.length > 0 && <span className="capsule__here" title={hereLabel(here)}>{here.map(initials).join(' ')}</span>}
+          {here.length > 0 && <span className="avatars block__here" title={hereLabel(here)}>{here.slice(0, 3).map((n) => <Avatar key={n} name={n} size={18} />)}</span>}
           <span className="block__words">{block.words ? tn(block.words, '{n} word', '{n} words') : ''}</span>
         </div>
 
@@ -237,7 +237,7 @@ function TextEditor({ capsuleId, text, editor, reset, dispatch, placeholder }: {
 
   return (
     <textarea ref={editor} className="block__text block__input" value={draft} placeholder={placeholder} maxLength={LIMITS.text.text}
-      aria-label={t('The text of this block')} rows={2} spellCheck
+      aria-label={t('The text of this block')} rows={draft || placeholder.length < 70 ? 1 : 2} spellCheck
       onFocus={() => { focused.current = true; }}
       onBlur={() => {
         focused.current = false;

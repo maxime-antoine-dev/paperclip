@@ -4,14 +4,14 @@ import {
   createContext, useCallback, useContext, useEffect, useId, useRef, useState,
   type ButtonHTMLAttributes, type ReactNode,
 } from 'react';
-import { X } from 'lucide-react';
+import { CircleHelp, EyeOff, Flag, Sparkles, X } from 'lucide-react';
 import { KindIcon, StatusIcon } from './icons.tsx';
-import { KINDS, type KindId, type StatusId } from '@paperclip/core/model';
+import { KINDS, STATUSES, type KindId, type StatusId } from '@paperclip/core/model';
 import { t } from '../lib/i18n.ts';
 
-type Variant = 'default' | 'primary' | 'ghost' | 'danger' | 'danger-solid';
+type Variant = 'default' | 'primary' | 'ghost' | 'danger' | 'danger-solid' | 'ai';
 
-export function Button({ variant = 'default', size, className, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: 'sm' }) {
+export function Button({ variant = 'default', size, className, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: 'sm' | 'lg' }) {
   const cls = ['btn', variant !== 'default' && `btn--${variant}`, size && `btn--${size}`, className].filter(Boolean).join(' ');
   return <button type="button" {...rest} className={cls} />;
 }
@@ -34,22 +34,55 @@ export function Field({ label, hint, children, htmlFor }: { label: string; hint?
   );
 }
 
-export function Avatar({ name, email, size = 28 }: { name: string; email?: string; size?: number }) {
+/** One of the six person colours, the same for a name everywhere. */
+export function personOf(key: string): number {
+  let h = 0;
+  for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) % 9973;
+  return (h % 6) + 1;
+}
+
+export function Avatar({ name, email, size = 24, me }: { name: string; email?: string; size?: number; me?: boolean }) {
   const src = (name || email || '?').trim();
   const parts = src.split(/[\s@._-]+/).filter(Boolean);
   const text = ((parts[0]?.[0] ?? '?') + (parts[1]?.[0] ?? '')).toUpperCase();
-  let h = 0;
-  for (const ch of src) h = (h * 31 + ch.charCodeAt(0)) % 360;
-  return <span className="avatar" style={{ width: size, height: size, ['--avatar-hue' as string]: h }} aria-hidden="true">{text}</span>;
+  return (
+    <span className={`avatar${me ? ' avatar--me' : ''}`} data-person={me ? undefined : personOf(src.toLowerCase())} aria-hidden="true"
+      style={{ width: size, height: size, fontSize: Math.max(10, Math.round(size * 0.42)) }}>{text}</span>
+  );
 }
 
-export function KindBadge({ kind }: { kind: KindId }) {
-  const group = KINDS.find((k) => k.id === kind)?.group ?? 'material';
-  return <span className={`kind kind--${group}`}><KindIcon kind={kind} /></span>;
+/** Whose work a capsule is, by fill. With `label`, its name beside the symbol (cards, panel). */
+export function KindBadge({ kind, label }: { kind: KindId; label?: boolean }) {
+  const k = KINDS.find((x) => x.id === kind);
+  const group = k?.group ?? 'material';
+  if (!label) return <span className={`kind kind--${group}`}><KindIcon kind={kind} /></span>;
+  return <span className={`kind kind--label kind--${group}`}><KindIcon kind={kind} />{k ? t(k.label) : ''}</span>;
 }
 
 export function StatusSwatch({ status }: { status: StatusId }) {
   return <span className="swatch" data-status={status}><StatusIcon status={status} /></span>;
+}
+
+/** A status with its glyph and its word. */
+export function StatusChip({ status }: { status: StatusId }) {
+  const s = STATUSES.find((x) => x.id === status);
+  return <span className="status" data-status={status}><StatusIcon status={status} />{s ? t(s.label) : ''}</span>;
+}
+
+const MARK_ICON = { ai: Sparkles, check: Flag, unsure: CircleHelp, hidden: EyeOff } as const;
+
+/**
+ * A marker: what an AI made, what is still to check, a guess, what friends cannot see. Its
+ * icon always, its word as `children` unless the text beside it says it already (`bare`).
+ */
+export function Mark({ kind, children, bare, title }: { kind: keyof typeof MARK_ICON; children?: ReactNode; bare?: boolean; title?: string }) {
+  const Icon = MARK_ICON[kind];
+  return (
+    <span className={`mark mark--${kind}${bare ? ' mark--bare' : ''}`} title={title}
+      {...(children ? {} : title ? { role: 'img', 'aria-label': title } : { 'aria-hidden': true })}>
+      <Icon size={12} />{children}
+    </span>
+  );
 }
 
 /** A modal on desktop (`wide`, or `full` for a work space), a full-screen sheet on phones. Closes on Escape and on the backdrop. */
@@ -79,10 +112,39 @@ export function Dialog({ open, onClose, title, children, wide, full }: { open: b
   );
 }
 
-/** A button that opens a small list of actions. */
-/** A menu behind a button: an icon alone, or with `text` beside it (hidden on phones). */
-export function Menu({ label, icon, children, align = 'end', text, disabled }: {
-  label: string; icon: ReactNode; children: (close: () => void) => ReactNode; align?: 'start' | 'end'; text?: string; disabled?: boolean;
+/**
+ * A side panel (lot 11): beside the page on a desktop, over it on a tablet, a bottom sheet on
+ * a phone (with a scrim). Escape closes it, unless a dialog is open above it.
+ */
+export function SidePanel({ title, onClose, children, className }: { title: string; onClose: () => void; children: ReactNode; className?: string }) {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    ref.current?.querySelector<HTMLElement>('[data-autofocus], input, select, textarea, button:not(.panel__close)')?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('dialog[open], .menu__list')) onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <>
+      <div className="panel-backdrop" onClick={onClose} aria-hidden="true" />
+      <aside className={['panel', className].filter(Boolean).join(' ')} ref={ref} aria-label={title}>
+        <div className="panel__head">
+          <h2 className="panel__heading">{title}</h2>
+          <IconButton className="panel__close" label={t('Close')} onClick={onClose}><X size={18} /></IconButton>
+        </div>
+        <div className="panel__inner">{children}</div>
+      </aside>
+    </>
+  );
+}
+
+/**
+ * A menu behind a button: an icon alone, an icon with `text` beside it (hidden on phones), or
+ * any `button` content (a breadcrumb's title), which then names the button.
+ */
+export function Menu({ label, icon, children, align = 'end', text, disabled, button, variant }: {
+  label: string; icon?: ReactNode; children: (close: () => void) => ReactNode; align?: 'start' | 'end'; text?: string; disabled?: boolean;
+  button?: ReactNode; variant?: Variant;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -94,11 +156,14 @@ export function Menu({ label, icon, children, align = 'end', text, disabled }: {
     document.addEventListener('keydown', onKey);
     return () => { document.removeEventListener('pointerdown', onDown); document.removeEventListener('keydown', onKey); };
   }, [open]);
+  const toggle = () => setOpen((o) => !o);
   return (
     <div className="menu" ref={ref}>
-      {text
-        ? <Button aria-label={label} aria-expanded={open} aria-haspopup="menu" title={label} disabled={disabled} onClick={() => setOpen((o) => !o)}>{icon} <span className="hide-sm">{text}</span></Button>
-        : <IconButton label={label} aria-expanded={open} aria-haspopup="menu" disabled={disabled} onClick={() => setOpen((o) => !o)}>{icon}</IconButton>}
+      {button
+        ? <button type="button" className="menu__trigger" title={label} aria-expanded={open} aria-haspopup="menu" disabled={disabled} onClick={toggle}>{button}</button>
+        : text
+          ? <Button variant={variant} aria-label={label} aria-expanded={open} aria-haspopup="menu" title={label} disabled={disabled} onClick={toggle}>{icon} <span className="hide-sm">{text}</span></Button>
+          : <IconButton label={label} aria-expanded={open} aria-haspopup="menu" disabled={disabled} onClick={toggle}>{icon}</IconButton>}
       {open && <div className={`menu__list menu__list--${align}`} role="menu">{children(() => setOpen(false))}</div>}
     </div>
   );

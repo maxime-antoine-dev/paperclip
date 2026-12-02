@@ -14,7 +14,6 @@ export const board: Readonly<Record<string, string>> = {
   'What this topic covers (optional)': 'Ce que couvre ce thème (facultatif)',
   'Save': 'Enregistrer',
   'Cancel': 'Annuler',
-  'New capsule in {topic}': 'Nouvelle capsule dans {topic}',
   'Options for {topic}': 'Options pour {topic}',
   'Rename': 'Renommer',
   'Add documents': 'Ajouter des documents',
@@ -22,7 +21,6 @@ export const board: Readonly<Record<string, string>> = {
   'Move later': 'Déplacer après',
   'Empty it to delete it': 'Videz-le pour le supprimer',
   'Delete topic': 'Supprimer le thème',
-  'Nothing to sort. Drop files or links here.': 'Rien à trier. Déposez des fichiers ou des liens ici.',
   'Nothing to sort.': 'Rien à trier.',
   'Drop capsules, files or links here.': 'Déposez ici des capsules, des fichiers ou des liens.',
   'Empty.': 'Vide.',
@@ -36,7 +34,6 @@ export const board: Readonly<Record<string, string>> = {
   // board/CapsulePanel.tsx
   'New capsule': 'Nouvelle capsule',
   'Close': 'Fermer',
-  '{status} · in “{topic}” · added by {name}, {when}': '{status} · dans « {topic} » · ajoutée par {name} {when}',
   'Unsorted': 'À trier',
   'Waiting for AI help. Nothing answers these requests yet: ask your AI about it in the chat.': 'En attente d’aide de l’IA. Rien ne traite encore ces demandes\u00a0: interrogez votre IA dans la discussion.',
   'Withdraw the request': 'Retirer la demande',
@@ -199,4 +196,10 @@ export const board: Readonly<Record<string, string>> = {
   'Cannot redo: {reason}': 'Impossible de rétablir : {reason}',
   'Your changes were not saved: {reason}': 'Vos modifications n’ont pas été enregistrées : {reason}',
   'Not saved: {reason}': 'Non enregistré : {reason}',
+  // Lot 11: the design pass.
+  'Drop files or links here.': 'Déposez des fichiers ou des liens ici.',
+  'They become sources and capsules.': 'Ils deviennent des sources et des capsules.',
+  'More': 'Plus d’actions',
+  'Added by': 'Ajoutée par',
+  '{name}, {when}': '{name}, {when}',
 };

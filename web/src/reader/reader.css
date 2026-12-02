@@ -6,20 +6,21 @@
 @import '../styles/base.css';
 @import '../styles/charts.css';
 
-.reader-page { background: var(--color-bg); }
-.reader { max-width: calc(var(--measure) + 2 * var(--space-5)); margin: 0 auto; padding: var(--space-6) var(--space-5) var(--space-6); }
+.reader-page { background: var(--color-canvas); }
+.reader { max-width: calc(var(--size-measure-read) + 2 * var(--space-6)); margin: 0 auto; padding: var(--space-16) var(--space-6) var(--space-12); }
 
-.piece--published { font-family: var(--font-serif); font-size: var(--text-read); line-height: 1.7; color: var(--color-text); }
-.piece--published a { color: var(--color-accent); text-underline-offset: 2px; }
-.piece--published .piece__title { font-size: var(--text-title); line-height: 1.2; margin-bottom: var(--space-2); }
-.reader__head { margin-bottom: var(--space-6); }
-.reader__meta { font-family: var(--font-sans); font-size: var(--text-sm); color: var(--color-muted); }
+/* The piece reads like a piece: Newsreader, a measure of 66 characters. */
+.piece--published { font-family: var(--font-serif); font-size: var(--text-read-body); line-height: var(--text-read-body--line-height); color: var(--color-ink); }
+.piece--published a { color: var(--color-accent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.piece--published .piece__title { font-size: var(--text-read-title); line-height: var(--text-read-title--line-height); font-weight: 500; letter-spacing: -0.02em; margin-bottom: var(--space-4); }
+.reader__head { margin-bottom: var(--space-12); }
+.reader__meta { font-family: var(--font-sans); font-size: var(--text-sm); line-height: var(--text-sm--line-height); color: var(--color-ink-muted); }
 
-.piece--published .piece__section { margin-bottom: var(--space-6); }
-.piece--published h2 { font-size: var(--text-xl); margin: var(--space-6) 0 var(--space-3); }
+.piece--published .piece__section { margin-bottom: var(--space-8); }
+.piece--published h2 { font-size: var(--text-draft-section); line-height: var(--text-draft-section--line-height); font-weight: 500; letter-spacing: -0.01em; margin: var(--space-12) 0 var(--space-4); }
 .piece--published h3 { font-size: var(--text-lg); margin: var(--space-4) 0 var(--space-2); }
 .piece--published p, .piece--published ul, .piece--published ol, .piece--published blockquote { margin: 0 0 var(--space-3); }
-.piece--published blockquote { padding-left: var(--space-4); border-left: 3px solid var(--color-border-strong); color: var(--color-muted); }
+.piece--published blockquote { padding-left: var(--space-4); border-left: 3px solid var(--color-line-strong); color: var(--color-ink-muted); }
 .piece--published blockquote p { margin: 0; }
 
 .block--readout { padding-left: var(--space-4); border-left: 3px solid var(--color-accent); }
@@ -27,33 +28,33 @@
 
 .note-call { font-family: var(--font-sans); font-size: 0.7em; line-height: 0; margin-left: 1px; }
 .note-call a { text-decoration: none; }
-.cite-mark { color: var(--color-muted); }
+.cite-mark { color: var(--color-ink-muted); }
 .note-back { font-family: var(--font-sans); text-decoration: none; }
-:target { scroll-margin-top: var(--space-6); }
+:target { scroll-margin-top: var(--space-8); }
 li:target { background: var(--color-accent-soft); border-radius: var(--radius-sm); }
 
 /* Figures */
-.piece--published figure { margin: var(--space-5) 0; font-family: var(--font-sans); font-size: var(--text-md); line-height: 1.5; }
+.piece--published figure { margin: var(--space-6) 0; font-family: var(--font-sans); font-size: var(--text-md); line-height: 1.5; }
 .piece--published .chart__canvas { height: 380px; }
 .chart__still { display: block; width: 100%; height: auto; border-radius: var(--radius-sm); background: var(--color-surface); }
 .figure img { display: block; max-width: 100%; max-height: 640px; margin: 0 auto; border-radius: var(--radius-sm); }
-.figure figcaption, .piece--published .chart__caption { margin-top: var(--space-1); font-size: var(--text-xs); color: var(--color-muted); text-align: center; }
-.figure-missing { font-family: var(--font-sans); font-size: var(--text-sm); color: var(--color-faint); font-style: italic; }
+.figure figcaption, .piece--published .chart__caption { margin-top: var(--space-2); font: 400 var(--text-draft-note)/var(--text-draft-note--line-height) var(--font-serif); color: var(--color-ink-muted); }
+.figure-missing { font-family: var(--font-sans); font-size: var(--text-sm); color: var(--color-ink-faint); font-style: italic; }
 
 /* The end: notes, references, annex */
-.piece--published .piece__end { margin-top: var(--space-6); font-size: var(--text-sm); line-height: 1.6; }
-.piece--published .piece__end h2 { font-size: var(--text-lg); margin: 0 0 var(--space-2); }
-.piece--published .piece__end ol { padding-left: var(--space-5); }
+.piece--published .piece__end { margin-top: var(--space-12); font-size: var(--text-draft-note); line-height: var(--text-draft-note--line-height); color: var(--color-ink-muted); }
+.piece--published .piece__end h2 { font: 600 var(--text-sm)/var(--text-sm--line-height) var(--font-sans); color: var(--color-ink); margin: 0 0 var(--space-3); }
+.piece--published .piece__end ol { padding-left: var(--space-6); }
 .piece--published .piece__refs { list-style: none; padding-left: 0; }
-.piece--published .piece__refs li { padding-left: var(--space-5); text-indent: calc(-1 * var(--space-5)); margin-bottom: var(--space-1); }
+.piece--published .piece__refs li { padding-left: var(--space-6); text-indent: calc(-1 * var(--space-6)); margin-bottom: var(--space-1); }
 
-.reader__foot { margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--color-border); font-size: var(--text-xs); color: var(--color-faint); }
+.reader__foot { margin-top: var(--space-8); padding-top: var(--space-4); border-top: 1px solid var(--color-line); font-size: var(--text-xs); color: var(--color-ink-faint); }
 .reader__foot a { color: inherit; }
 
 @media (max-width: 600px) {
-  .reader { padding: var(--space-5) var(--space-4); }
-  .piece--published { font-size: var(--text-lg); }
-  .piece--published .piece__title { font-size: var(--text-2xl); }
+  .reader { padding: var(--space-8) var(--space-4); }
+  .piece--published { font-size: var(--text-draft-body); line-height: var(--text-draft-body--line-height); }
+  .piece--published .piece__title { font-size: calc(var(--text-draft-title) - 2px); line-height: 40px; }
   .piece--published .chart__canvas { height: 300px; }
 }
 

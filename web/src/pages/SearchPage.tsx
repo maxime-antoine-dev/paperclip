@@ -3,7 +3,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { ArrowLeft, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { KINDS } from '@paperclip/core/model';
 import { AppHeader } from '../components/AppHeader.tsx';
 import { KindBadge, Spinner, StatusSwatch } from '../components/ui.tsx';
@@ -36,11 +36,9 @@ export function SearchPage() {
 
   return (
     <>
-      <AppHeader>
-        <Link to="/" className="icon-btn back-link" aria-label={t('All projects')}><ArrowLeft size={18} /></Link>
-        <h1 className="project-title">{t('Search')}</h1>
-      </AppHeader>
+      <AppHeader />
       <main className="page page--narrow page--search">
+        <div className="page__head"><h1>{t('Search')}</h1></div>
         <form className="search-form" onSubmit={submit} role="search">
           <label className="search grow">
             <Search size={16} aria-hidden="true" />

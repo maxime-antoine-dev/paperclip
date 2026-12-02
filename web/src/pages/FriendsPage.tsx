@@ -4,7 +4,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
-import { ArrowLeft, BookOpen, Check, Globe, UserPlus, Users, X } from 'lucide-react';
+import { BookOpen, Check, Globe, UserPlus, Users, X } from 'lucide-react';
 import { AppHeader } from '../components/AppHeader.tsx';
 import { Avatar, Button, Field, IconButton, Spinner, useToast } from '../components/ui.tsx';
 import { ago } from '../lib/format.ts';
@@ -48,11 +48,9 @@ export function FriendsPage() {
   const data = friends.data;
   return (
     <>
-      <AppHeader>
-        <Link to="/" className="icon-btn back-link" aria-label={t('All projects')}><ArrowLeft size={18} /></Link>
-        <h1 className="project-title">{t('Friends')}</h1>
-      </AppHeader>
+      <AppHeader />
       <main className="page page--narrow friends">
+        <div className="page__head"><h1>{t('Friends')}</h1></div>
         {!data ? (
           friends.error ? <p className="form-error">{errorText(friends.error)}</p> : <div className="center"><Spinner label={t('Loading')} /></div>
         ) : (

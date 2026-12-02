@@ -1,14 +1,14 @@
 // The writing settings of a project (lot 4): its preset (how the piece is laid out and
 // exported), how sources are cited, the style the AI writes in, and a target length. They
-// are part of the board, so they sync and travel in an export.
+// are part of the board, so they sync and travel in an export. Beside the page since lot 11.
 
 import { useEffect, useState, type FormEvent } from 'react';
 import type { Op } from '@paperclip/core/ops';
 import { CITATION_STYLES, PIECE_LANGS, PRESETS, WRITING_LIMITS, presetOf, type CitationStyle, type PieceLang, type PresetId, type Writing } from '@paperclip/core/writing';
 import { t } from '../lib/i18n.ts';
-import { Button, Dialog, Field } from '../components/ui.tsx';
+import { Button, Field, SidePanel } from '../components/ui.tsx';
 
-export function WritingSettingsDialog({ open, onClose, writing, dispatch }: {
+export function WritingSettingsPanel({ open, onClose, writing, dispatch }: {
   open: boolean; onClose: () => void; writing: Writing; dispatch: (op: Op) => string | null;
 }) {
   const [preset, setPreset] = useState<PresetId>(presetOf(writing.preset).id);
@@ -38,8 +38,9 @@ export function WritingSettingsDialog({ open, onClose, writing, dispatch }: {
     onClose();
   }
 
+  if (!open) return null;
   return (
-    <Dialog open={open} onClose={onClose} title={t('Writing settings')} wide>
+    <SidePanel title={t('Writing settings')} onClose={onClose} className="panel--settings">
       <form className="form" onSubmit={save}>
         <fieldset className="choices">
           <legend>{t('What you are writing')}</legend>
@@ -74,11 +75,11 @@ export function WritingSettingsDialog({ open, onClose, writing, dispatch }: {
           <input id="ws-length" type="number" inputMode="numeric" min={1} max={WRITING_LIMITS.length} step={1} value={length} onChange={(e) => setLength(e.target.value)} />
         </Field>
         {error && <p className="form-error" role="alert">{error}</p>}
-        <div className="row row--end">
+        <div className="row row--end panel__foot">
           <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button type="submit" variant="primary">{t('Save')}</Button>
         </div>
       </form>
-    </Dialog>
+    </SidePanel>
   );
 }
