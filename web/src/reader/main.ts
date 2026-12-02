@@ -8,6 +8,7 @@ import './reader.css';
 import { drawChart } from '@paperclip/core/chart-option';
 import type { Chart } from '@paperclip/core/charts';
 import type { Table } from '@paperclip/core/data';
+import { pieceTerms } from '@paperclip/core/writing';
 import { loadEcharts, type EchartsInstance } from '../charts/echarts.ts';
 import { chartTheme, subscribe } from '../charts/theme.ts';
 
@@ -33,7 +34,8 @@ async function draw(figure: HTMLElement): Promise<void> {
     const canvas = document.createElement('div');
     canvas.className = 'chart__canvas';
     canvas.setAttribute('role', 'img');
-    canvas.setAttribute('aria-label', still?.alt || data.chart.title || 'Chart');
+    // In the piece's language (lot 6), which the page states, not the reader's interface.
+    canvas.setAttribute('aria-label', still?.alt || data.chart.title || pieceTerms(document.documentElement.lang).chart);
     box.append(canvas);
     const instance = echarts.init(canvas, null, { renderer: 'svg' });
     instance.setOption(out.option, true);

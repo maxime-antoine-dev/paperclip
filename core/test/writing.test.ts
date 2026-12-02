@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyOp, type Op } from '../src/ops.ts';
 import { emptyBoard, type Actor, type Board } from '../src/model.ts';
-import { assemblePiece, cleanWriting, defaultWriting, noteText, PRESETS, referenceEntry, writingOf, type CiteSource } from '../src/writing.ts';
+import { assemblePiece, cleanWriting, defaultWriting, noteText, PRESETS, presetTopics, referenceEntry, writingOf, type CiteSource } from '../src/writing.ts';
 
 const me: Actor = { kind: 'user', id: 'u1', name: 'Me' };
 const run = (b: Board, ...ops: Op[]) => ops.reduce((acc, op, i) => applyOp(acc, op, { at: new Date(Date.UTC(2026, 11, 2, 9, i)).toISOString(), by: me }), b);
@@ -31,7 +31,7 @@ function board(preset: string): Board {
 
 describe('writing settings and presets (lot 4)', () => {
   it('fall back to the defaults on a board from before lot 4', () => {
-    expect(writingOf(emptyBoard())).toEqual({ preset: 'blank', citations: 'notes', style: '', length: null });
+    expect(writingOf(emptyBoard())).toEqual({ preset: 'blank', citations: 'notes', style: '', length: null, language: 'en' });
     expect(defaultWriting('thesis')).toMatchObject({ preset: 'thesis', citations: 'author-date' });
     expect(defaultWriting('nope').preset).toBe('blank');
     expect(cleanWriting({ length: '' })).toEqual({ length: null });
@@ -43,6 +43,25 @@ describe('writing settings and presets (lot 4)', () => {
       expect(() => emptyBoard(p.topics, defaultWriting(p.id))).not.toThrow();
       for (const t of p.topics) expect(t.id).toMatch(/^[a-z0-9][a-z0-9-]{1,63}$/);
     }
+  });
+});
+
+describe('a new project in French (lot 6)', () => {
+  it('starts with every preset topic, and the inbox, in French; any other language keeps English', () => {
+    for (const p of PRESETS) {
+      const fr = presetTopics(p.id, 'fr');
+      expect(fr.map((t) => t.id)).toEqual(p.topics.map((t) => t.id));
+      // Every title and blurb has its French (none stays as it was, except words both languages share).
+      const shared = new Set(['Introduction', 'Conclusion', 'Discussion', 'Impact', '']);
+      fr.forEach((t, i) => {
+        if (!shared.has(p.topics[i].title)) expect(t.title).not.toBe(p.topics[i].title);
+        if (!shared.has(p.topics[i].blurb)) expect(t.blurb).not.toBe(p.topics[i].blurb);
+      });
+      expect(presetTopics(p.id, 'de')).toEqual(p.topics.map((t) => ({ ...t })));
+    }
+    expect(presetTopics('article', 'fr')[0]).toEqual({ id: 'hook', title: 'L’accroche', blurb: 'L’ouverture\u00a0: une scène, une citation, un chiffre.' });
+    expect(emptyBoard([], defaultWriting('blank', 'fr')).topics[0].title).toBe('À trier');
+    expect(emptyBoard([], defaultWriting('blank', 'es')).topics[0].title).toBe('Unsorted');
   });
 });
 

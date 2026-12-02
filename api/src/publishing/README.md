@@ -13,6 +13,13 @@ columns it draws (`chartColumns`, `cleanPublishedTable`), and each figure resolv
 The page is rendered by [`page-html.ts`](page-html.ts); the script that makes its charts
 interactive is the web app's reader entry ([`web/src/reader`](../../../web/src/reader/main.ts)).
 
+The page is in the **piece's language** (lot 6), whatever the reader's settings: the
+snapshot keeps `lang` (the project's `writing.language` when it was published), the page
+says it in `<html lang>`, and its own words (reading time, dates, "Notes", "References",
+"Back to the text", "Published with") come from core's `pieceTerms`, in English or
+French; any other language uses the English words. The friends' sign-in page follows the
+same language. Snapshots from before lot 6 have no `lang` and read as English.
+
 ## Routes
 
 | Method | Path | Who | Dispatches |

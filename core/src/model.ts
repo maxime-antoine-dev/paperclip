@@ -70,6 +70,16 @@ export type CapsuleFields = {
    * Absent on capsules with none, which includes every capsule saved before lot 4.
    */
   text?: string;
+  /**
+   * Short words to find the capsule by, on its board and across projects (lot 6). Absent
+   * when there are none, which includes every capsule saved before lot 6.
+   */
+  tags?: string[];
+  /**
+   * When it happened, for the timeline (lot 6): a year, a month or a day (`2019`,
+   * `2019-05`, `2019-05-14`). Absent when there is none.
+   */
+  date?: string;
 };
 
 export type Capsule = CapsuleFields & {
@@ -105,6 +115,9 @@ export const LIMITS = {
     title: 160, detail: 20000, source: 1000, link: 1000, ref: 400, next: 2000, check: 2000, image: 400, blurb: 2000,
     locator: 200, text: 20000,
   },
+  /** Tags per capsule, and characters per tag (lot 6). */
+  tags: 20,
+  tag: 40,
   capsules: 5000,
   topics: 200,
   history: 40,
@@ -134,10 +147,13 @@ export function byOrder(a: { order?: number; id: string }, b: { order?: number; 
   return (a.order ?? 0) - (b.order ?? 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 }
 
+/** The title of a new board's first topic, where capsules land until sorted: French for a French piece (lot 6). */
+export const inboxTitle = (language?: string) => (language === 'fr' ? 'À trier' : 'Unsorted');
+
 export function emptyBoard(topics: readonly { id: string; title: string; blurb?: string }[] = [], writing?: Writing): Board {
   return {
     schema: 1,
-    topics: [{ id: INBOX, title: 'Unsorted', blurb: '' }, ...topics.map((t) => ({ blurb: '', ...t }))],
+    topics: [{ id: INBOX, title: inboxTitle(writing?.language), blurb: '' }, ...topics.map((t) => ({ blurb: '', ...t }))],
     capsules: [],
     trash: [],
     ...(writing ? { writing } : {}),

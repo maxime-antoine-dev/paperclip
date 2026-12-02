@@ -4,7 +4,7 @@
 
 import { useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { annexOf, sectionHeading, type Piece } from '@paperclip/core/writing';
+import { annexOf, pieceTerms, sectionHeading, type Piece } from '@paperclip/core/writing';
 import type { Figure } from './export.ts';
 import { MarkdownBlocks, MarkdownLine } from './Markdown.tsx';
 
@@ -47,7 +47,7 @@ export function PrintPiece({ piece, title, figures, onDone }: Props) {
   const annex = annexOf(piece);
   return createPortal(
     <div ref={root} className="print-root">
-      <article className="piece piece--print">
+      <article className="piece piece--print" lang={piece.writing.language}>
         <h1 className="piece__title">{title}</h1>
         {piece.sections.filter((s) => s.blocks.length).map((s) => (
           <section key={s.topic.id} className="piece__section">
@@ -62,7 +62,7 @@ export function PrintPiece({ piece, title, figures, onDone }: Props) {
                   {f && <PrintFigure figure={f} url={urls.get(b.capsule.id)} />}
                   {b.blocks.length > 0 && (
                     <div className={`block__text block__text--read${piece.mode.script && b.readOut ? ' block__text--readout' : ''}`}>
-                      {piece.mode.script && b.readOut && <p className="block__readout">Read out</p>}
+                      {piece.mode.script && b.readOut && <p className="block__readout">{pieceTerms(piece.writing.language).readOut}</p>}
                       <MarkdownBlocks blocks={b.blocks} after={after} />
                     </div>
                   )}
@@ -73,13 +73,13 @@ export function PrintPiece({ piece, title, figures, onDone }: Props) {
         ))}
         {piece.notes.length > 0 && (
           <section className="piece__end">
-            <h2>Notes</h2>
+            <h2>{pieceTerms(piece.writing.language).notes}</h2>
             <ol>{piece.notes.map((n, i) => <li key={i}><MarkdownLine text={n} /></li>)}</ol>
           </section>
         )}
         {piece.references.length > 0 && (
           <section className="piece__end">
-            <h2>References</h2>
+            <h2>{pieceTerms(piece.writing.language).references}</h2>
             <ul className="piece__refs">{piece.references.map((r, i) => <li key={i}><MarkdownLine text={r} /></li>)}</ul>
           </section>
         )}

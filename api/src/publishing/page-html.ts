@@ -8,6 +8,7 @@
 import { drawChart, escapeHtml, type ChartTheme } from '@paperclip/core/chart-option';
 import { parseInline, type Inline, type MdBlock } from '@paperclip/core/markdown';
 import { readingMinutes, type Audience, type PublishedBlock, type PublishedFigure, type Snapshot } from '@paperclip/core/publishing';
+import { pieceTerms } from '@paperclip/core/writing';
 
 export type PageContext = {
   appUrl: string;
@@ -20,6 +21,8 @@ export type PageContext = {
   updatedAt: string;
   /** Lot 5: the author's name, on a page for friends only; a page for strangers names nobody. */
   author: string | null;
+  /** Lot 6: the piece's language, from its snapshot; English when absent. */
+  lang?: string;
 };
 
 /** The address of a published piece. */
@@ -53,11 +56,10 @@ const PLAIN: ChartTheme = {
   palette: [], muted: '', sequential: ['', ''], diverging: ['', '', ''], text: '', faint: '', grid: '', surface: '', font: '',
 };
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-/** "2 December 2026", in UTC, the same on every server. */
-export function dayOf(iso: string): string {
+/** "2 December 2026" or "2 décembre 2026", in UTC, the same on every server. */
+export function dayOf(iso: string, lang?: string): string {
   const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
-  return `${d} ${MONTHS[m - 1]} ${y}`;
+  return `${d} ${pieceTerms(lang).months[m - 1]} ${y}`;
 }
 
 // ---- Text ---------------------------------------------------------------------------------
@@ -104,7 +106,7 @@ const caption = (md: string) => (md ? `<figcaption class="chart__caption">${line
 
 function chartFigure(f: Extract<PublishedFigure, { kind: 'chart' }>, n: number, ctx: PageContext): string {
   const { chart, table } = f;
-  const label = chart.title || 'Chart';
+  const label = chart.title || pieceTerms(ctx.lang).chart;
   const head = chart.title || chart.subtitle
     ? `<div class="chart__head">${chart.title ? `<p class="chart__title">${e(chart.title)}</p>` : ''}${chart.subtitle ? `<p class="chart__subtitle">${e(chart.subtitle)}</p>` : ''}</div>`
     : '';
@@ -148,15 +150,18 @@ function figure(f: PublishedFigure, n: number, ctx: PageContext): string {
 
 // ---- The page -----------------------------------------------------------------------------
 
-function head(title: string, extra: string, ctx: Pick<PageContext, 'assets'>): string {
+function head(title: string, extra: string, ctx: Pick<PageContext, 'assets'>, lang = 'en'): string {
   const assets = ctx.assets === 'dev'
     ? '<script type="module" src="/reader/main.ts"></script>'
     : '<link rel="stylesheet" href="/reader/reader.css"><script type="module" src="/reader/reader.js"></script>';
-  return `<!doctype html>\n<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">`
+  return `<!doctype html>\n<html lang="${e(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">`
     + `<meta name="color-scheme" content="light dark"><title>${e(title)}</title>${extra}${assets}</head>`;
 }
 
-export function renderPage(snap: Snapshot, ctx: PageContext): string {
+export function renderPage(snap: Snapshot, page: PageContext): string {
+  const lang = snap.lang ?? 'en';
+  const ctx = { ...page, lang };
+  const w = pieceTerms(lang);
   const url = pageUrl(ctx.appUrl, ctx.id, ctx.slug);
   const image = snap.image ? `${ctx.appUrl}${fileUrl(ctx.id, ctx.version, snap.image)}` : '';
   const meta = [
@@ -176,7 +181,7 @@ export function renderPage(snap: Snapshot, ctx: PageContext): string {
     const body = s.blocks.map((b) => {
       const fig = b.figure ? figure(b.figure, ++figures, ctx) : '';
       const text = b.blocks.length
-        ? `<div class="block${b.readOut ? ' block--readout' : ''}">${b.readOut ? '<p class="block__readout">Read out</p>' : ''}${blocks(b.blocks, citeOf(b))}</div>`
+        ? `<div class="block${b.readOut ? ' block--readout' : ''}">${b.readOut ? `<p class="block__readout">${e(w.readOut)}</p>` : ''}${blocks(b.blocks, citeOf(b))}</div>`
         : '';
       return fig + text;
     }).join('');
@@ -184,29 +189,38 @@ export function renderPage(snap: Snapshot, ctx: PageContext): string {
   }).join('');
 
   const notes = snap.notes.length
-    ? `<section class="piece__end"><h2>Notes</h2><ol class="notes">${snap.notes.map((n, i) => `<li id="note-${i + 1}">${line(n)} <a href="#call-${i + 1}" class="note-back" aria-label="Back to the text">↩</a></li>`).join('')}</ol></section>`
+    ? `<section class="piece__end"><h2>${e(w.notes)}</h2><ol class="notes">${snap.notes.map((n, i) => `<li id="note-${i + 1}">${line(n)} <a href="#call-${i + 1}" class="note-back" aria-label="${e(w.backToText)}">↩</a></li>`).join('')}</ol></section>`
     : '';
   const refs = snap.references.length
-    ? `<section class="piece__end"><h2>References</h2><ul class="piece__refs">${snap.references.map((r) => `<li>${line(r)}</li>`).join('')}</ul></section>`
+    ? `<section class="piece__end"><h2>${e(w.references)}</h2><ul class="piece__refs">${snap.references.map((r) => `<li>${line(r)}</li>`).join('')}</ul></section>`
     : '';
   const annex = snap.annex.entries.length
     ? `<section class="piece__end"><h2>${e(snap.annex.title)}</h2><ul class="piece__refs">${snap.annex.entries.map((a) => `<li>${line(a.entry)} ${e(a.where)}</li>`).join('')}</ul></section>`
     : '';
-  const updated = ctx.updatedAt.slice(0, 10) !== ctx.publishedAt.slice(0, 10) ? ` · Updated ${dayOf(ctx.updatedAt)}` : '';
+  const updated = ctx.updatedAt.slice(0, 10) !== ctx.publishedAt.slice(0, 10) ? ` · ${w.updated} ${dayOf(ctx.updatedAt, lang)}` : '';
 
-  return `${head(snap.title, meta, ctx)}<body class="reader-page"><main class="reader"><article class="piece piece--published">`
+  return `${head(snap.title, meta, ctx, lang)}<body class="reader-page"><main class="reader"><article class="piece piece--published">`
     + `<header class="reader__head"><h1 class="piece__title">${e(snap.title)}</h1>`
-    + `<p class="reader__meta">${ctx.author ? `By ${e(ctx.author)} · ` : ''}${readingMinutes(snap.words)} min read · Published ${dayOf(ctx.publishedAt)}${updated}</p></header>`
+    + `<p class="reader__meta">${ctx.author ? `${e(w.by)} ${e(ctx.author)} · ` : ''}${readingMinutes(snap.words)} ${e(w.minRead)} · ${e(w.published)} ${dayOf(ctx.publishedAt, lang)}${e(updated)}</p></header>`
     + `${sections}${notes}${refs}${annex}</article>`
-    + `<footer class="reader__foot">Published with <a href="${e(ctx.appUrl)}/">paperclip</a>.</footer></main></body></html>\n`;
+    + `<footer class="reader__foot">${e(w.publishedWith)} <a href="${e(ctx.appUrl)}/">paperclip</a>.</footer></main></body></html>\n`;
 }
 
-/** A piece shared with friends, opened by someone not signed in (lot 5): sign in, then come back. */
-export function renderSignIn(path: string, ctx: Pick<PageContext, 'assets' | 'appUrl'>): string {
+const SIGN_IN = {
+  en: { title: 'Sign in to read this piece', text: 'Its author shared it with their friends on paperclip.', link: 'Sign in', after: 'to read it, if you are one of them.' },
+  fr: { title: 'Connectez-vous pour lire ce texte', text: 'Son auteur l’a partagé avec ses amis sur paperclip.', link: 'Connectez-vous', after: 'pour le lire, si vous en faites partie.' },
+};
+
+/**
+ * A piece shared with friends, opened by someone not signed in (lot 5): sign in, then come
+ * back. In the piece's language when it is French (lot 6).
+ */
+export function renderSignIn(path: string, ctx: Pick<PageContext, 'assets' | 'appUrl'>, lang?: string): string {
   const back = `${ctx.appUrl}/signin?next=${encodeURIComponent(path)}`;
-  return `${head('Sign in to read this piece', '<meta name="robots" content="noindex">', ctx)}<body class="reader-page"><main class="reader"><article class="piece piece--published">`
-    + `<h1 class="piece__title">Sign in to read this piece</h1><p>Its author shared it with their friends on paperclip. `
-    + `<a href="${e(back)}">Sign in</a> to read it, if you are one of them.</p></article>`
+  const w = SIGN_IN[lang === 'fr' ? 'fr' : 'en'];
+  return `${head(w.title, '<meta name="robots" content="noindex">', ctx, lang === 'fr' ? 'fr' : 'en')}<body class="reader-page"><main class="reader"><article class="piece piece--published">`
+    + `<h1 class="piece__title">${e(w.title)}</h1><p>${e(w.text)} `
+    + `<a href="${e(back)}">${e(w.link)}</a> ${e(w.after)}</p></article>`
     + `<footer class="reader__foot"><a href="${e(ctx.appUrl)}/">paperclip</a></footer></main></body></html>\n`;
 }
 

@@ -7,13 +7,14 @@ import { LIMITS, newId } from '@paperclip/core/model';
 import type { Op } from '@paperclip/core/ops';
 import { addDocument, addSource } from '../server/library.ts';
 import { errorText, NetworkError } from '../server/client.ts';
+import { t } from '../lib/i18n.ts';
 
 /** Why a file cannot become a document, or null if it can. */
 export function documentProblem(file: File, limit: number | undefined): string | null {
   if (!documentType(file.type, file.name)) {
-    return `“${file.name}” cannot be stored. Use a PDF, an image, a Word or OpenDocument file, text, CSV, a spreadsheet, an EPUB or audio.`;
+    return t('“{name}” cannot be stored. Use a PDF, an image, a Word or OpenDocument file, text, CSV, a spreadsheet, an EPUB or audio.', { name: file.name });
   }
-  if (limit && file.size > limit) return `“${file.name}” is larger than ${Math.round(limit / 1048576)} MB.`;
+  if (limit && file.size > limit) return t('“{name}” is larger than {mb} MB.', { name: file.name, mb: Math.round(limit / 1048576) });
   return null;
 }
 

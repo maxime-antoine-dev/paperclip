@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { DataError, dataFormatOf, readData, type ReadResult, type ReadSettings, type Table } from '@paperclip/core/data';
 import { runSteps, type Step, type StepProblem } from '@paperclip/core/steps';
 import type { SourceFile } from '@paperclip/core/sources';
+import { t } from '../lib/i18n.ts';
 import { client, shareHeaders, unwrap } from '../server/client.ts';
 import { keys, queryClient } from '../server/query-client.ts';
 
@@ -51,7 +52,7 @@ const reads = new WeakMap<Uint8Array, Map<string, ReadResult | DataError>>();
 
 function readOnce(bytes: Uint8Array, file: SourceFile, settings: ReadSettings): ReadResult {
   const format = dataFormatOf(file.mime, file.name);
-  if (!format) throw new DataError(`“${file.name}” is not a table paperclip reads. Use a CSV, TSV or JSON file.`);
+  if (!format) throw new DataError(t('“{name}” is not a table paperclip reads. Use a CSV, TSV or JSON file.', { name: file.name }));
   let byKey = reads.get(bytes);
   if (!byKey) reads.set(bytes, (byKey = new Map()));
   const key = JSON.stringify(settings);

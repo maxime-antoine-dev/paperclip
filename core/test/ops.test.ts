@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyOp, normalizeOp, OpError, type Op } from '../src/ops.ts';
 import { emptyBoard, INBOX, type Actor, type Board } from '../src/model.ts';
 import type { Chart } from '../src/charts.ts';
+import { writingOf } from '../src/writing.ts';
 
 const me: Actor = { kind: 'user', id: 'u1', name: 'Me' };
 let clock = 0;
@@ -203,5 +204,45 @@ describe('writing settings (lot 4)', () => {
     expect(() => run(b, { op: 'updateWriting', patch: { citations: 'mla' as never } })).toThrow('A citation style is notes, author-date or numbered.');
     expect(() => run(b, { op: 'updateWriting', patch: { length: 2.5 } })).toThrow(/whole number of words/);
     expect(() => normalizeOp({ op: 'updateWriting' })).toThrow('Nothing to change.');
+  });
+
+  it('have a language since lot 6: none until one is chosen (read as English), one of the piece languages', () => {
+    const old = run(emptyBoard(), { op: 'updateWriting', patch: { length: 10 } });
+    expect(old.writing).not.toHaveProperty('language');
+    expect(writingOf(old).language).toBe('en');
+    // Changing something else keeps it unchosen; choosing English chooses it.
+    expect(run(old, { op: 'updateWriting', patch: { style: 'Short.' } }).writing).not.toHaveProperty('language');
+    expect(run(old, { op: 'updateWriting', patch: { language: 'en' } }).writing?.language).toBe('en');
+    expect(applyOp(old, { op: 'updateWriting', patch: { length: 10 } }, ctx())).toBe(old);
+    expect(run(emptyBoard(), { op: 'updateWriting', patch: { language: 'fr' } }).writing?.language).toBe('fr');
+    expect(() => run(emptyBoard(), { op: 'updateWriting', patch: { language: 'klingon' as never } })).toThrow('Unknown language "klingon".');
+  });
+});
+
+describe('tags and a date on a capsule (lot 6)', () => {
+  it('stores clean tags, and no field when there are none', () => {
+    let b = run(emptyBoard(), { op: 'addCapsule', capsule: { id: 'c-a', title: 'A', tags: [' #Lyon ', 'rents', 'LYON', ''] } }, add('c-b', 'B'));
+    expect(b.capsules[0].tags).toEqual(['Lyon', 'rents']);
+    expect(b.capsules[1]).not.toHaveProperty('tags');
+    // No tags on a capsule without any changes nothing; removing them removes the field.
+    expect(applyOp(b, { op: 'updateCapsule', id: 'c-b', patch: { tags: [] } }, ctx())).toBe(b);
+    b = run(b, { op: 'updateCapsule', id: 'c-a', patch: { tags: 'housing, 2024' as never } });
+    expect(b.capsules[0].tags).toEqual(['housing', '2024']);
+    expect(b.capsules[0].history.at(-1)?.note).toBe('Edited tags');
+    b = run(b, { op: 'updateCapsule', id: 'c-a', patch: { tags: [] } });
+    expect(b.capsules[0]).not.toHaveProperty('tags');
+    expect(() => run(b, { op: 'updateCapsule', id: 'c-a', patch: { tags: ['x'.repeat(41)] } })).toThrow(/at most 40 characters/);
+    expect(() => run(b, { op: 'updateCapsule', id: 'c-a', patch: { tags: Array.from({ length: 21 }, (_, i) => `t${i}`) } })).toThrow('A capsule has at most 20 tags.');
+  });
+
+  it('stores a year, a month or a day, and refuses anything else', () => {
+    let b = run(emptyBoard(), { op: 'addCapsule', capsule: { id: 'c-a', title: 'A', date: '2019-05' } });
+    expect(b.capsules[0].date).toBe('2019-05');
+    for (const ok of ['1789', '2024-02-29', '2019-12-31']) expect(run(b, { op: 'updateCapsule', id: 'c-a', patch: { date: ok } }).capsules[0].date).toBe(ok);
+    for (const bad of ['2023-02-29', '2019-13', '19', '2019/05/14', 'May 2019']) {
+      expect(() => run(b, { op: 'updateCapsule', id: 'c-a', patch: { date: bad } })).toThrow(OpError);
+    }
+    b = run(b, { op: 'updateCapsule', id: 'c-a', patch: { date: '' } });
+    expect(b.capsules[0]).not.toHaveProperty('date');
   });
 });

@@ -10,6 +10,9 @@ export class CreateProjectDto {
   @ApiPropertyOptional({ description: 'A preset id from core/writing.ts (blank, article, investigation, thesis, podcast, grant): its starting topics and writing settings. Blank when unknown.' })
   template?: string;
 
+  @ApiPropertyOptional({ enum: ['en', 'fr', 'de', 'es', 'it', 'nl', 'pt'], description: 'The piece’s language (lot 6). Without one (or an unknown one), none is chosen: the AI follows the language of the material, and the piece reads as English.' })
+  language?: string;
+
   @ApiPropertyOptional({
     type: 'object',
     additionalProperties: true,

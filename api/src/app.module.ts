@@ -17,6 +17,7 @@ import { McpModule } from './mcp/mcp.module';
 import { ProjectsModule } from './projects/projects.module';
 import { PublishingModule } from './publishing/publishing.module';
 import { ActivityModule } from './activity/activity.module';
+import { SearchModule } from './search/search.module';
 import { CommentsModule } from './comments/comments.module';
 import { FriendsModule } from './friends/friends.module';
 import { SharingModule } from './sharing/sharing.module';
@@ -55,6 +56,7 @@ export class AppModule {
         FriendsModule,
         CommentsModule,
         ActivityModule,
+        SearchModule,
       ],
     };
   }

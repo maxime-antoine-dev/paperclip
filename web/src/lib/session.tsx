@@ -7,6 +7,7 @@ import { magicLinkClient } from 'better-auth/client/plugins';
 import { client, unwrap, ApiError, NetworkError, type Schemas } from '../server/client.ts';
 import { queryClient } from '../server/query-client.ts';
 import { clearAll, load, save } from './storage.ts';
+import { t } from './i18n.ts';
 
 export const authClient = createAuthClient({ plugins: [magicLinkClient()] });
 
@@ -84,5 +85,6 @@ export function useSession(): SessionState {
 /** Better Auth answers `{ error: { message } }`; this turns it into a sentence. */
 export function authError(r: { error?: { message?: string; status?: number } | null }): string | null {
   if (!r.error) return null;
-  return r.error.message || `The server answered ${r.error.status ?? 'with an error'}.`;
+  if (r.error.message) return r.error.message;
+  return r.error.status != null ? t('The server answered {status}.', { status: r.error.status }) : t('The server answered with an error.');
 }

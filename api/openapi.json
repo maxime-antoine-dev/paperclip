@@ -714,6 +714,19 @@
             "description": "A board file to import instead of a template: a paperclip export (version 1 or 2) or an original board.json.",
             "type": "object"
           },
+          "language": {
+            "description": "The piece’s language (lot 6). Without one (or an unknown one), none is chosen: the AI follows the language of the material, and the piece reads as English.",
+            "enum": [
+              "en",
+              "fr",
+              "de",
+              "es",
+              "it",
+              "nl",
+              "pt"
+            ],
+            "type": "string"
+          },
           "template": {
             "description": "A preset id from core/writing.ts (blank, article, investigation, thesis, podcast, grant): its starting topics and writing settings. Blank when unknown.",
             "type": "string"
@@ -2595,6 +2608,104 @@
           "body",
           "scope",
           "answers"
+        ],
+        "type": "object"
+      },
+      "SearchCapsuleDto": {
+        "properties": {
+          "date": {
+            "description": "A year, a month or a day.",
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "description": "The status, from core/model.ts.",
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": {
+            "type": "string"
+          },
+          "topic": {
+            "description": "The title of its topic.",
+            "type": "string"
+          },
+          "type": {
+            "description": "The kind, from core/model.ts.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "type",
+          "status",
+          "tags",
+          "date",
+          "topic"
+        ],
+        "type": "object"
+      },
+      "SearchHitDto": {
+        "properties": {
+          "capsule": {
+            "$ref": "#/components/schemas/SearchCapsuleDto"
+          },
+          "project": {
+            "$ref": "#/components/schemas/SearchProjectDto"
+          },
+          "snippet": {
+            "description": "A few words of its text or detail.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project",
+          "capsule",
+          "snippet"
+        ],
+        "type": "object"
+      },
+      "SearchProjectDto": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "type": "object"
+      },
+      "SearchResultDto": {
+        "properties": {
+          "hits": {
+            "description": "At most 100, most recently changed project first, in board order.",
+            "items": {
+              "$ref": "#/components/schemas/SearchHitDto"
+            },
+            "type": "array"
+          },
+          "more": {
+            "description": "There were more hits than answered.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "hits",
+          "more"
         ],
         "type": "object"
       },
@@ -5590,6 +5701,38 @@
         "summary": "What your friends shared with friends, or published publicly, newest first",
         "tags": [
           "Publishing"
+        ]
+      }
+    },
+    "/api/search": {
+      "get": {
+        "operationId": "SearchController_search",
+        "parameters": [
+          {
+            "description": "Words and #tags, as in a board’s search box.",
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResultDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Capsules matching every word, and every #tag, in all your projects",
+        "tags": [
+          "Search"
         ]
       }
     },

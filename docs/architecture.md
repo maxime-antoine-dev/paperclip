@@ -28,7 +28,7 @@ stripping does not run). The web app is built by Vite.
 
 Each domain module lives in `api/src/<module>/`: `projects`, `board`, `sharing`,
 `uploads`, `sources`, `exchange`, `accounts`, `ai`, `writing`, `publishing`, `friends`, `comments`,
-`activity`, `mcp`, `auth`, `health`, plus
+`activity`, `search`, `mcp`, `auth`, `health`, plus
 `live-events` and `mail`, which other modules use. Writes are **commands** and reads are **queries**
 ([`@nestjs/cqrs`](https://docs.nestjs.com/recipes/cqrs)), one folder per use case:
 
@@ -125,10 +125,15 @@ A project is one **board**, stored as a JSON document in `project.state`:
   written), text fields, an optional image, a "to check" flag, an optional request for
   AI help, and a short history. Since lot 2 it may point to a library source, with a
   locator such as a page; capsules saved before lot 2 have neither field. Since lot 4 it
-  may hold its written `text` (a small Markdown) and since lot 8 a `chart`.
+  may hold its written `text` (a small Markdown), since lot 8 a `chart`, and since lot 6
+  `tags` (up to 20, kept as typed, compared without case) and a `date` (`YYYY`,
+  `YYYY-MM` or `YYYY-MM-DD`). Capsules without them have neither field.
 - **writing** (lot 4): the project's preset (how the piece is laid out and exported), its
-  citation style, a style for the AI and a target length. A board saved before lot 4 has
-  none and reads as the blank preset with notes.
+  citation style, a style for the AI and a target length, and since lot 6 the piece's
+  `language` (en, fr, de, es, it, nl, pt). A board saved before lot 4 has none and reads as
+  the blank preset with notes. One saved before lot 6 has no language until one is chosen:
+  it reads as English, and its AI still writes in the language of the material. Changing
+  another setting, undoing, or importing such a board keeps it that way.
 - **trash**: deleted capsules, kept so they can be restored.
 
 Limits on sizes and counts are in `LIMITS` (`core/src/model.ts`). A board is capped at
@@ -175,6 +180,16 @@ connection id, the app says which capsule and view it has open with
 to the room. It lives in memory with the streams and is never stored. Comments changing
 send `comments`, and the app refetches them.
 
+**Undo** (lot 6) is made of ordinary operations. When the tab dispatches an operation,
+`inverseOf(before, op, after)` (`core/src/undo.ts`) computes the operations that put the
+board back: an edit sets the old values, a move moves back before the same neighbour, a
+delete restores to the same place, an add goes to the trash. Operations dispatched in the
+same task are one step. Undoing dispatches the inverse, which syncs, logs and merges like
+any change, and its own inverse becomes the redo step. An inverse that no longer applies
+(someone else deleted the capsule) is refused by `applyOp` like any stale change, and the
+step is dropped with a message. Undo is per tab and forgets on reload; typing in a field
+keeps the browser's own undo.
+
 Conflicts resolve as last-writer-wins per field, in server order. That is enough for a
 board where people mostly touch different capsules. Rich-text co-editing, planned for
 lot 4, will need a CRDT for the text itself (Yjs is the likely choice), not this log.
@@ -197,6 +212,22 @@ lot 4, will need a CRDT for the text itself (Yjs is the likely choice), not this
 - **Imports are read in the browser.** Core's `readImport` turns a chatbot's answer or a
   library file into a draft, the preview edits it, and `POST /api/import` receives only
   what was kept. The format is in [import-format.md](import-format.md).
+- **Views of the board** (lot 6): the project page shows the same board as the board, a
+  list by topic, a table sorted by any column, a timeline of the dated capsules, or the
+  writing view, with one search and one set of filters (core's `parseQuery` and
+  `capsuleMatches`: every word, and `#tag` by its start). The view is in the address
+  (`?view=`), and `?capsule=` opens one capsule, which is how a search hit links to it.
+- **Search across projects** (lot 6) is a query, `GET /api/search?q=`, that reads the
+  boards of every live project the person is a member of and runs the same matcher. A
+  person's projects are few and small, so there is no index.
+- **The interface's language** (lot 6) is English or French: every sentence goes through
+  `t('English text', vars)` (`web/src/lib/i18n.ts`), whose key is the English itself; the
+  French is in `web/src/i18n/fr/`, one file per part of the app. `web/test/i18n.test.ts`
+  parses the app with the TypeScript parser and fails on a sentence without its French,
+  a French line no code uses, a lost placeholder, or English left on screen outside
+  `t()`. The choice is kept on the device (outside what signing out clears) and applied
+  by reloading, so `t()` can run anywhere, even at module level. Dates and sorting use
+  `Intl` with that language. The server's messages stay English.
 - **A second entry, the reader** (`web/src/reader/`, lot 9), is the script and stylesheet
   of published pages, built to stable names (`/reader/reader.js`, `/reader/reader.css`)
   because the API's pages name them. It has no React and loads ECharts only when a chart
@@ -289,6 +320,11 @@ Lot 4 turns the board into the piece it becomes, without a second copy of the te
 - **Exports are built in the browser**: Word (the `docx` library, with real footnotes),
   Markdown (a zip with its figures) and PDF (the browser's print of a print view). The
   server does not render documents; it renders published pages (lot 9) as HTML.
+- **The piece has its own language** (lot 6), apart from the interface's: the published
+  page's `lang` and its own words ("Notes", "References", the dates; core's `pieceTerms`,
+  English or French), the exports' headings, the numbers and dates of new charts, and the
+  language the AI is asked to write in. A new project takes the interface's language, and
+  a French one starts with its preset's topics in French (`presetTopics`).
 
 ## Charts
 
@@ -335,6 +371,9 @@ and is listed on their friends' Friends page.
   escaped throughout and readable without scripts. Each chart is its still picture plus its
   data in a JSON island; the reader script swaps in the interactive chart, in the reader's
   light or dark theme.
+- **In the piece's language** (lot 6): the snapshot keeps it (`lang`), and the page, the
+  friends' sign-in page and an untitled chart's label follow it, not the reader's settings.
+  Snapshots from before lot 6 read as English.
 - **Its own headers**: a strict Content-Security-Policy, `noindex` unless the audience is
   public, `no-cache` so unpublishing takes effect at once (`private` too for friends). Unpublished pages and deleted
   projects answer 410. A version's files stay one publish longer, so a reader who opened

@@ -7,11 +7,12 @@ import {
   type SourceFields, type SourceFile, type SourceKindId,
 } from '@paperclip/core/sources';
 import { bytes } from '../lib/format.ts';
+import { t } from '../lib/i18n.ts';
 
 export function SourceKindTag({ kind, unsure }: { kind: SourceKindId; unsure?: boolean }) {
   return (
-    <span className={`source-kind${unsure ? ' source-kind--unsure' : ''}`} title={unsure ? 'The kind is a guess: check it' : undefined}>
-      {SOURCE_KIND_LABEL[kind] ?? 'Other'}{unsure ? ' ?' : ''}
+    <span className={`source-kind${unsure ? ' source-kind--unsure' : ''}`} title={unsure ? t('The kind is a guess: check it') : undefined}>
+      {t(SOURCE_KIND_LABEL[kind] ?? 'Other')}{unsure ? ' ?' : ''}
     </span>
   );
 }
@@ -25,7 +26,7 @@ export function SourceLine({ s, link, locator }: { s: Citable; link?: boolean; l
   return (
     <span className="source-line">
       <span className="source-line__title">
-        {href ? <a href={href} target="_blank" rel="noopener noreferrer">{sourceTitle(s)} <ExternalLink size={12} aria-label="(opens in a new tab)" /></a> : sourceTitle(s)}
+        {href ? <a href={href} target="_blank" rel="noopener noreferrer">{sourceTitle(s)} <ExternalLink size={12} aria-label={t('(opens in a new tab)')} /></a> : sourceTitle(s)}
       </span>
       {(meta || locator) && <span className="source-line__meta">{[meta, locator].filter(Boolean).join(' · ')}</span>}
     </span>
@@ -42,7 +43,7 @@ export function DocumentLink({ file, url }: { file: SourceFile; url: string }) {
       download={type?.inline ? undefined : file.name}>
       <FileText size={15} aria-hidden="true" />
       <span className="doc-link__name">{file.name}</span>
-      <span className="doc-link__meta">{type?.label ?? 'File'} · {bytes(file.size)}</span>
+      <span className="doc-link__meta">{type ? t(type.label) : t('File')} · {bytes(file.size)}</span>
     </a>
   );
 }

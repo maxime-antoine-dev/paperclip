@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { Button, Logo, Spinner } from '../components/ui.tsx';
 import { authClient, useSession } from '../lib/session.tsx';
+import { t } from '../lib/i18n.ts';
 
 type PublicClient = { client_name?: string; client_uri?: string };
 
@@ -22,8 +23,8 @@ export function ConsentPage() {
   useEffect(() => {
     if (!clientId) return;
     authClient.$fetch<PublicClient>('/oauth2/public-client', { method: 'GET', query: { client_id: clientId } })
-      .then((r) => { if (r.data) setApp(r.data); else setError('This app is not registered here, or no longer is.'); })
-      .catch(() => setError('No connection to the server.'));
+      .then((r) => { if (r.data) setApp(r.data); else setError(t('This app is not registered here, or no longer is.')); })
+      .catch(() => setError(t('No connection to the server.')));
   }, [clientId]);
 
   async function answer(accept: boolean) {
@@ -33,37 +34,37 @@ export function ConsentPage() {
       .catch(() => null);
     if (r?.data?.url) { location.assign(r.data.url); return; }
     setBusy(false);
-    setError(r?.error?.message || (r ? 'This request has expired. Start again from the app.' : 'No connection to the server.'));
+    setError(r?.error?.message || (r ? t('This request has expired. Start again from the app.') : t('No connection to the server.')));
   }
 
-  const name = app?.client_name || 'An app';
+  const name = app?.client_name || t('An app');
   return (
     <main className="auth">
       <div className="auth__card">
         <Link to="/" className="auth__brand"><Logo size={36} /><span>paperclip</span></Link>
         {!clientId || !params.has('sig') ? (
           <div className="form">
-            <h1>Nothing to approve</h1>
-            <p className="muted">This page opens when an AI app asks to connect to your account.</p>
+            <h1>{t('Nothing to approve')}</h1>
+            <p className="muted">{t('This page opens when an AI app asks to connect to your account.')}</p>
           </div>
         ) : !app && !error ? <div className="center"><Spinner /></div> : (
           <div className="form">
-            <h1>Connect {name} to paperclip?</h1>
+            <h1>{t('Connect {name} to paperclip?', { name })}</h1>
             <p>
-              <strong>{name}</strong>{back ? <> (from <strong>{back}</strong>)</> : null} asks to use your account{me ? <>, {me.email}</> : null}. It will be able to:
+              <strong>{name}</strong>{back ? <> ({t('from')} <strong>{back}</strong>)</> : null}{' '}
+              {me ? t('asks to use your account, {email}. It will be able to:', { email: me.email }) : t('asks to use your account. It will be able to:')}
             </p>
             <ul className="consent__list">
-              <li>read your projects, their boards and your source library;</li>
-              <li>change the boards you can edit, add sources to your library and create projects, as you.</li>
+              <li>{t('read your projects, their boards and your source library;')}</li>
+              <li>{t('change the boards you can edit, add sources to your library and create projects, as you.')}</li>
             </ul>
             <p className="muted">
-              Its changes show in each capsule's history as made by {name}. Connect only an app you added yourself.
-              You can disconnect it at any time in Settings › AI apps.
+              {t("Its changes show in each capsule's history as made by {name}. Connect only an app you added yourself. You can disconnect it at any time in Settings › AI apps.", { name })}
             </p>
             {error && <p className="form-error" role="alert">{error}</p>}
             <div className="row">
-              <Button variant="primary" disabled={busy || !app} onClick={() => answer(true)}>Allow</Button>
-              <Button disabled={busy} onClick={() => answer(false)}>Deny</Button>
+              <Button variant="primary" disabled={busy || !app} onClick={() => answer(true)}>{t('Allow')}</Button>
+              <Button disabled={busy} onClick={() => answer(false)}>{t('Deny')}</Button>
             </div>
           </div>
         )}

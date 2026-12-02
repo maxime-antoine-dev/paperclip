@@ -3,19 +3,20 @@ import { Sparkles } from 'lucide-react';
 import { SOURCE_KIND_LABEL, type SourceFields } from '@paperclip/core/sources';
 import { Button, Spinner } from '../components/ui.tsx';
 import { errorText } from '../server/client.ts';
+import { t } from '../lib/i18n.ts';
 import { formatSource, useAiSettings, type FormattedSource } from '../server/ai.ts';
 
 /** The fields an AI may fill in, in the order the form shows them. */
 const FIELDS = [
-  ['title', 'Title'], ['url', 'Link'], ['kind', 'Kind'], ['authors', 'Authors'], ['year', 'Year'], ['pages', 'Pages'],
-  ['publishedIn', 'Published in'], ['publisher', 'Publisher'], ['doi', 'DOI'], ['isbn', 'ISBN'], ['accessed', 'Accessed'], ['check', 'To check'],
+  ['title', t('Title')], ['url', t('Link')], ['kind', t('Kind')], ['authors', t('Authors')], ['year', t('Year')], ['pages', t('Pages')],
+  ['publishedIn', t('Published in')], ['publisher', t('Publisher')], ['doi', 'DOI'], ['isbn', 'ISBN'], ['accessed', t('Accessed')], ['check', t('To check')],
 ] as const satisfies readonly (readonly [keyof SourceFields, string])[];
 
 type Key = (typeof FIELDS)[number][0];
 
 const shown = (k: Key, v: unknown): string => {
   if (v == null || v === '') return '';
-  if (k === 'kind') return SOURCE_KIND_LABEL[v as SourceFields['kind']] ?? String(v);
+  if (k === 'kind') { const label = SOURCE_KIND_LABEL[v as SourceFields['kind']]; return label ? t(label) : String(v); }
   if (Array.isArray(v)) return v.join('; ');
   return String(v);
 };
@@ -77,7 +78,7 @@ export function FormatWithAi({ sourceId, current, onApply }: {
     return (
       <div>
         <Button size="sm" onClick={() => { setOpen(true); if (sourceId) void run(); }}>
-          <Sparkles size={15} /> {sourceId ? 'Fix with AI' : 'Fill in with AI'}
+          <Sparkles size={15} /> {sourceId ? t('Fix with AI') : t('Fill in with AI')}
         </Button>
       </div>
     );
@@ -87,25 +88,25 @@ export function FormatWithAi({ sourceId, current, onApply }: {
     <div className="ai-format">
       {!sourceId && !result && (
         <>
-          <label className="field__label" htmlFor="ai-ref">Paste a reference or a link</label>
+          <label className="field__label" htmlFor="ai-ref">{t('Paste a reference or a link')}</label>
           <textarea id="ai-ref" rows={3} className="input" maxLength={4000} value={text} onChange={(e) => setText(e.target.value)}
-            placeholder="Kahneman, D. (2011). Thinking, Fast and Slow. Farrar, Straus and Giroux." />
+            placeholder={t('Kahneman, D. (2011). Thinking, Fast and Slow. Farrar, Straus and Giroux.')} />
           <div className="row">
-            <Button size="sm" variant="primary" disabled={busy || !text.trim()} onClick={run}><Sparkles size={15} /> Fill in</Button>
-            <Button size="sm" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button size="sm" variant="primary" disabled={busy || !text.trim()} onClick={run}><Sparkles size={15} /> {t('Fill in')}</Button>
+            <Button size="sm" onClick={() => setOpen(false)}>{t('Cancel')}</Button>
           </div>
         </>
       )}
-      {busy && <p className="chat__status"><Spinner label="Formatting" /> The AI is reading the reference…</p>}
+      {busy && <p className="chat__status"><Spinner label={t('Formatting')} /> {t('The AI is reading the reference…')}</p>}
       {error && (
         <>
           <p className="form-error" role="alert">{error}</p>
-          {sourceId && <div className="row"><Button size="sm" onClick={run}>Try again</Button><Button size="sm" onClick={() => setOpen(false)}>Close</Button></div>}
+          {sourceId && <div className="row"><Button size="sm" onClick={run}>{t('Try again')}</Button><Button size="sm" onClick={() => setOpen(false)}>{t('Close')}</Button></div>}
         </>
       )}
       {result && (
         <>
-          <p className="panel__meta">Proposed by {result.model}. Tick what to take; check it against the source.</p>
+          <p className="panel__meta">{t('Proposed by {model}. Tick what to take; check it against the source.', { model: result.model })}</p>
           {rows.length ? (
             <ul className="ai-format__list">
               {rows.map(([k, label]) => (
@@ -121,11 +122,11 @@ export function FormatWithAi({ sourceId, current, onApply }: {
                 </li>
               ))}
             </ul>
-          ) : <p>The AI has nothing to add or change.</p>}
+          ) : <p>{t('The AI has nothing to add or change.')}</p>}
           {result.notes.length > 0 && <ul className="ai-format__notes">{result.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>}
           <div className="row">
-            {rows.length > 0 && <Button size="sm" variant="primary" disabled={!picked.size} onClick={apply}>Use {picked.size === rows.length ? 'all' : 'the ticked fields'}</Button>}
-            <Button size="sm" onClick={() => { setResult(null); setOpen(false); }}>{rows.length ? 'Discard' : 'Close'}</Button>
+            {rows.length > 0 && <Button size="sm" variant="primary" disabled={!picked.size} onClick={apply}>{picked.size === rows.length ? t('Use all') : t('Use the ticked fields')}</Button>}
+            <Button size="sm" onClick={() => { setResult(null); setOpen(false); }}>{rows.length ? t('Discard') : t('Close')}</Button>
           </div>
         </>
       )}

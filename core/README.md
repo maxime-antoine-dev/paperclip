@@ -10,8 +10,10 @@ is, and what a change does.
 
 | File | Holds |
 |---|---|
-| [`src/model.ts`](src/model.ts) | The board types (topics, capsules, trash), capsule kinds and statuses, `LIMITS`, id formats, `newId`, `byOrder`, `emptyBoard`, `summarize`, and `sourceIdsOf` (the sources a board cites, trash included). |
+| [`src/model.ts`](src/model.ts) | The board types (topics, capsules with their tags and date since lot 6, trash), capsule kinds and statuses, `LIMITS`, id formats, `newId`, `byOrder`, `emptyBoard` and `inboxTitle`, `summarize`, and `sourceIdsOf` (the sources a board cites, trash included). |
 | [`src/ops.ts`](src/ops.ts) | `Op`, the ten changes a board accepts (lot 4 added `updateWriting`); `normalizeOp`, which checks a change from a client and fills in missing ids; `applyOp`; `OpError`. |
+| [`src/undo.ts`](src/undo.ts) | `inverseOf(before, op, after)` (lot 6): the changes that put a board back as it was before a change, which the web app dispatches to undo it. |
+| [`src/search.ts`](src/search.ts) | `parseQuery` and `capsuleMatches` (lot 6): words and `#tags`, without case or accents, as the board's search box and the search across projects both run them. |
 | [`src/importer.ts`](src/importer.ts) | `importBoard`, which rebuilds a board file field by field (paperclip exports, version 1 or 2, and the original `board.json`), and `remapSources`. |
 | [`src/sources.ts`](src/sources.ts) | Source kinds; `cleanSourceFields`, strict for the API and lenient for imports; `completeSource`; kind guessing; DOI, ISBN and link normalization; duplicate keys; the document types a source may hold; citation display helpers. |
 | [`src/ai.ts`](src/ai.ts) | AI providers (lot 3), which of a provider's models are for chat and which to start on, the actors an AI's changes are credited to, the board outline an AI reads, and `describeOps`, a list of changes in plain words. |
@@ -20,13 +22,14 @@ is, and what a change does.
 | [`src/charts.ts`](src/charts.ts) | The chart format stored on a capsule, `cleanChart`, the kinds a table allows (`kindFits`), roles and their guesses (`suggestRoles`), number and date formatting per language, colour checks (contrast, colours too close), and a chart's source caption (`sourceCaption`, `sourceLabel`). |
 | [`src/chart-option.ts`](src/chart-option.ts) | `drawChart`: a chart and its table into an ECharts option object (without importing ECharts, so the server can draw the same chart), or a table, a big number, or the problems that stop it. Colours come in as a theme. |
 | [`src/markdown.ts`](src/markdown.ts) | The written text of a capsule (lot 4): a small Markdown (paragraphs, emphasis, strong, http(s) and mailto links, quotes, lists, small headings) parsed into a tree that every output renders, so no output takes HTML from an author; `countWords`, `escapeMarkdown`. |
-| [`src/writing.ts`](src/writing.ts) | Writing (lot 4): the presets (topics, citation style and how the piece is exported), a project's writing settings and `cleanWriting`, notes and references in three citation styles, and `assemblePiece`, the piece in board order that the editor, the exports, the AI and published pages all read, with its section headings and annex as they are written out. |
+| [`src/writing.ts`](src/writing.ts) | Writing (lot 4): the presets (topics, citation style and how the piece is exported), a project's writing settings and `cleanWriting`, the piece's language and its own words (`PIECE_LANGS`, `pieceTerms`, and `presetTopics` in French; lot 6), notes and references in three citation styles, and `assemblePiece`, the piece in board order that the editor, the exports, the AI and published pages all read, with its section headings and annex as they are written out. |
 | [`src/prompts.ts`](src/prompts.ts) | Writing prompts (lot 4): the built-in ones, `cleanPrompt`, the variables a prompt can use and `promptVariables`, which fills them from the board for a block, a section or the whole piece. |
 | [`src/publishing.ts`](src/publishing.ts) | Publishing (lot 9): the audiences, `PUBLISH_LIMITS`, the columns a chart publishes (`chartColumns`) and the check of a table the browser sends (`cleanPublishedTable`), and `snapshotOf`, the piece as a published page keeps it. |
 | [`src/exchange.ts`](src/exchange.ts) | The import format: finding the JSON in a pasted answer (`extractJson`), reading it into a draft for the preview (`readImport`), the three prompts, the library export, and the `ImportRequest` the preview sends to `POST /api/import`. |
 
-[`test/`](test) has a test file for each of ops, importer, sources, exchange, data, steps,
-charts, markdown, writing, prompts and publishing, plus the determinism guardrail.
+[`test/`](test) has a test file for each of ops, undo (with search), importer, sources,
+exchange, data, steps, charts, markdown, writing, prompts and publishing, plus the
+determinism guardrail.
 
 ## Determinism
 

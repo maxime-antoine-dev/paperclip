@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { AiProviderId } from '@paperclip/core/ai';
 import { client, unwrap, ApiError, NetworkError, type Schemas } from './client.ts';
 import { keys, queryClient } from './query-client.ts';
+import { t } from '../lib/i18n.ts';
 
 export type AiConnection = Schemas['AiConnectionDto'];
 export type AiSettings = Schemas['AiSettingsDto'];
@@ -92,12 +93,12 @@ export async function sendChat(projectId: string, text: string, on: (e: ChatEven
     r = await client.POST('/api/projects/{id}/chat', { params: { path: { id: projectId } }, body: { text }, parseAs: 'stream', signal });
   } catch (e) {
     if ((e as Error).name === 'AbortError') return;
-    throw new NetworkError('No connection to the server.');
+    throw new NetworkError(t('No connection to the server.'));
   }
   const res = r.response;
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { error?: string; code?: string } | null;
-    throw new ApiError(res.status, body?.error || `The server answered ${res.status}.`, body?.code ?? null);
+    throw new ApiError(res.status, body?.error || t('The server answered {status}.', { status: res.status }), body?.code ?? null);
   }
   if (!res.body) return;
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -116,7 +117,7 @@ export async function sendChat(projectId: string, text: string, on: (e: ChatEven
       }
     }
   } catch (e) {
-    if ((e as Error).name !== 'AbortError') throw new NetworkError('The connection to the server was lost.');
+    if ((e as Error).name !== 'AbortError') throw new NetworkError(t('The connection to the server was lost.'));
   }
 }
 

@@ -10,6 +10,8 @@
 
 import { applyOp, type LoggedOp, type Op } from '@paperclip/core/ops';
 import { newId, type Actor, type Board } from '@paperclip/core/model';
+import { inverseOf } from '@paperclip/core/undo';
+import { t } from './i18n.ts';
 import { client, unwrap, shareHeaders, ApiError, NetworkError, errorText, type Schemas } from '../server/client.ts';
 import { load, save } from './storage.ts';
 
@@ -36,7 +38,33 @@ export type SyncSnapshot = {
   live: boolean;
   /** Everyone signed in with the board open, you included (lot 5). */
   presence: PresencePerson[];
+  /** What undo and redo would do, or null when there is nothing (lot 6). */
+  undo: string | null;
+  redo: string | null;
 };
+
+/** One undo or redo step: the changes that reverse an action, and what the action was. */
+type Step = { ops: Op[]; label: string };
+/** Steps kept per tab. */
+const UNDO_DEPTH = 100;
+
+/** What a change did, for the undo and redo buttons' labels. */
+export function describeOp(op: Op, board: Board): string {
+  const capsule = (id: string) => board.capsules.find((c) => c.id === id)?.title ?? board.trash.find((c) => c.id === id)?.title ?? '';
+  const topic = (id: string) => board.topics.find((x) => x.id === id)?.title ?? '';
+  switch (op.op) {
+    case 'addCapsule': return t('add “{title}”', { title: op.capsule.title ?? '' });
+    case 'updateCapsule': return t('edit “{title}”', { title: capsule(op.id) });
+    case 'moveCapsule': return t('move “{title}”', { title: capsule(op.id) });
+    case 'deleteCapsule': return t('delete “{title}”', { title: capsule(op.id) });
+    case 'restoreCapsule': return t('restore “{title}”', { title: capsule(op.id) });
+    case 'addTopic': return t('add the topic “{title}”', { title: op.topic.title });
+    case 'updateTopic': return t('edit the topic “{title}”', { title: topic(op.id) });
+    case 'moveTopic': return t('move the topic “{title}”', { title: topic(op.id) });
+    case 'deleteTopic': return t('delete the topic “{title}”', { title: topic(op.id) });
+    case 'updateWriting': return t('change the writing settings');
+  }
+}
 
 const BATCH = 50;
 
@@ -49,7 +77,17 @@ export class ProjectSync {
   private pending: Pending[] = [];
   private snap: SyncSnapshot = {
     phase: 'loading', error: '', project: null, board: null, version: 0, pending: 0, save: 'idle', savedAt: null, live: false, presence: [],
+    undo: null, redo: null,
   };
+  /**
+   * Undo and redo (lot 6): this tab's own changes, each kept as the changes core computes to
+   * reverse it. The changes one action makes at once (in the same task) are one step.
+   */
+  private undoSteps: Step[] = [];
+  private redoSteps: Step[] = [];
+  private open: Step | null = null;
+  /** While undoing or redoing: the reverses of what is applied, for the other stack. */
+  private replay: Op[] | null = null;
   /** The live stream's id, from its `hello`, and what this tab has open (lot 5). */
   private connection: string | null = null;
   private focus: { capsuleId: string | null; view: 'board' | 'write' } = { capsuleId: null, view: 'board' };
@@ -163,7 +201,7 @@ export class ProjectSync {
       if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return this.gone(e.message);
       if (e instanceof NetworkError) {
         if (this.serverBoard) this.emit({ save: 'offline' });
-        else this.emit({ phase: 'error', error: 'You are offline and this project is not saved on this device yet.' });
+        else this.emit({ phase: 'error', error: t('You are offline and this project is not saved on this device yet.') });
         return;
       }
       if (!this.serverBoard) this.emit({ phase: 'error', error: errorText(e) });
@@ -200,7 +238,7 @@ export class ProjectSync {
     });
     es.addEventListener('meta', () => this.queue(() => this.reload()));
     es.addEventListener('access', () => this.queue(() => this.reload()));
-    es.addEventListener('deleted', () => this.gone('This project was deleted by its owner.'));
+    es.addEventListener('deleted', () => this.gone(t('This project was deleted by its owner.')));
     es.addEventListener('sources', () => this.onSources());
     // Presence (lot 5): each new stream says its id; this tab then says what it has open.
     es.addEventListener('hello', (ev) => {
@@ -236,14 +274,17 @@ export class ProjectSync {
 
   /** Applies a change on screen at once and queues it. Returns an error sentence if refused. */
   dispatch(op: Op): string | null {
-    if (!this.snap.board || !this.actor) return 'This board is read-only.';
-    if (!this.canEdit) return 'You can view this project but not change it.';
+    if (!this.snap.board || !this.actor) return t('This board is read-only.');
+    if (!this.canEdit) return t('You can view this project but not change it.');
     const p: Pending = { id: newId('o'), op, at: new Date().toISOString(), by: this.actor };
+    const before = this.snap.board;
+    let after: Board;
     try {
-      applyOp(this.snap.board, op, { at: p.at, by: p.by });
+      after = applyOp(before, op, { at: p.at, by: p.by });
     } catch (e) {
       return errorText(e);
     }
+    this.remember(before, op, after);
     this.pending.push(p);
     this.persist();
     this.recompute();
@@ -253,6 +294,51 @@ export class ProjectSync {
 
   flush() {
     return this.queue(() => this.sendPending());
+  }
+
+  private remember(before: Board, op: Op, after: Board) {
+    const reverse = inverseOf(before, op, after);
+    if (!reverse.length) return;
+    // A later change is reversed first.
+    if (this.replay) { this.replay.unshift(...reverse); return; }
+    if (this.open) { this.open.ops.unshift(...reverse); return; }
+    this.open = { ops: reverse, label: describeOp(op, before) };
+    this.undoSteps = [...this.undoSteps, this.open].slice(-UNDO_DEPTH);
+    this.redoSteps = [];
+    queueMicrotask(() => { this.open = null; });
+    this.emitSteps();
+  }
+
+  private emitSteps() {
+    this.emit({ undo: this.undoSteps.at(-1)?.label ?? null, redo: this.redoSteps.at(-1)?.label ?? null });
+  }
+
+  /** Undoes this tab's last change. Returns an error sentence when it no longer applies. */
+  undo(): string | null { return this.step('undo'); }
+  redo(): string | null { return this.step('redo'); }
+
+  private step(which: 'undo' | 'redo'): string | null {
+    const from = which === 'undo' ? this.undoSteps : this.redoSteps;
+    const step = from.at(-1);
+    if (!step) return null;
+    from.pop();
+    this.open = null;
+    this.replay = [];
+    let error: string | null = null;
+    for (const op of step.ops) {
+      error = this.dispatch(op);
+      if (error) break;
+    }
+    const reverse = this.replay;
+    this.replay = null;
+    // What did apply can be redone (or undone again); a step that applied nothing is dropped.
+    if (reverse.length) {
+      const next = { ops: reverse, label: step.label };
+      if (which === 'undo') this.redoSteps = [...this.redoSteps, next].slice(-UNDO_DEPTH);
+      else this.undoSteps = [...this.undoSteps, next].slice(-UNDO_DEPTH);
+    }
+    this.emitSteps();
+    return error && (which === 'undo' ? t('Cannot undo: {reason}', { reason: error }) : t('Cannot redo: {reason}', { reason: error }));
   }
 
   /** Sends the queue in order. Runs inside the chain: never call queue() from here. */
@@ -274,18 +360,18 @@ export class ProjectSync {
           }
           if (e instanceof ApiError && (e.status === 403 || e.status === 404)) {
             this.pending = [];
-            this.onNotice(`Your changes were not saved: ${e.message}`);
+            this.onNotice(t('Your changes were not saved: {reason}', { reason: e.message }));
             await this.reload();
             return;
           }
           // Refused as a whole (e.g. the board is full): drop it rather than retry forever.
           this.pending = this.pending.slice(batch.length);
-          this.onNotice(`Not saved: ${errorText(e)}`);
+          this.onNotice(t('Not saved: {reason}', { reason: errorText(e) }));
           this.emit({ save: 'error' });
           await this.reload();
           return;
         }
-        for (const res of r.results) if (!res.ok && res.error) this.onNotice(`Not saved: ${res.error}`);
+        for (const res of r.results) if (!res.ok && res.error) this.onNotice(t('Not saved: {reason}', { reason: res.error }));
         const sent = new Set(batch.map((b) => b.id));
         this.pending = this.pending.filter((p) => !sent.has(p.id));
         const entries = entriesOf(r);

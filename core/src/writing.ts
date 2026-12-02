@@ -114,21 +114,70 @@ const PRESET_IDS: ReadonlySet<string> = new Set(PRESETS.map((p) => p.id));
 
 export const presetOf = (id: string | undefined): Preset => PRESETS.find((p) => p.id === id) ?? PRESETS[0];
 
+/** The presets' topics in French, by their English words (lot 6). */
+const TOPICS_FR: Readonly<Record<string, string>> = {
+  'The hook': 'L’accroche', 'The opening: a scene, a quote, a number.': 'L’ouverture\u00a0: une scène, une citation, un chiffre.',
+  'Context': 'Contexte', 'What the reader needs to know first.': 'Ce que le lecteur doit savoir d’abord.',
+  'Data and method': 'Données et méthode', 'Where the evidence comes from.': 'D’où viennent les preuves.',
+  'Findings': 'Constats', 'Counter-arguments': 'Contre-arguments', 'The best case against the argument.': 'Le meilleur argument contre la thèse.',
+  'What remains': 'Ce qui reste', 'In short': 'En bref', 'What was found, in a few lines.': 'Ce qui a été trouvé, en quelques lignes.',
+  'The question': 'La question', 'What was looked into, and why it matters.': 'Ce qui a été examiné, et pourquoi c’est important.',
+  'What we found': 'Ce que nous avons trouvé', 'How we know': 'Comment nous le savons',
+  'Documents, data, interviews: the evidence and its limits.': 'Documents, données, entretiens\u00a0: les preuves et leurs limites.',
+  'Responses': 'Réponses', 'What the people and organisations named said.': 'Ce qu’ont répondu les personnes et organisations citées.',
+  'What happens next': 'La suite', 'Introduction': 'Introduction', 'The question, and the plan of the chapter.': 'La question, et le plan du chapitre.',
+  'Literature review': 'État de l’art', 'What is known, and the gap.': 'Ce que l’on sait, et ce qui manque.',
+  'Method': 'Méthode', 'Results': 'Résultats', 'Discussion': 'Discussion', 'What the results mean, and their limits.': 'Ce que signifient les résultats, et leurs limites.',
+  'Conclusion': 'Conclusion', 'Cold open': 'Ouverture', 'The first thirty seconds.': 'Les trente premières secondes.',
+  'Who we are, and what this episode is about.': 'Qui nous sommes, et de quoi parle cet épisode.',
+  'First segment': 'Première partie', 'Second segment': 'Deuxième partie', 'Wrap-up': 'Conclusion de l’épisode',
+  'What to remember, and what comes next.': 'Ce qu’il faut retenir, et la suite.',
+  'Summary': 'Résumé', 'The project in one paragraph.': 'Le projet en un paragraphe.', 'Objectives': 'Objectifs',
+  'Background': 'Contexte et état de l’art', 'The state of the art, and why now.': 'L’état de l’art, et pourquoi maintenant.',
+  'Methodology': 'Méthodologie', 'Work plan': 'Plan de travail', 'Tasks, people and milestones.': 'Tâches, personnes et étapes.',
+  'Budget justification': 'Justification du budget', 'Impact': 'Impact', 'Who benefits, and how it will be shared.': 'Qui en profite, et comment ce sera partagé.',
+};
+
+/**
+ * A preset's starting topics, in the piece's language: French ones in French (lot 6), any
+ * other in English. They are the user's own once the project exists.
+ */
+export function presetTopics(preset: string | undefined, language?: string): { id: string; title: string; blurb: string }[] {
+  const fr = language === 'fr';
+  const say = (s: string) => (fr && s ? TOPICS_FR[s] ?? s : s);
+  return presetOf(preset).topics.map((t) => ({ id: t.id, title: say(t.title), blurb: say(t.blurb) }));
+}
+
+/**
+ * The languages a piece is written in (lot 6), the same as charts' numbers and dates. The
+ * published page writes its own words in English or French, and in English otherwise.
+ */
+export const PIECE_LANGS = [
+  { id: 'en', label: 'English' }, { id: 'fr', label: 'Français' }, { id: 'de', label: 'Deutsch' },
+  { id: 'es', label: 'Español' }, { id: 'it', label: 'Italiano' }, { id: 'nl', label: 'Nederlands' },
+  { id: 'pt', label: 'Português' },
+] as const;
+export type PieceLang = (typeof PIECE_LANGS)[number]['id'];
+const PIECE_LANG_IDS: ReadonlySet<string> = new Set(PIECE_LANGS.map((l) => l.id));
+export const isPieceLang = (v: unknown): v is PieceLang => typeof v === 'string' && PIECE_LANG_IDS.has(v);
+
 /** A project's writing settings, kept in its board so they sync and travel in an export. */
 export type Writing = {
   preset: PresetId;
   citations: CitationStyle;
-  /** Voice, audience, language, house rules: a few lines fed to every prompt. */
+  /** Voice, audience, house rules: a few lines fed to every prompt. */
   style: string;
   /** The length aimed at, in words, or null. */
   length: number | null;
+  /** The piece's language (lot 6). Boards from before lot 6 read as English. */
+  language: PieceLang;
 };
 
 export const WRITING_LIMITS = { style: 2000, length: 200_000 } as const;
 
-export function defaultWriting(preset?: string): Writing {
+export function defaultWriting(preset?: string, language?: string): Writing {
   const p = presetOf(preset);
-  return { preset: p.id, citations: p.citations, style: '', length: null };
+  return { preset: p.id, citations: p.citations, style: '', length: null, language: isPieceLang(language) ? language : 'en' };
 }
 
 /** The settings of a board; boards from before lot 4 have none and get the defaults. */
@@ -160,6 +209,10 @@ export function cleanWriting(raw: unknown): Partial<Writing> {
     const n = r.length == null || r.length === '' ? null : Number(r.length);
     if (n != null && (!Number.isInteger(n) || n < 1 || n > WRITING_LIMITS.length)) throw new WritingError(`A target length is a whole number of words, up to ${WRITING_LIMITS.length}.`);
     out.length = n;
+  }
+  if ('language' in r) {
+    if (!isPieceLang(r.language)) throw new WritingError(`Unknown language "${String(r.language)}".`);
+    out.language = r.language;
   }
   return out;
 }
@@ -291,13 +344,40 @@ export function sectionHeading(piece: Piece, s: PieceSection): string {
   return piece.mode.script && s.words ? `${head} (${s.minutes} min)` : head;
 }
 
+/**
+ * The words written around a piece, on its published page and in its exports, in its
+ * language (lot 6): English or French, and English for the others until someone translates
+ * them. Citations themselves keep English conventions.
+ */
+export type PieceTerms = {
+  notes: string; references: string; showNotes: string; annex: string; citedIn: string; readOut: string;
+  by: string; minRead: string; published: string; updated: string; publishedWith: string; chart: string; backToText: string;
+  months: readonly string[];
+};
+const TERMS: Record<'en' | 'fr', PieceTerms> = {
+  en: {
+    notes: 'Notes', references: 'References', showNotes: 'Show notes', annex: 'Annex: the sources', citedIn: 'Cited in', readOut: 'Read out',
+    by: 'By', minRead: 'min read', published: 'Published', updated: 'Updated', publishedWith: 'Published with', chart: 'Chart', backToText: 'Back to the text',
+    months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+  },
+  fr: {
+    notes: 'Notes', references: 'Références', showNotes: 'Notes de l’épisode', annex: 'Annexe : les sources', citedIn: 'Cité dans', readOut: 'À lire',
+    by: 'Par', minRead: 'min de lecture', published: 'Publié le', updated: 'mis à jour le', publishedWith: 'Publié avec', chart: 'Graphique', backToText: 'Retour au texte',
+    months: ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
+  },
+};
+export const pieceTerms = (lang: string | undefined): PieceTerms => TERMS[lang === 'fr' ? 'fr' : 'en'];
+
 /** The annex or show notes, each entry numbered when the text cites by number. */
-export const annexOf = (piece: Piece) => ({
-  title: piece.mode.script ? 'Show notes' : 'Annex: the sources',
-  entries: piece.annex.map((a) => ({
-    ...a, entry: piece.writing.citations === 'numbered' ? `[${a.n}] ${a.entry}` : a.entry, where: `Cited in ${a.sections.join('; ')}.`,
-  })),
-});
+export const annexOf = (piece: Piece) => {
+  const w = pieceTerms(piece.writing.language);
+  return {
+    title: piece.mode.script ? w.showNotes : w.annex,
+    entries: piece.annex.map((a) => ({
+      ...a, entry: piece.writing.citations === 'numbered' ? `[${a.n}] ${a.entry}` : a.entry, where: `${w.citedIn} ${a.sections.join('; ')}.`,
+    })),
+  };
+};
 
 export function pieceWords(text: string | undefined): number {
   return text ? countWords(plainText(parseMarkdown(text))) : 0;

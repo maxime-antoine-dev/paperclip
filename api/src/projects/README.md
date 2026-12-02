@@ -26,7 +26,11 @@ that take a file, and this module has none.
 ## Commands
 
 - `CreateProjectCommand`: a project from a template (the first one, *Blank*, when the id
-  is unknown), with its owner as a member, in one transaction.
+  is unknown), with its owner as a member, in one transaction. `language` (lot 6) is the
+  piece's (`writing.language`; the web app sends the interface's). Without a known one,
+  none is chosen: the AI follows the material's language and the piece reads as English,
+  as for a project from before lot 6. A French project starts with its template's topics, and its *Unsorted*
+  topic, in French (core's `presetTopics` and `inboxTitle`).
 - `RenameProjectCommand`: a new title. Publishes `ProjectRenamedEvent`.
 - `DeleteProjectCommand`: sets `deleted_at`, which hides the project from everyone at
   once. Publishes `ProjectDeletedEvent`.

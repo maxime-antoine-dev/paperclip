@@ -3,9 +3,10 @@
 // Every field is rebuilt and checked: an imported file is untrusted input.
 
 import { cleanChart, type Chart } from './charts.ts';
+import { cleanDate, cleanTags, OpError } from './ops.ts';
 import { cleanWriting, defaultWriting, WritingError, type Writing } from './writing.ts';
 import {
-  INBOX, LIMITS, ID_RE, KIND_IDS, SOURCE_ID_RE, STATUS_IDS, byOrder, newId,
+  INBOX, LIMITS, ID_RE, KIND_IDS, SOURCE_ID_RE, STATUS_IDS, byOrder, inboxTitle, newId,
   type Actor, type Board, type Capsule, type HistoryEntry, type Topic, type TrashedCapsule, type KindId, type StatusId,
 } from './model.ts';
 
@@ -82,6 +83,12 @@ export function importBoard(raw: unknown, importer: Actor, now: string): ImportR
     if (c.chart != null) {
       try { chart = cleanChart(c.chart); } catch (e) { warn(`${where}: its chart could not be read (${e instanceof Error ? e.message : 'unknown'}), so it was left out.`); }
     }
+    // Tags and a date (lot 6): one that does not read is dropped, with a warning, not the capsule.
+    const kept = <T,>(what: string, clean: () => T, none: T): T => {
+      try { return clean(); } catch (e) { if (e instanceof OpError) { warn(`${where}: ${what} left out (${e.message})`); return none; } throw e; }
+    };
+    const tags = c.tags == null ? [] : kept('its tags were', () => cleanTags(c.tags), [] as string[]);
+    const date = kept('its date was', () => cleanDate(c.date), '');
     return {
       id, title, type, status,
       topic: topicIds.get(c.topic) ?? INBOX,
@@ -99,6 +106,8 @@ export function importBoard(raw: unknown, importer: Actor, now: string): ImportR
       ...(locator ? { locator } : {}),
       ...(chart ? { chart } : {}),
       ...(written ? { text: written } : {}),
+      ...(tags.length ? { tags } : {}),
+      ...(date ? { date } : {}),
       origin: actor(c.origin),
       createdAt: iso(c.createdAt),
       updatedAt: iso(c.updatedAt),
@@ -124,8 +133,12 @@ export function importBoard(raw: unknown, importer: Actor, now: string): ImportR
     for (const [k, v] of Object.entries(raw.writing)) {
       try { Object.assign(writing, cleanWriting({ [k]: v })); } catch (e) { if (e instanceof WritingError) warn(`Writing settings: ${e.message}`); else throw e; }
     }
+    // A file from before lot 6 chose no language: the board stays as it was (see updateWriting).
+    if (!('language' in raw.writing) || writing.language !== raw.writing.language) delete (writing as Partial<Writing>).language;
   }
 
+  // A board that came without its inbox gets one in the piece's language (lot 6).
+  if (!inbox) ordered[0].title = inboxTitle(writing?.language);
   const board: Board = { schema: 1, topics: ordered, capsules, trash, updatedAt: now, ...(writing ? { writing } : {}) };
   const size = JSON.stringify(board).length;
   if (size > LIMITS.boardBytes) throw new Error(`This board is too large (${size} bytes, at most ${LIMITS.boardBytes}).`);

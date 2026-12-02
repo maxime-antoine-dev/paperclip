@@ -5,6 +5,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { SOURCE_KINDS, SOURCE_KIND_LABEL, guessKind, type SourceFields, type SourceKindId } from '@paperclip/core/sources';
 import { Button, Field } from '../components/ui.tsx';
 import { errorText } from '../server/client.ts';
+import { t } from '../lib/i18n.ts';
 import { FormatWithAi } from '../ai/FormatWithAi.tsx';
 
 type Draft = {
@@ -89,8 +90,8 @@ export function SourceForm({ initial, mode, file, top, onSubmit, onCancel, onDra
     // submit would otherwise submit the capsule too.
     e.stopPropagation();
     const fields = fieldsOf(d);
-    if (!fields.title && !fields.url && !file) { setError('Give it a title or a link.'); return; }
-    if (d.year.trim() && !/^-?\d{1,4}$/.test(d.year.trim())) { setError('The year should be a number, like 2019.'); return; }
+    if (!fields.title && !fields.url && !file) { setError(t('Give it a title or a link.')); return; }
+    if (d.year.trim() && !/^-?\d{1,4}$/.test(d.year.trim())) { setError(t('The year should be a number, like 2019.')); return; }
     setBusy(true);
     setError('');
     try {
@@ -106,34 +107,36 @@ export function SourceForm({ initial, mode, file, top, onSubmit, onCancel, onDra
     <form className="form source-form" onSubmit={submit} noValidate>
       {top}
       {(mode === 'add' || sourceId) && <FormatWithAi sourceId={mode === 'edit' ? sourceId : undefined} current={fieldsOf(d)} onApply={take} />}
-      <Field label="Title" htmlFor={id('title')} hint={file && !d.title ? 'Leave it empty to use the file name.' : undefined}>
+      <Field label={t('Title')} htmlFor={id('title')} hint={file && !d.title ? t('Leave it empty to use the file name.') : undefined}>
         <input id={id('title')} data-autofocus value={d.title} maxLength={500} onChange={(e) => set('title', e.target.value)} />
       </Field>
-      <Field label="Link" htmlFor={id('url')}>
+      <Field label={t('Link')} htmlFor={id('url')}>
         <input id={id('url')} type="url" inputMode="url" value={d.url} placeholder="https://…" onChange={(e) => set('url', e.target.value)} />
       </Field>
-      <Field label="Kind" htmlFor={id('kind')}
-        hint={!d.kind ? `Guessed: ${SOURCE_KIND_LABEL[guess.kind]}${guess.sure ? '' : ', unsure'}. Pick one to settle it.` : undefined}>
+      <Field label={t('Kind')} htmlFor={id('kind')}
+        hint={!d.kind ? (guess.sure
+          ? t('Guessed: {kind}. Pick one to settle it.', { kind: t(SOURCE_KIND_LABEL[guess.kind]) })
+          : t('Guessed: {kind}, unsure. Pick one to settle it.', { kind: t(SOURCE_KIND_LABEL[guess.kind]) })) : undefined}>
         <select id={id('kind')} value={d.kind} onChange={(e) => set('kind', e.target.value as Draft['kind'])}>
-          {mode === 'add' && <option value="">Guess from the link, DOI, ISBN or file</option>}
-          {SOURCE_KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
+          {mode === 'add' && <option value="">{t('Guess from the link, DOI, ISBN or file')}</option>}
+          {SOURCE_KINDS.map((k) => <option key={k.id} value={k.id}>{t(k.label)}</option>)}
         </select>
       </Field>
-      <Field label="Authors" htmlFor={id('authors')} hint="One per line: a person or an organisation.">
+      <Field label={t('Authors')} htmlFor={id('authors')} hint={t('One per line: a person or an organisation.')}>
         <textarea id={id('authors')} rows={2} value={d.authors} onChange={(e) => set('authors', e.target.value)} />
       </Field>
       <div className="source-form__grid">
-        <Field label="Year" htmlFor={id('year')}>
+        <Field label={t('Year')} htmlFor={id('year')}>
           <input id={id('year')} inputMode="numeric" value={d.year} maxLength={5} onChange={(e) => set('year', e.target.value)} />
         </Field>
-        <Field label="Pages" htmlFor={id('pages')}>
+        <Field label={t('Pages')} htmlFor={id('pages')}>
           <input id={id('pages')} value={d.pages} maxLength={60} placeholder="12–34" onChange={(e) => set('pages', e.target.value)} />
         </Field>
       </div>
-      <Field label="Published in" htmlFor={id('publishedIn')} hint="The journal, newspaper or website, or the book a chapter is in.">
+      <Field label={t('Published in')} htmlFor={id('publishedIn')} hint={t('The journal, newspaper or website, or the book a chapter is in.')}>
         <input id={id('publishedIn')} value={d.publishedIn} maxLength={300} onChange={(e) => set('publishedIn', e.target.value)} />
       </Field>
-      <Field label="Publisher" htmlFor={id('publisher')}>
+      <Field label={t('Publisher')} htmlFor={id('publisher')}>
         <input id={id('publisher')} value={d.publisher} maxLength={300} onChange={(e) => set('publisher', e.target.value)} />
       </Field>
       <div className="source-form__grid">
@@ -144,26 +147,26 @@ export function SourceForm({ initial, mode, file, top, onSubmit, onCancel, onDra
           <input id={id('isbn')} value={d.isbn} maxLength={40} onChange={(e) => set('isbn', e.target.value)} />
         </Field>
       </div>
-      <Field label="Accessed" htmlFor={id('accessed')} hint="When you read a web page.">
+      <Field label={t('Accessed')} htmlFor={id('accessed')} hint={t('When you read a web page.')}>
         <input id={id('accessed')} type="date" value={d.accessed} onChange={(e) => set('accessed', e.target.value)} />
       </Field>
-      <Field label="Tags" htmlFor={id('tags')} hint="Separated by commas.">
+      <Field label={t('Tags')} htmlFor={id('tags')} hint={t('Separated by commas.')}>
         <input id={id('tags')} value={d.tags} onChange={(e) => set('tags', e.target.value)} />
       </Field>
-      <Field label="Note" htmlFor={id('note')} hint="Only you see it, even in shared projects.">
+      <Field label={t('Note')} htmlFor={id('note')} hint={t('Only you see it, even in shared projects.')}>
         <textarea id={id('note')} rows={3} value={d.note} onChange={(e) => set('note', e.target.value)} />
       </Field>
-      <Field label="To check" htmlFor={id('check')} hint="What still needs verifying. Empty it once checked.">
+      <Field label={t('To check')} htmlFor={id('check')} hint={t('What still needs verifying. Empty it once checked.')}>
         <textarea id={id('check')} rows={2} value={d.check} onChange={(e) => set('check', e.target.value)} />
       </Field>
       <label className="check">
         <input type="checkbox" checked={d.hidden} onChange={(e) => set('hidden', e.target.checked)} />
-        <span>Hide from friends <span className="muted">(friends come in a later version; people in a project that cites it still see the citation)</span></span>
+        <span>{t('Hide from friends')} <span className="muted">{t('(your friends do not see it; people in a project that cites it still see the citation)')}</span></span>
       </label>
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="row panel__actions">
-        <Button type="submit" variant="primary" disabled={busy}>{busy ? 'Saving…' : mode === 'add' ? 'Add source' : 'Save changes'}</Button>
-        <Button onClick={onCancel}>Cancel</Button>
+        <Button type="submit" variant="primary" disabled={busy}>{busy ? t('Saving…') : mode === 'add' ? t('Add source') : t('Save changes')}</Button>
+        <Button onClick={onCancel}>{t('Cancel')}</Button>
       </div>
     </form>
   );

@@ -7,7 +7,7 @@
 import { rolesOf, type Chart } from './charts.ts';
 import { DATA_LIMITS, type Cell, type Column, type Table } from './data.ts';
 import { plainText, type MdBlock } from './markdown.ts';
-import { annexOf, sectionHeading, type Piece, type PieceBlock } from './writing.ts';
+import { annexOf, sectionHeading, type Piece, type PieceBlock, type PieceLang } from './writing.ts';
 
 export const AUDIENCES = [
   { id: 'link', label: 'Anyone with the link', help: 'Search engines are asked not to list it.' },
@@ -131,6 +131,8 @@ export type Snapshot = {
   words: number;
   /** The picture link previews show: the first chart's still, else the first picture. */
   image: string | null;
+  /** The piece's language (lot 6). Absent on pieces published before, which are English. */
+  lang?: PieceLang;
 };
 
 /** The opening words of the piece, cut at a word, for a link preview. */
@@ -178,6 +180,7 @@ export function snapshotOf(piece: Piece, title: string, figure: (b: PieceBlock) 
     annex: { title: annex.title, entries: annex.entries.map((e) => ({ entry: e.entry, where: e.where })) },
     words: piece.words,
     image: image ?? firstPicture,
+    lang: piece.writing.language,
   };
 }
 

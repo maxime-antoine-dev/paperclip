@@ -32,7 +32,7 @@ describe('writing prompts (lot 4)', () => {
     expect(v.sources).toBe('- Hannah Arendt, The Human Condition, 1958.');
     expect(v.text).toBe('[c-2]\nLabour is cyclical.');
     expect(v.outline).toBe('Article or essay.\nOne\n  - Action\n  - Labour (3 words written)\nTwo\n  - Later');
-    expect(v.style).toBe('Plain, for students.');
+    expect(v.style).toBe('Plain, for students, in English');
     expect(v.length).toBe('about 1500 words for the whole piece (3 written so far)');
   });
 

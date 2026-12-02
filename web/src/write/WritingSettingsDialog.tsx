@@ -4,7 +4,8 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import type { Op } from '@paperclip/core/ops';
-import { CITATION_STYLES, PRESETS, WRITING_LIMITS, presetOf, type CitationStyle, type PresetId, type Writing } from '@paperclip/core/writing';
+import { CITATION_STYLES, PIECE_LANGS, PRESETS, WRITING_LIMITS, presetOf, type CitationStyle, type PieceLang, type PresetId, type Writing } from '@paperclip/core/writing';
+import { t } from '../lib/i18n.ts';
 import { Button, Dialog, Field } from '../components/ui.tsx';
 
 export function WritingSettingsDialog({ open, onClose, writing, dispatch }: {
@@ -14,6 +15,7 @@ export function WritingSettingsDialog({ open, onClose, writing, dispatch }: {
   const [citations, setCitations] = useState<CitationStyle>(writing.citations);
   const [style, setStyle] = useState(writing.style);
   const [length, setLength] = useState(writing.length == null ? '' : String(writing.length));
+  const [language, setLanguage] = useState<PieceLang>(writing.language);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -22,51 +24,59 @@ export function WritingSettingsDialog({ open, onClose, writing, dispatch }: {
     setCitations(writing.citations);
     setStyle(writing.style);
     setLength(writing.length == null ? '' : String(writing.length));
+    setLanguage(writing.language);
     setError('');
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function save(e: FormEvent) {
     e.preventDefault();
     const n = length.trim() === '' ? null : Number(length);
-    const err = dispatch({ op: 'updateWriting', patch: { preset, citations, style, length: n } });
+    // The language only when it changed: a board from before lot 6 that never chose one keeps
+    // its AI writing in the language of the material.
+    const err = dispatch({ op: 'updateWriting', patch: { preset, citations, style, length: n, ...(language !== writing.language ? { language } : {}) } });
     if (err) { setError(err); return; }
     onClose();
   }
 
   return (
-    <Dialog open={open} onClose={onClose} title="Writing settings" wide>
+    <Dialog open={open} onClose={onClose} title={t('Writing settings')} wide>
       <form className="form" onSubmit={save}>
         <fieldset className="choices">
-          <legend>What you are writing</legend>
+          <legend>{t('What you are writing')}</legend>
           {PRESETS.map((p) => (
             <label key={p.id} className="choice">
               <input type="radio" name="preset" checked={preset === p.id}
                 onChange={() => { setPreset(p.id); setCitations(p.citations); }} />
-              <span><strong>{p.label}</strong><span className="muted">{p.help}</span></span>
+              <span><strong>{t(p.label)}</strong><span className="muted">{t(p.help)}</span></span>
             </label>
           ))}
         </fieldset>
-        <p className="muted">Changing it changes the layout and the exports, not the board: add the sections you need on the board.</p>
+        <p className="muted">{t('Changing it changes the layout and the exports, not the board: add the sections you need on the board.')}</p>
         <fieldset className="choices">
-          <legend>Citations</legend>
+          <legend>{t('Citations')}</legend>
           {CITATION_STYLES.map((c) => (
             <label key={c.id} className="choice">
               <input type="radio" name="citations" checked={citations === c.id} onChange={() => setCitations(c.id)} />
-              <span><strong>{c.label}</strong><span className="muted">{c.help}</span></span>
+              <span><strong>{t(c.label)}</strong><span className="muted">{t(c.help)}</span></span>
             </label>
           ))}
         </fieldset>
-        <Field label="Style" htmlFor="ws-style" hint="For your AI: who reads the piece, its tone, what to avoid.">
-          <textarea id="ws-style" rows={3} value={style} maxLength={WRITING_LIMITS.style} onChange={(e) => setStyle(e.target.value)}
-            placeholder="For a general audience. Short sentences, no jargon." />
+        <Field label={t('Language')} htmlFor="ws-language" hint={t('What the piece is written in: the published page, the exports, new charts’ numbers and dates, and what your AI writes in.')}>
+          <select id="ws-language" value={language} onChange={(e) => setLanguage(e.target.value as PieceLang)}>
+            {PIECE_LANGS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
+          </select>
         </Field>
-        <Field label="Target length, in words" htmlFor="ws-length" hint="Leave empty for none.">
+        <Field label={t('Style')} htmlFor="ws-style" hint={t('For your AI: who reads the piece, its tone, what to avoid.')}>
+          <textarea id="ws-style" rows={3} value={style} maxLength={WRITING_LIMITS.style} onChange={(e) => setStyle(e.target.value)}
+            placeholder={t('For a general audience. Short sentences, no jargon.')} />
+        </Field>
+        <Field label={t('Target length, in words')} htmlFor="ws-length" hint={t('Leave empty for none.')}>
           <input id="ws-length" type="number" inputMode="numeric" min={1} max={WRITING_LIMITS.length} step={1} value={length} onChange={(e) => setLength(e.target.value)} />
         </Field>
         {error && <p className="form-error" role="alert">{error}</p>}
         <div className="row row--end">
-          <Button onClick={onClose}>Cancel</Button>
-          <Button type="submit" variant="primary">Save</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
+          <Button type="submit" variant="primary">{t('Save')}</Button>
         </div>
       </form>
     </Dialog>

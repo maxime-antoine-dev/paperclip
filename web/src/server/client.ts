@@ -4,6 +4,7 @@
 
 import createClient from 'openapi-fetch';
 import type { components, paths } from './schema';
+import { t } from '../lib/i18n.ts';
 
 export type Schemas = components['schemas'];
 
@@ -33,11 +34,11 @@ export async function unwrap<T>(request: Promise<Result<T>>): Promise<T> {
     r = await request;
   } catch (e) {
     if ((e as Error).name === 'AbortError') throw e;
-    throw new NetworkError('No connection to the server.');
+    throw new NetworkError(t('No connection to the server.'));
   }
   if (!r.response.ok) {
     const body = (r.error ?? null) as { error?: string; code?: string } | null;
-    throw new ApiError(r.response.status, body?.error || `The server answered ${r.response.status}.`, body?.code ?? null);
+    throw new ApiError(r.response.status, body?.error || t('The server answered {status}.', { status: r.response.status }), body?.code ?? null);
   }
   return r.data as T;
 }
@@ -51,4 +52,4 @@ export const formBody = (form: FormData) => form as never;
 /** The header that lets a share-link visitor read a project. */
 export const shareHeaders = (share: string | null | undefined): Record<string, string> => (share ? { 'x-share-token': share } : {});
 
-export const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.');
+export const errorText = (e: unknown) => (e instanceof Error ? e.message : t('Something went wrong.'));

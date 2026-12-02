@@ -8,7 +8,7 @@ import { sourceCaption, sourceLabel } from '@paperclip/core/charts';
 import { tableToCsv } from '@paperclip/core/data';
 import { escapeMarkdown, parseInline, type Inline, type MdBlock } from '@paperclip/core/markdown';
 import type { Board } from '@paperclip/core/model';
-import { annexOf, assemblePiece, sectionHeading, type CiteSource, type Piece, type PieceBlock } from '@paperclip/core/writing';
+import { annexOf, assemblePiece, pieceTerms, sectionHeading, type CiteSource, type Piece, type PieceBlock } from '@paperclip/core/writing';
 import { isDataSource, loadDocumentBytes, prepare, type Via } from '../charts/dataset.ts';
 import { download, pngOf, svgOf } from '../charts/echarts.ts';
 import { lightChartTheme } from '../charts/theme.ts';
@@ -181,11 +181,11 @@ export function toMarkdown(piece: Piece, title: string, figures: ReadonlyMap<str
       if (!text || !b.blocks.length) continue;
       const cite = !b.cite ? '' : 'note' in b.cite ? `[^${b.cite.note}]` : ` ${b.cite.mark}`;
       // The marker is a paragraph of its own, so a quote written as "> …" stays a quote.
-      if (piece.mode.script && b.readOut) out.push('**[Read out]**');
+      if (piece.mode.script && b.readOut) out.push(`**[${pieceTerms(piece.writing.language).readOut}]**`);
       out.push(`${text}${cite}`);
     }
   }
-  if (piece.references.length) out.push('## References', piece.references.map((r) => `- ${r}`).join('\n'));
+  if (piece.references.length) out.push(`## ${pieceTerms(piece.writing.language).references}`, piece.references.map((r) => `- ${r}`).join('\n'));
   if (piece.annex.length) {
     const a = annexOf(piece);
     out.push(`## ${a.title}`, a.entries.map((e) => `- ${e.entry} ${escapeMarkdown(e.where)}`).join('\n'));
@@ -279,12 +279,12 @@ async function toDocx(piece: Piece, title: string, figures: ReadonlyMap<string, 
       if (f) body.push(...figure(f));
       if (!b.blocks.length) continue;
       const tail: Child[] = !b.cite ? [] : 'note' in b.cite ? [new d.FootnoteReferenceRun(b.cite.note)] : [new d.TextRun(' '), ...line(b.cite.mark)];
-      const lead: Child[] = piece.mode.script && b.readOut ? [new d.TextRun({ text: 'READ OUT: ', bold: true })] : [];
+      const lead: Child[] = piece.mode.script && b.readOut ? [new d.TextRun({ text: `${pieceTerms(piece.writing.language).readOut.toUpperCase()}: `, bold: true })] : [];
       body.push(...blocksOf(b.blocks, tail, lead));
     }
   }
   if (piece.references.length) {
-    body.push(new d.Paragraph({ heading: d.HeadingLevel.HEADING_1, children: [new d.TextRun('References')] }));
+    body.push(new d.Paragraph({ heading: d.HeadingLevel.HEADING_1, children: [new d.TextRun(pieceTerms(piece.writing.language).references)] }));
     for (const r of piece.references) body.push(new d.Paragraph({ indent: { left: 360, hanging: 360 }, children: line(r) }));
   }
   if (piece.annex.length) {

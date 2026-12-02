@@ -3,6 +3,7 @@ import { Copy, Plug, Unplug } from 'lucide-react';
 import { AI_PROVIDERS, chatModels, type AiProviderId } from '@paperclip/core/ai';
 import { Button, Field, Spinner, useToast } from '../components/ui.tsx';
 import { ago, when } from '../lib/format.ts';
+import { t } from '../lib/i18n.ts';
 import { errorText } from '../server/client.ts';
 import {
   addConnection, disconnectApp, removeConnection, updateConnection, useAiSettings, useConnectedApps, useModels, type AiConnection,
@@ -18,10 +19,9 @@ export function AiConnectionsCard() {
   const [adding, setAdding] = useState(false);
   return (
     <section className="card" id="ai">
-      <h2>AI</h2>
+      <h2>{t('AI')}</h2>
       <p className="muted">
-        Connect an AI with your own key to ask it about a board, have it propose changes, and format sources.
-        Your key is checked with the provider, kept encrypted on this server, and never shown again.
+        {t('Connect an AI with your own key to ask it about a board, have it propose changes, and format sources. Your key is checked with the provider, kept encrypted on this server, and never shown again.')}
       </p>
       {settings.isPending && <Spinner />}
       {settings.isError && <p className="form-error">{errorText(settings.error)}</p>}
@@ -32,7 +32,7 @@ export function AiConnectionsCard() {
       )}
       {settings.data && (adding || !connections.length
         ? <AddConnection ollama={settings.data.ollama} onDone={() => setAdding(false)} canCancel={connections.length > 0} />
-        : <div><Button onClick={() => setAdding(true)}><Plug size={16} /> Connect another AI</Button></div>)}
+        : <div><Button onClick={() => setAdding(true)}><Plug size={16} /> {t('Connect another AI')}</Button></div>)}
     </section>
   );
 }
@@ -55,48 +55,48 @@ function ConnectionRow({ c, many }: { c: AiConnection; many: boolean }) {
     <li className="ai-item">
       <div className="ai-item__head">
         <div>
-          <strong>{c.label}</strong> <span className="muted">· {c.model}</span>
-          {c.isDefault && many && <span className="tag">Default</span>}
-          {!c.usable && <span className="tag tag--danger">Not usable</span>}
+          <strong>{t(c.label)}</strong> <span className="muted">· {c.model}</span>
+          {c.isDefault && many && <span className="tag">{t('Default')}</span>}
+          {!c.usable && <span className="tag tag--danger">{t('Not usable')}</span>}
           <div className="panel__meta">
-            {c.keyHint ? `Key …${c.keyHint} · ` : ''}Connected {when(c.createdAt)}{c.lastUsedAt ? ` · last used ${ago(c.lastUsedAt)}` : ''}
+            {c.keyHint ? `${t('Key …{hint}', { hint: c.keyHint })} · ` : ''}{t('Connected {when}', { when: when(c.createdAt) })}{c.lastUsedAt ? ` · ${t('last used {ago}', { ago: ago(c.lastUsedAt) })}` : ''}
           </div>
         </div>
         <div className="row">
-          <Button size="sm" variant="ghost" onClick={() => setMode(mode === 'model' ? null : 'model')}>Model</Button>
-          {c.provider !== 'ollama' && <Button size="sm" variant="ghost" onClick={() => setMode(mode === 'key' ? null : 'key')}>Key</Button>}
-          {many && !c.isDefault && <Button size="sm" variant="ghost" disabled={busy} onClick={() => run(() => updateConnection(c.id, { isDefault: true }), `${c.label} is now your default AI.`)}>Make default</Button>}
-          <Button size="sm" variant="ghost" onClick={() => setMode(mode === 'remove' ? null : 'remove')}>Remove</Button>
+          <Button size="sm" variant="ghost" onClick={() => setMode(mode === 'model' ? null : 'model')}>{t('Model')}</Button>
+          {c.provider !== 'ollama' && <Button size="sm" variant="ghost" onClick={() => setMode(mode === 'key' ? null : 'key')}>{t('Key')}</Button>}
+          {many && !c.isDefault && <Button size="sm" variant="ghost" disabled={busy} onClick={() => run(() => updateConnection(c.id, { isDefault: true }), t('{name} is now your default AI.', { name: t(c.label) }))}>{t('Make default')}</Button>}
+          <Button size="sm" variant="ghost" onClick={() => setMode(mode === 'remove' ? null : 'remove')}>{t('Remove')}</Button>
         </div>
       </div>
       {!c.usable && (
         <p className="callout callout--warning">
-          {c.provider === 'ollama' ? 'This server no longer offers Ollama.' : 'Its key can no longer be read on this server (its secret changed). Give the key again.'}
+          {c.provider === 'ollama' ? t('This server no longer offers Ollama.') : t('Its key can no longer be read on this server (its secret changed). Give the key again.')}
         </p>
       )}
       {mode === 'model' && (
-        models.isPending ? <Spinner label="Asking the provider for its models" />
+        models.isPending ? <Spinner label={t('Asking the provider for its models')} />
           : models.isError ? <p className="form-error">{errorText(models.error)}</p>
             : (
               <div className="row">
-                <select className="input grow" aria-label="Model" value={c.model} disabled={busy}
-                  onChange={(e) => run(() => updateConnection(c.id, { model: e.target.value }), `Now using ${e.target.value}.`)}>
+                <select className="input grow" aria-label={t('Model')} value={c.model} disabled={busy}
+                  onChange={(e) => run(() => updateConnection(c.id, { model: e.target.value }), t('Now using {model}.', { model: e.target.value }))}>
                   {[...new Set([c.model, ...(models.data ?? [])])].map((m) => <option key={m} value={m}>{m}</option>)}
                 </select>
               </div>
             )
       )}
       {mode === 'key' && (
-        <form className="row" onSubmit={(e) => { e.preventDefault(); void run(() => updateConnection(c.id, { key: key.trim() }), 'Key replaced.'); }}>
-          <input className="input grow" type="password" autoComplete="off" placeholder="The new key" aria-label="New key" value={key} onChange={(e) => setKey(e.target.value)} />
-          <Button type="submit" disabled={busy || !key.trim()}>Check and save</Button>
+        <form className="row" onSubmit={(e) => { e.preventDefault(); void run(() => updateConnection(c.id, { key: key.trim() }), t('Key replaced.')); }}>
+          <input className="input grow" type="password" autoComplete="off" placeholder={t('The new key')} aria-label={t('New key')} value={key} onChange={(e) => setKey(e.target.value)} />
+          <Button type="submit" disabled={busy || !key.trim()}>{t('Check and save')}</Button>
         </form>
       )}
       {mode === 'remove' && (
         <div className="row">
-          <span>Remove {c.label}? Your chats stay.</span>
-          <Button size="sm" variant="danger" disabled={busy} onClick={() => run(() => removeConnection(c.id), `${c.label} removed.`)}>Remove</Button>
-          <Button size="sm" onClick={() => setMode(null)}>Cancel</Button>
+          <span>{t('Remove {name}? Your chats stay.', { name: t(c.label) })}</span>
+          <Button size="sm" variant="danger" disabled={busy} onClick={() => run(() => removeConnection(c.id), t('{name} removed.', { name: t(c.label) }))}>{t('Remove')}</Button>
+          <Button size="sm" onClick={() => setMode(null)}>{t('Cancel')}</Button>
         </div>
       )}
       {error && <p className="form-error" role="alert">{error}</p>}
@@ -121,7 +121,7 @@ function AddConnection({ ollama, onDone, canCancel }: { ollama: boolean; onDone:
     setError('');
     try {
       const r = await addConnection({ provider, ...(info.needsKey ? { key: key.trim() } : {}), ...(model ? { model } : {}) });
-      toast(`${r.connection.label} connected, using ${r.connection.model}.`);
+      toast(t('{name} connected, using {model}.', { name: t(r.connection.label), model: r.connection.model }));
       setKey('');
       onDone();
     } catch (err) {
@@ -133,21 +133,21 @@ function AddConnection({ ollama, onDone, canCancel }: { ollama: boolean; onDone:
 
   return (
     <form className="form" onSubmit={submit}>
-      <div className="seg" role="radiogroup" aria-label="Provider">
+      <div className="seg" role="radiogroup" aria-label={t('Provider')}>
         {offered.map((p) => (
           <button key={p.id} type="button" role="radio" aria-checked={provider === p.id} aria-pressed={provider === p.id}
-            onClick={() => { setProvider(p.id); setError(''); setModel(''); }}>{p.label}</button>
+            onClick={() => { setProvider(p.id); setError(''); setModel(''); }}>{t(p.label)}</button>
         ))}
       </div>
       {info.needsKey ? (
-        <Field label="API key" htmlFor="ai-key" hint={<>Create one at <a href={info.keyUrl} target="_blank" rel="noreferrer">{new URL(info.keyUrl).host}</a>. Using it is billed to your account there.</>}>
+        <Field label={t('API key')} htmlFor="ai-key" hint={<>{t('Create one at')} <a href={info.keyUrl} target="_blank" rel="noreferrer">{new URL(info.keyUrl).host}</a>. {t('Using it is billed to your account there.')}</>}>
           <input id="ai-key" type="password" autoComplete="off" placeholder={info.keyPlaceholder} value={key} onChange={(e) => setKey(e.target.value)} />
         </Field>
       ) : (
-        <Field label="Model" htmlFor="ai-model" hint="Runs on this server: nothing leaves it.">
+        <Field label={t('Model')} htmlFor="ai-model" hint={t('Runs on this server: nothing leaves it.')}>
           {ollamaModels.isPending ? <Spinner /> : ollamaModels.isError ? <p className="form-error">{errorText(ollamaModels.error)}</p> : (
             <select id="ai-model" value={model} onChange={(e) => setModel(e.target.value)}>
-              <option value="">Suggested</option>
+              <option value="">{t('Suggested')}</option>
               {chatModels(ollamaModels.data ?? []).map((m) => <option key={m} value={m}>{m}</option>)}
             </select>
           )}
@@ -156,9 +156,9 @@ function AddConnection({ ollama, onDone, canCancel }: { ollama: boolean; onDone:
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="row">
         <Button type="submit" variant="primary" disabled={busy || (info.needsKey && !key.trim())}>
-          {busy ? <><Spinner label="Checking" /> Checking…</> : <><Plug size={16} /> Connect</>}
+          {busy ? <><Spinner label={t('Checking')} /> {t('Checking…')}</> : <><Plug size={16} /> {t('Connect')}</>}
         </Button>
-        {canCancel && <Button onClick={onDone}>Cancel</Button>}
+        {canCancel && <Button onClick={onDone}>{t('Cancel')}</Button>}
       </div>
     </form>
   );
@@ -177,25 +177,24 @@ export function ConnectedAppsCard() {
 
   async function disconnect(clientId: string, name: string) {
     setBusy(clientId);
-    try { await disconnectApp(clientId); toast(`${name} is disconnected.`); } catch (e) { toast(errorText(e)); } finally { setBusy(''); }
+    try { await disconnectApp(clientId); toast(t('{name} is disconnected.', { name })); } catch (e) { toast(errorText(e)); } finally { setBusy(''); }
   }
 
   return (
     <section className="card" id="apps">
-      <h2>AI apps</h2>
+      <h2>{t('AI apps')}</h2>
       {apps.isPending && <Spinner />}
       {apps.isError && <p className="form-error">{errorText(apps.error)}</p>}
-      {apps.data && !mcpUrl && <p className="muted">Connecting AI apps needs this server on an HTTPS address (APP_URL).</p>}
+      {apps.data && !mcpUrl && <p className="muted">{t('Connecting AI apps needs this server on an HTTPS address (APP_URL).')}</p>}
       {mcpUrl && (
         <>
           <p className="muted">
-            Use your boards from Claude, ChatGPT or another app that takes MCP connectors: add a custom connector with this
-            address, then sign in here when the app asks. It can then read your projects and library, and change the boards you can edit, as you.
+            {t('Use your boards from Claude, ChatGPT or another app that takes MCP connectors: add a custom connector with this address, then sign in here when the app asks. It can then read your projects and library, and change the boards you can edit, as you.')}
           </p>
           <div className="row">
-            <input className="input grow" readOnly value={mcpUrl} aria-label="Connector address" onFocus={(e) => e.currentTarget.select()} />
-            <Button onClick={() => { void navigator.clipboard.writeText(mcpUrl).then(() => toast('Address copied.'), () => toast('Select the address and copy it.')); }}>
-              <Copy size={16} /> Copy
+            <input className="input grow" readOnly value={mcpUrl} aria-label={t('Connector address')} onFocus={(e) => e.currentTarget.select()} />
+            <Button onClick={() => { void navigator.clipboard.writeText(mcpUrl).then(() => toast(t('Address copied.')), () => toast(t('Select the address and copy it.'))); }}>
+              <Copy size={16} /> {t('Copy')}
             </Button>
           </div>
           {connected.length > 0 ? (
@@ -205,14 +204,14 @@ export function ConnectedAppsCard() {
                   <div className="ai-item__head">
                     <div>
                       <strong>{a.name}</strong>
-                      <div className="panel__meta">Connected {when(a.connectedAt)}{a.lastUsedAt ? ` · last signed in ${ago(a.lastUsedAt)}` : ''}</div>
+                      <div className="panel__meta">{t('Connected {when}', { when: when(a.connectedAt) })}{a.lastUsedAt ? ` · ${t('last signed in {ago}', { ago: ago(a.lastUsedAt) })}` : ''}</div>
                     </div>
-                    <Button size="sm" variant="ghost" disabled={busy === a.clientId} onClick={() => disconnect(a.clientId, a.name)}><Unplug size={15} /> Disconnect</Button>
+                    <Button size="sm" variant="ghost" disabled={busy === a.clientId} onClick={() => disconnect(a.clientId, a.name)}><Unplug size={15} /> {t('Disconnect')}</Button>
                   </div>
                 </li>
               ))}
             </ul>
-          ) : <p className="panel__meta">No app is connected.</p>}
+          ) : <p className="panel__meta">{t('No app is connected.')}</p>}
         </>
       )}
     </section>

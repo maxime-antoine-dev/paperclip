@@ -7,7 +7,7 @@
 | 3 | AI: own keys, Ollama, Sign in with ChatGPT, MCP connector, project chat, source formatting | **Done**, not yet deployed anywhere; Sign in with ChatGPT left out (see follow-ups) |
 | 4 | Writing: redact mode (capsules and running text kept in step), a redacted text per capsule, section and full drafts, built-in and custom prompts, presets with their own export modes | **Done**, not yet deployed anywhere |
 | 5 | Working together: friends and their source libraries, comments, presence, activity, ownership transfer | **Done**, not yet deployed anywhere |
-| 6 | Everyday comfort: undo, views, tags, languages | Proposed |
+| 6 | Everyday comfort: undo, views, tags, languages | **Done** |
 | 7 | The public server: free, no billing; deployment on the owner's server, quotas and abuse limits, email, terms, admin, CSP, monitoring, backups | Proposed |
 | 8 | Data and charts: graph capsules from CSV or JSON, table steps, a graph maker with kinds that fit the data, columns to roles, colours, interactive charts, AI chart help | **Done**, not yet deployed anywhere |
 | 9 | Publishing online: a public link to a finished piece, with interactive charts, as a snapshot you republish, safe to show strangers | **Done**, not yet deployed anywhere |
@@ -17,6 +17,145 @@ Now: lot 6, then 7. Decisions so far are listed
 in [docs/brainstorm.md](docs/brainstorm.md#decided).
 
 The scope of each proposed lot is in [docs/brainstorm.md](docs/brainstorm.md).
+
+## Lot 6: the boundary
+
+Fixed before any code was written. Scope that shows up during the lot goes on the
+follow-up list below, not into the diff.
+
+**In:**
+
+- **Undo and redo** of your own changes to a board, in this tab: buttons in the toolbar,
+  and Ctrl or ⌘+Z, Shift+Ctrl or ⌘+Z (and Ctrl+Y). Each undo is a new change computed by
+  core from the board as it was (an edit puts the old values back, a move moves back, a
+  delete restores to the same place, an add goes to the trash), so it syncs, logs and
+  merges like any other change; one that no longer applies (someone deleted the capsule)
+  says so and is dropped. Text being typed keeps the browser's own undo.
+- **Views of the same board**: **List** (capsules by topic, one line each), **Table**
+  (one row per capsule, sorted by any column) and **Timeline** (capsules with a date, in
+  order), beside **Board** and **Write**, with the same search and filters, kept in the
+  address. A capsule gets an optional **date** (a year, a month or a day) for it.
+- **Tags on capsules**: added in the capsule form, shown on cards and in the views,
+  searched, and a tag filter. **Search across all your projects**: a search page that
+  finds capsules by words or `#tag` in every project you are a member of, and opens one.
+- **Languages**:
+  - **The interface in English or French**, chosen in Settings, by default the browser's.
+  - **A piece's language** in the writing settings (English, French, German, Spanish,
+    Italian, Dutch, Portuguese). It is used for the published page (`lang`, and its own
+    words in English or French), the exports, the numbers and dates of new charts, and
+    what the AI is asked to write in. A new project takes the interface's language.
+
+**Leaves room for:** more interface languages (one dictionary file each, checked by a
+test); undo across tabs and devices (inverses are plain changes, computed by core);
+the read-only public board page (the list and table views render without editing).
+
+## Follow-ups (out of lot 6)
+
+Known gaps. Each one is a decision, not an oversight.
+
+- **A command palette and more shortcuts** (in the brainstorm, not in the row): undo and
+  redo come first; a palette needs every action named, which the translation pass does.
+- **Bulk edit, duplicating and archiving projects, the accessibility pass, a read-only
+  public page for a finished board** (in the brainstorm, not in the row).
+- **Undo of what is not a board change**: renaming the project, sharing, sources, comments
+  and publishing are not operations, so undo does not reach them.
+- **Messages from the server stay in English** (found during the lot): API errors, the
+  checks core runs on a change ("There is no 2023-02-30."), AI errors and emails. The
+  server does not know the reader's language; translating them means error codes with
+  parameters on the wire, or a language on the account. A lot of its own. The same holds
+  for the lines of a project's activity, which the server writes, and for a capsule's
+  history notes ("Moved to …"), which core stores on the board in English.
+- **The piece's own words in German, Spanish, Italian, Dutch and Portuguese** (found during
+  the lot): the published page and the exports write "Notes", "References" and the dates
+  in English for them; only English and French have their words (`pieceTerms` in core,
+  one entry per language). The same goes for a new project's starting topics, French only.
+  And in every piece, the few words an export writes on its own (a missing figure's
+  reason, "The chart cannot be drawn.", and the link texts "Picture:" and "The data") are
+  English: they belong in `pieceTerms` too.
+- **The words inside a citation** ("accessed" before a date) stay English in a French
+  piece: citation styles have their own conventions per language, worth doing with the
+  styles themselves.
+- **Tags and dates in the import format** ([docs/import-format.md](docs/import-format.md)):
+  a chatbot's capsules take neither yet, so its prompts do not ask for them. A board file
+  (an export) keeps both. Worth adding with the prompts, when the timeline is in use.
+- **Choosing English for a board from before lot 6** (found in review): such a board has no
+  language until one is chosen (its AI follows the material), but its writing settings
+  show English, so picking English there changes nothing. Choosing another language and
+  then English works. A "the material's language" option would say it plainly.
+- **More interface languages**: one dictionary file each in `web/src/i18n/`, checked by the
+  same test; none was asked for yet.
+- **The Word export declares no language** (found during the lot), so Word checks the
+  spelling in its own default language. The `docx` library takes one per run of text.
+
+## Lot 6: what was verified
+
+- `npm run check` passes: type-check, lint, 288 tests (36 new: core's undo, search,
+  tags and dates, the piece's language, French topics and imports; the API's search,
+  languages and French pages; the web app's French guardrail), the production build, and
+  the OpenAPI file and web types are current.
+- **Core** (`core/test/undo.test.ts` and others):
+  - Each kind of change, undone, gives the board back as it was, and redone gives it as
+    after: edits with fields that were absent (a chart, an AI request, tags, a date) or
+    removed, text that marks a capsule written, moves within and across topics, a delete
+    from the middle, an add (to the trash), a topic renamed, moved, added and deleted
+    (back in its place), and the writing settings. A change that changed nothing has no
+    undo; one whose capsule someone deleted meanwhile is refused with the reason.
+  - A board from before lot 6 keeps no language when another setting changes, is undone,
+    or is imported; choosing one, English included, sets it.
+  - Tags are cleaned (a leading `#`, duplicates in any case, 40 characters, 20 tags) and
+    dates are a year, a month or a real day. A board file keeps both, and drops one that
+    does not read with a warning. Search matches every word and every `#tag` by its
+    start, with or without accents.
+  - Every preset's topics, and the inbox, have their French; other languages keep English.
+- **The API** (`api/test/comfort.test.ts`, 6 tests): tags and a date over the ops route;
+  the search across projects (only your live projects, words and `#tags`, a capsule found
+  by the title or authors of the source it cites, plain-text snippets, 100 hits and
+  `more`, 401 signed out, a project you join appears and a deleted one goes); a new
+  project's language and French topics, none chosen without a known one; a French piece
+  published as a French page (`lang="fr"`, its own words) and its friends' sign-in page
+  in French.
+- **The French interface** (`web/test/i18n.test.ts`): the app parsed with the TypeScript
+  parser has no English left on screen outside `t()`, every key (about 1,250 lines) has its
+  French, no French line is unused, placeholders match, the parts agree, and French
+  punctuation has its no-break spaces.
+- **In Chrome** (headless, against `npm run dev`; two scenarios, 10 checks):
+  - Tags and a date in the capsule form and on the card. Undo and redo by the toolbar and
+    by Ctrl+Z and Ctrl+Shift+Z for an add, an edit and a delete, the labels naming the
+    change, and the server's board agreeing.
+  - The tag chips filter the board and `#hous` finds the `#housing` capsules. The list,
+    the table sorted by date both ways (undated last) and the timeline by year, with the
+    count of undated capsules; a timeline item opens its capsule; the view is in the
+    address.
+  - The search page finds `#housing` in two projects, and a hit opens its capsule in its
+    project.
+  - The piece's language saved from the writing settings. Settings switches the interface
+    to French; a project made in French has French topics; the board, panel, form, undo
+    label, the four views, search (« 1 capsule trouvée. »), the library, friends and
+    settings pages show no English left. Screenshots: board, panel, list, table,
+    timeline (and on a phone), search, write view, library, friends, settings.
+- `/code-review` (medium) found four bugs and four smaller issues, all fixed: undoing a
+  chart or an AI request that was added failed; an older board, or one imported from an
+  older file, got English as its language on any settings change, which turned its AI to
+  English; the search across projects ignored the cited source a board's search box
+  uses; the redo list had no cap; an empty topic edit made an undo step; Ctrl+Z worked
+  under a dialog or an open capsule form; snippets showed raw Markdown.
+
+## Lot 6: what was not verified
+
+- **The other piece languages' pages**: German, Spanish, Italian, Dutch and Portuguese
+  pieces were checked only for `lang` and the AI's instruction, since their pages use the
+  English words (a follow-up).
+- **The French published page in a browser**: checked over HTTP by its HTML (`lang`, its
+  words, the sign-in page), not opened in Chrome.
+- **The French exports**: the Word, PDF and Markdown headings come from `pieceTerms` like
+  the page, but no French export was opened.
+- **Every French screen**: the scenario visited the main ones; the dialogs (sharing,
+  publishing, import, the graph maker, AI settings) were checked by the guardrail and by
+  reading the dictionaries, not on screen.
+- **Undo with several people editing at once**: an undo racing someone else's change was
+  tested in core, not with two browsers.
+- **Search with many projects**: it reads every board whole; tried with a handful.
+- **Docker**: nothing changed in the containers or the proxy, and they were not rebuilt.
 
 ## Lot 5: the boundary
 

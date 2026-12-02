@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { Check, Send, Sparkles, Square, Trash2, X } from 'lucide-react';
 import { Button, IconButton, Spinner, useToast } from '../components/ui.tsx';
 import { errorText } from '../server/client.ts';
+import { t, tn } from '../lib/i18n.ts';
 import { keys, queryClient } from '../server/query-client.ts';
 import { clearChat, decideProposal, sendChat, useAiSettings, useChat, type Chat, type ChatMessage, type Proposal } from '../server/ai.ts';
 
@@ -10,11 +11,11 @@ import { clearChat, decideProposal, sendChat, useAiSettings, useChat, type Chat,
 type Live = { question: ChatMessage | null; text: string; tool: string | null; proposals: Proposal[] };
 
 const STOPS: Record<string, string> = {
-  refused: 'The AI declined to answer this.',
-  limit: 'The answer was cut off: it reached its length limit.',
-  steps: 'The AI stopped after too many lookups. Ask again, more precisely.',
-  stopped: 'You stopped this answer.',
-  running: 'This answer did not finish.',
+  refused: t('The AI declined to answer this.'),
+  limit: t('The answer was cut off: it reached its length limit.'),
+  steps: t('The AI stopped after too many lookups. Ask again, more precisely.'),
+  stopped: t('You stopped this answer.'),
+  running: t('This answer did not finish.'),
 };
 
 /** The longest question, as the API takes it. */
@@ -111,7 +112,7 @@ export function ChatPanel({ projectId, canEdit, hidden, onClose, draft }: {
       // A card of the answer still being written lives in `live`, not in the cache yet.
       const l = liveRef.current;
       if (l?.proposals.some((x) => x.id === next.id)) show({ ...l, proposals: l.proposals.map((x) => (x.id === next.id ? next : x)) });
-      if (accept) toast(next.problems.length ? `Applied, except ${next.problems.length === 1 ? 'one change' : `${next.problems.length} changes`}.` : 'Applied to the board.');
+      if (accept) toast(next.problems.length ? tn(next.problems.length, 'Applied, except one change.', 'Applied, except {n} changes.') : t('Applied to the board.'));
     } catch (err) {
       toast(errorText(err));
       void queryClient.invalidateQueries({ queryKey: keys.chat(projectId) });
@@ -129,23 +130,25 @@ export function ChatPanel({ projectId, canEdit, hidden, onClose, draft }: {
   for (const p of proposals) if (p.messageId) byMessage.set(p.messageId, [...(byMessage.get(p.messageId) ?? []), p]);
 
   return (
-    <aside className="panel chat" aria-label="Ask AI" hidden={hidden}>
+    <aside className="panel chat" aria-label={t('Ask AI')} hidden={hidden}>
       <div className="chat__top">
-        <span className="panel__kind"><Sparkles size={16} /> Ask AI</span>
+        <span className="panel__kind"><Sparkles size={16} /> {t('Ask AI')}</span>
         <div className="row">
           {messages.length > 0 && !live && (
             confirmClear
-              ? <><Button size="sm" variant="danger" onClick={clear}>Clear the chat</Button><Button size="sm" onClick={() => setConfirmClear(false)}>Keep</Button></>
-              : <IconButton label="Clear the chat" onClick={() => setConfirmClear(true)}><Trash2 size={16} /></IconButton>
+              ? <><Button size="sm" variant="danger" onClick={clear}>{t('Clear the chat')}</Button><Button size="sm" onClick={() => setConfirmClear(false)}>{t('Keep')}</Button></>
+              : <IconButton label={t('Clear the chat')} onClick={() => setConfirmClear(true)}><Trash2 size={16} /></IconButton>
           )}
-          <IconButton label="Close" onClick={onClose}><X size={18} /></IconButton>
+          <IconButton label={t('Close')} onClick={onClose}><X size={18} /></IconButton>
         </div>
       </div>
 
       {settings.isPending ? <div className="center"><Spinner /></div> : !connected ? (
         <div className="chat__empty">
-          <p>Connect an AI to ask it about this board: Claude, ChatGPT, OpenRouter{settings.data?.ollama ? ', or the Ollama of this server' : ''}, with your own key.</p>
-          <div><Link className="btn btn--primary" to="/settings#ai">Connect an AI</Link></div>
+          <p>{settings.data?.ollama
+            ? t('Connect an AI to ask it about this board: Claude, ChatGPT, OpenRouter, or the Ollama of this server, with your own key.')
+            : t('Connect an AI to ask it about this board: Claude, ChatGPT, OpenRouter, with your own key.')}</p>
+          <div><Link className="btn btn--primary" to="/settings#ai">{t('Connect an AI')}</Link></div>
         </div>
       ) : (
         <>
@@ -153,11 +156,13 @@ export function ChatPanel({ projectId, canEdit, hidden, onClose, draft }: {
             {chat.isPending && <div className="center"><Spinner /></div>}
             {!chat.isPending && !messages.length && !live && (
               <div className="chat__empty">
-                <p>Ask about this board. The AI reads its topics and capsules, and your library{canEdit ? ', and can propose changes you accept or reject' : ''}.</p>
+                <p>{canEdit
+                  ? t('Ask about this board. The AI reads its topics and capsules, and your library, and can propose changes you accept or reject.')
+                  : t('Ask about this board. The AI reads its topics and capsules, and your library.')}</p>
                 <ul className="chat__ideas">
-                  <li>What is missing to make the argument hold?</li>
-                  <li>Which capsules still need a source?</li>
-                  {canEdit && <li>Sort the inbox into topics.</li>}
+                  <li>{t('What is missing to make the argument hold?')}</li>
+                  <li>{t('Which capsules still need a source?')}</li>
+                  {canEdit && <li>{t('Sort the inbox into topics.')}</li>}
                 </ul>
               </div>
             )}
@@ -172,7 +177,7 @@ export function ChatPanel({ projectId, canEdit, hidden, onClose, draft }: {
                 <div className="chat__msg chat__msg--ai">
                   {live.text ? <p className="chat__text">{live.text}</p> : null}
                   {live.proposals.map((p) => <ProposalCard key={p.id} p={p} canEdit={canEdit} onDecide={decide} />)}
-                  <p className="chat__status"><Spinner label="Answering" /> {live.tool ?? (live.text ? 'Writing…' : 'Thinking…')}</p>
+                  <p className="chat__status"><Spinner label={t('Answering')} /> {live.tool ?? (live.text ? t('Writing…') : t('Thinking…'))}</p>
                 </div>
               </>
             )}
@@ -180,12 +185,12 @@ export function ChatPanel({ projectId, canEdit, hidden, onClose, draft }: {
             <div ref={end} />
           </div>
           <form className="chat__ask" onSubmit={ask}>
-            <textarea ref={box} rows={2} value={text} placeholder="Ask about this board" aria-label="Your question" maxLength={MESSAGE_CHARS}
+            <textarea ref={box} rows={2} value={text} placeholder={t('Ask about this board')} aria-label={t('Your question')} maxLength={MESSAGE_CHARS}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }} />
             {live
-              ? <IconButton label="Stop" onClick={() => abort.current?.abort()}><Square size={16} /></IconButton>
-              : <IconButton label="Send" type="submit" disabled={!text.trim()}><Send size={16} /></IconButton>}
+              ? <IconButton label={t('Stop')} onClick={() => abort.current?.abort()}><Square size={16} /></IconButton>
+              : <IconButton label={t('Send')} type="submit" disabled={!text.trim()}><Send size={16} /></IconButton>}
           </form>
         </>
       )}
@@ -219,12 +224,12 @@ function ProposalCard({ p, canEdit, onDecide }: { p: Proposal; canEdit: boolean;
       {p.status === 'pending' ? (
         canEdit ? (
           <div className="row">
-            <Button size="sm" variant="primary" disabled={busy} onClick={() => act(true)}><Check size={15} /> Apply</Button>
-            <Button size="sm" disabled={busy} onClick={() => act(false)}>Reject</Button>
+            <Button size="sm" variant="primary" disabled={busy} onClick={() => act(true)}><Check size={15} /> {t('Apply')}</Button>
+            <Button size="sm" disabled={busy} onClick={() => act(false)}>{t('Reject')}</Button>
           </div>
-        ) : <p className="panel__meta">You can view this board, not change it.</p>
+        ) : <p className="panel__meta">{t('You can view this board, not change it.')}</p>
       ) : (
-        <p className="panel__meta">{p.status === 'accepted' ? 'Applied to the board.' : 'Rejected.'}</p>
+        <p className="panel__meta">{p.status === 'accepted' ? t('Applied to the board.') : t('Rejected.')}</p>
       )}
     </div>
   );

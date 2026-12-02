@@ -6,6 +6,7 @@ import { ArrowDown, ArrowUp, X } from 'lucide-react';
 import { COLUMN_TYPES, DATA_LIMITS, type Column, type ColumnType } from '@paperclip/core/data';
 import { AGGREGATES, FILTER_OPS, FORMULA_FUNCTIONS, MAX_STEPS, STEP_LABELS, type Aggregate, type FilterOp, type Step, type StepName, type StepProblem } from '@paperclip/core/steps';
 import { Button, IconButton } from '../components/ui.tsx';
+import { t } from '../lib/i18n.ts';
 
 type Props = {
   steps: Step[];
@@ -48,31 +49,31 @@ export function StepsEditor({ steps, before, start, end, problems, onChange }: P
   };
   return (
     <div className="steps">
-      {!steps.length && <p className="panel__meta">The file is drawn as it is. Steps filter, reshape or add to it; the file itself never changes.</p>}
+      {!steps.length && <p className="panel__meta">{t('The file is drawn as it is. Steps filter, reshape or add to it; the file itself never changes.')}</p>}
       <ol className="steps__list">
         {steps.map((s, i) => {
           const problem = problems.find((p) => p.step === i);
           return (
             <li key={i} className={`step${problem ? ' step--problem' : ''}`}>
               <div className="step__head">
-                <span className="step__name">{i + 1}. {STEP_LABELS[s.do]}</span>
+                <span className="step__name">{i + 1}. {t(STEP_LABELS[s.do])}</span>
                 <span className="step__tools">
-                  <IconButton label="Move up" disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={14} /></IconButton>
-                  <IconButton label="Move down" disabled={i === steps.length - 1} onClick={() => move(i, 1)}><ArrowDown size={14} /></IconButton>
-                  <IconButton label="Remove the step" onClick={() => onChange(steps.filter((_, j) => j !== i))}><X size={14} /></IconButton>
+                  <IconButton label={t('Move up')} disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={14} /></IconButton>
+                  <IconButton label={t('Move down')} disabled={i === steps.length - 1} onClick={() => move(i, 1)}><ArrowDown size={14} /></IconButton>
+                  <IconButton label={t('Remove the step')} onClick={() => onChange(steps.filter((_, j) => j !== i))}><X size={14} /></IconButton>
                 </span>
               </div>
               <StepFields step={s} cols={before[i] ?? start} onChange={(x) => put(i, x)} />
-              {problem && <p className="step__problem" role="note">Skipped: {problem.message}</p>}
+              {problem && <p className="step__problem" role="note">{t('Skipped: {problem}', { problem: problem.message })}</p>}
             </li>
           );
         })}
       </ol>
       {steps.length < MAX_STEPS && (
-        <select className="input" value="" aria-label="Add a step"
+        <select className="input" value="" aria-label={t('Add a step')}
           onChange={(e) => { if (e.target.value) onChange([...steps, newStep(e.target.value as StepName, end)]); }}>
-          <option value="">Add a step…</option>
-          {(Object.keys(STEP_LABELS) as StepName[]).map((k) => <option key={k} value={k}>{STEP_LABELS[k]}</option>)}
+          <option value="">{t('Add a step…')}</option>
+          {(Object.keys(STEP_LABELS) as StepName[]).map((k) => <option key={k} value={k}>{t(STEP_LABELS[k])}</option>)}
         </select>
       )}
     </div>
@@ -84,7 +85,7 @@ function ColumnSelect({ value, cols, onChange, label, allowNone }: { value: stri
   return (
     <select className="input" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
       {allowNone !== undefined && <option value="">{allowNone}</option>}
-      {!known && value && <option value={value}>{value} (gone)</option>}
+      {!known && value && <option value={value}>{t('{name} (gone)', { name: value })}</option>}
       {cols.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
     </select>
   );
@@ -109,122 +110,122 @@ export function ColumnChecks({ value, cols, onChange, label }: { value: string[]
 function StepFields({ step, cols, onChange }: { step: Step; cols: Column[]; onChange: (s: Step) => void }) {
   switch (step.do) {
     case 'hide':
-      return <ColumnChecks label="Columns to hide" value={step.columns} cols={cols} onChange={(columns) => onChange({ ...step, columns })} />;
+      return <ColumnChecks label={t('Columns to hide')} value={step.columns} cols={cols} onChange={(columns) => onChange({ ...step, columns })} />;
     case 'rename':
       return (
         <div className="step__row">
-          <ColumnSelect label="Column" value={step.from} cols={cols} onChange={(from) => onChange({ ...step, from })} />
-          <span>to</span>
-          <input className="input" aria-label="New name" value={step.to} maxLength={120} onChange={(e) => onChange({ ...step, to: e.target.value })} />
+          <ColumnSelect label={t('Column')} value={step.from} cols={cols} onChange={(from) => onChange({ ...step, from })} />
+          <span>{t('renamed to')}</span>
+          <input className="input" aria-label={t('New name')} value={step.to} maxLength={120} onChange={(e) => onChange({ ...step, to: e.target.value })} />
         </div>
       );
     case 'type':
       return (
         <div className="step__row">
-          <ColumnSelect label="Column" value={step.column} cols={cols} onChange={(column) => onChange({ ...step, column })} />
-          <span>is</span>
-          <select className="input" aria-label="Type" value={step.type} onChange={(e) => onChange({ ...step, type: e.target.value as ColumnType })}>
-            {COLUMN_TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+          <ColumnSelect label={t('Column')} value={step.column} cols={cols} onChange={(column) => onChange({ ...step, column })} />
+          <span>{t('is')}</span>
+          <select className="input" aria-label={t('Type')} value={step.type} onChange={(e) => onChange({ ...step, type: e.target.value as ColumnType })}>
+            {COLUMN_TYPES.map((c) => <option key={c.id} value={c.id}>{t(c.label)}</option>)}
           </select>
         </div>
       );
     case 'filter':
       return (
         <div className="step__row">
-          <ColumnSelect label="Column" value={step.column} cols={cols} onChange={(column) => onChange({ ...step, column })} />
-          <select className="input" aria-label="Condition" value={step.op} onChange={(e) => onChange({ ...step, op: e.target.value as FilterOp })}>
-            {FILTER_OPS.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+          <ColumnSelect label={t('Column')} value={step.column} cols={cols} onChange={(column) => onChange({ ...step, column })} />
+          <select className="input" aria-label={t('Condition')} value={step.op} onChange={(e) => onChange({ ...step, op: e.target.value as FilterOp })}>
+            {FILTER_OPS.map((o) => <option key={o.id} value={o.id}>{t(o.label)}</option>)}
           </select>
           {step.op !== 'empty' && step.op !== 'notEmpty' && (
-            <input className="input" aria-label="Value" value={step.value} maxLength={200} onChange={(e) => onChange({ ...step, value: e.target.value })} />
+            <input className="input" aria-label={t('Value')} value={step.value} maxLength={200} onChange={(e) => onChange({ ...step, value: e.target.value })} />
           )}
         </div>
       );
     case 'sort':
       return (
         <div className="step__row">
-          <ColumnSelect label="Column" value={step.column} cols={cols} onChange={(column) => onChange({ ...step, column })} />
-          <select className="input" aria-label="Order" value={step.desc ? 'desc' : 'asc'} onChange={(e) => onChange({ ...step, desc: e.target.value === 'desc' })}>
-            <option value="desc">largest first</option>
-            <option value="asc">smallest first</option>
+          <ColumnSelect label={t('Column')} value={step.column} cols={cols} onChange={(column) => onChange({ ...step, column })} />
+          <select className="input" aria-label={t('Order')} value={step.desc ? 'desc' : 'asc'} onChange={(e) => onChange({ ...step, desc: e.target.value === 'desc' })}>
+            <option value="desc">{t('largest first')}</option>
+            <option value="asc">{t('smallest first')}</option>
           </select>
         </div>
       );
     case 'top':
       return (
         <div className="step__row">
-          <span>Keep the first</span>
-          <input className="input input--num" type="number" min={1} max={DATA_LIMITS.rows} aria-label="Rows" value={step.n}
+          <span>{t('Keep the first')}</span>
+          <input className="input input--num" type="number" min={1} max={DATA_LIMITS.rows} aria-label={t('Rows')} value={step.n}
             onChange={(e) => onChange({ ...step, n: Math.min(DATA_LIMITS.rows, Math.max(1, Math.floor(Number(e.target.value) || 1))) })} />
-          <span>rows</span>
+          <span>{t('rows')}</span>
         </div>
       );
     case 'replace':
       return (
         <div className="step__row">
-          <span>In</span>
-          <ColumnSelect label="Column" value={step.column} cols={cols} onChange={(column) => onChange({ ...step, column })} />
-          <input className="input" aria-label="Replace" placeholder="this value (empty: the empty cells)" value={step.from} onChange={(e) => onChange({ ...step, from: e.target.value })} />
-          <span>by</span>
-          <input className="input" aria-label="By" value={step.to} onChange={(e) => onChange({ ...step, to: e.target.value })} />
+          <span>{t('In')}</span>
+          <ColumnSelect label={t('Column')} value={step.column} cols={cols} onChange={(column) => onChange({ ...step, column })} />
+          <input className="input" aria-label={t('Replace')} placeholder={t('this value (empty: the empty cells)')} value={step.from} onChange={(e) => onChange({ ...step, from: e.target.value })} />
+          <span>{t('by')}</span>
+          <input className="input" aria-label={t('By')} value={step.to} onChange={(e) => onChange({ ...step, to: e.target.value })} />
         </div>
       );
     case 'group':
       return (
         <div className="step__group">
-          <span className="field__hint">One row per value of</span>
-          <ColumnChecks label="Group by" value={step.by} cols={cols} onChange={(by) => onChange({ ...step, by })} />
-          <span className="field__hint">with</span>
+          <span className="field__hint">{t('One row per value of')}</span>
+          <ColumnChecks label={t('Group by')} value={step.by} cols={cols} onChange={(by) => onChange({ ...step, by })} />
+          <span className="field__hint">{t('with')}</span>
           {step.values.map((v, k) => (
             <div key={k} className="step__row">
-              <select className="input" aria-label="Summary" value={v.fn}
+              <select className="input" aria-label={t('Summary')} value={v.fn}
                 onChange={(e) => onChange({ ...step, values: step.values.map((x, j) => (j === k ? { ...x, fn: e.target.value as Aggregate } : x)) })}>
-                {AGGREGATES.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+                {AGGREGATES.map((a) => <option key={a.id} value={a.id}>{t(a.label)}</option>)}
               </select>
-              <span>of</span>
-              <ColumnSelect label="Column" value={v.column} cols={cols} allowNone={v.fn === 'count' ? 'rows' : undefined}
+              <span>{t('of')}</span>
+              <ColumnSelect label={t('Column')} value={v.column} cols={cols} allowNone={v.fn === 'count' ? t('rows') : undefined}
                 onChange={(column) => onChange({ ...step, values: step.values.map((x, j) => (j === k ? { ...x, column } : x)) })} />
               {step.values.length > 1 && (
-                <IconButton label="Remove" onClick={() => onChange({ ...step, values: step.values.filter((_, j) => j !== k) })}><X size={14} /></IconButton>
+                <IconButton label={t('Remove')} onClick={() => onChange({ ...step, values: step.values.filter((_, j) => j !== k) })}><X size={14} /></IconButton>
               )}
             </div>
           ))}
-          <Button size="sm" variant="ghost" onClick={() => onChange({ ...step, values: [...step.values, { column: cols.find((c) => c.type === 'number')?.name ?? '', fn: 'sum' }] })}>Add a summary</Button>
+          <Button size="sm" variant="ghost" onClick={() => onChange({ ...step, values: [...step.values, { column: cols.find((c) => c.type === 'number')?.name ?? '', fn: 'sum' }] })}>{t('Add a summary')}</Button>
         </div>
       );
     case 'longer':
       return (
         <div className="step__group">
-          <span className="field__hint">Keep these columns; every other one becomes rows</span>
-          <ColumnChecks label="Columns to keep" value={step.keep} cols={cols} onChange={(keep) => onChange({ ...step, keep })} />
+          <span className="field__hint">{t('Keep these columns; every other one becomes rows')}</span>
+          <ColumnChecks label={t('Columns to keep')} value={step.keep} cols={cols} onChange={(keep) => onChange({ ...step, keep })} />
           <div className="step__row">
-            <span>Their names go in</span>
-            <input className="input" aria-label="Names column" value={step.names} maxLength={120} onChange={(e) => onChange({ ...step, names: e.target.value })} />
-            <span>and their values in</span>
-            <input className="input" aria-label="Values column" value={step.values} maxLength={120} onChange={(e) => onChange({ ...step, values: e.target.value })} />
+            <span>{t('Their names go in')}</span>
+            <input className="input" aria-label={t('Names column')} value={step.names} maxLength={120} onChange={(e) => onChange({ ...step, names: e.target.value })} />
+            <span>{t('and their values in')}</span>
+            <input className="input" aria-label={t('Values column')} value={step.values} maxLength={120} onChange={(e) => onChange({ ...step, values: e.target.value })} />
           </div>
         </div>
       );
     case 'wider':
       return (
         <div className="step__row">
-          <span>One column per value of</span>
-          <ColumnSelect label="Names from" value={step.names} cols={cols} onChange={(names) => onChange({ ...step, names })} />
-          <span>filled with</span>
-          <ColumnSelect label="Values from" value={step.values} cols={cols} onChange={(values) => onChange({ ...step, values })} />
+          <span>{t('One column per value of')}</span>
+          <ColumnSelect label={t('Names from')} value={step.names} cols={cols} onChange={(names) => onChange({ ...step, names })} />
+          <span>{t('filled with')}</span>
+          <ColumnSelect label={t('Values from')} value={step.values} cols={cols} onChange={(values) => onChange({ ...step, values })} />
         </div>
       );
     case 'compute':
       return (
         <div className="step__group">
           <div className="step__row">
-            <input className="input" aria-label="Name of the new column" value={step.name} maxLength={120} onChange={(e) => onChange({ ...step, name: e.target.value })} />
+            <input className="input" aria-label={t('Name of the new column')} value={step.name} maxLength={120} onChange={(e) => onChange({ ...step, name: e.target.value })} />
             <span>=</span>
-            <input className="input grow mono" aria-label="Formula" placeholder="[Population] / sum([Population]) * 100" value={step.formula} maxLength={500}
+            <input className="input grow mono" aria-label={t('Formula')} placeholder={t('[Population] / sum([Population]) * 100')} value={step.formula} maxLength={500}
               onChange={(e) => onChange({ ...step, formula: e.target.value })} />
           </div>
           <span className="field__hint">
-            Columns in [brackets], + − × ÷ (* /) and ^, and {Object.keys(FORMULA_FUNCTIONS).join(', ')}.
+            {t('Columns in [brackets], + − × ÷ (* /) and ^, and {functions}.', { functions: Object.keys(FORMULA_FUNCTIONS).join(', ') })}
           </span>
         </div>
       );

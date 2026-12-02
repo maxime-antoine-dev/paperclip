@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import { Copy, ExternalLink, Globe } from 'lucide-react';
 import { AUDIENCES, type Audience } from '@paperclip/core/publishing';
 import { Button, Dialog, Spinner, useToast } from '../components/ui.tsx';
+import { lang, t, tn } from '../lib/i18n.ts';
 import { errorText } from '../server/client.ts';
 import { publish, unpublish, type PublicationStatus } from '../server/publishing.ts';
 import type { LeftOut, PublishedChart } from './publish.ts';
@@ -26,7 +27,7 @@ type Props = {
   charts: () => Promise<{ charts: PublishedChart[]; failed: LeftOut[]; withoutStill: number }>;
 };
 
-const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+const day = (iso: string) => new Date(iso).toLocaleDateString(lang, { day: 'numeric', month: 'long', year: 'numeric' });
 
 export function PublishDialog({ open, onClose, projectId, status, checking, boardVersion, pending, charts }: Props) {
   const toast = useToast();
@@ -64,7 +65,7 @@ export function PublishDialog({ open, onClose, projectId, status, checking, boar
       await publish(projectId, { audience, charts: drawn.charts, boardVersion });
       setFailed(drawn.failed);
       setWithoutStill(drawn.withoutStill);
-      toast(live ? 'Published again: readers see this version now.' : 'Published.');
+      toast(live ? t('Published again: readers see this version now.') : t('Published.'));
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -77,7 +78,7 @@ export function PublishDialog({ open, onClose, projectId, status, checking, boar
     setBusy('unpublishing');
     try {
       await unpublish(projectId);
-      toast('Unpublished: the address shows nothing until you publish again.');
+      toast(t('Unpublished: the address shows nothing until you publish again.'));
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -87,57 +88,60 @@ export function PublishDialog({ open, onClose, projectId, status, checking, boar
 
   // Publishing draws the board as this device has it: wait for its own changes to be saved,
   // and for the status to be fresh (which sources it cites, whether it changed).
-  const waiting = checking ? 'Checking…' : pending > 0 ? 'Saving your last changes…' : '';
+  const waiting = checking ? t('Checking…') : pending > 0 ? t('Saving your last changes…') : '';
   const canPublish = Boolean(status?.canPublish);
+  const where = pub?.audience === 'public' ? t('Public') : pub?.audience === 'friends' ? t('For your friends') : t('Anyone with the link');
 
   const copy = async (text: string) => {
-    try { await navigator.clipboard.writeText(text); toast('Link copied.'); } catch { toast('Copy failed: select the link and copy it.'); }
+    try { await navigator.clipboard.writeText(text); toast(t('Link copied.')); } catch { toast(t('Copy failed: select the link and copy it.')); }
   };
 
   return (
-    <Dialog open={open} onClose={onClose} title={canPublish ? 'Publish the piece' : 'Published piece'} wide>
-      {!status ? <div className="center"><Spinner label="Loading" /></div> : (
+    <Dialog open={open} onClose={onClose} title={canPublish ? t('Publish the piece') : t('Published piece')} wide>
+      {!status ? <div className="center"><Spinner label={t('Loading')} /></div> : (
         <div className="form">
           {pub && live && (
             <section className="publish__where">
-              <p><Globe size={15} /> {pub.audience === 'public' ? 'Public' : pub.audience === 'friends' ? 'For your friends' : 'Anyone with the link'} since {day(pub.publishedAt)}
-                {pub.updatedAt.slice(0, 10) !== pub.publishedAt.slice(0, 10) ? `, updated ${day(pub.updatedAt)}` : ''}.</p>
+              <p><Globe size={15} /> {pub.updatedAt.slice(0, 10) !== pub.publishedAt.slice(0, 10)
+                ? t('{audience} since {date}, updated {updated}.', { audience: where, date: day(pub.publishedAt), updated: day(pub.updatedAt) })
+                : t('{audience} since {date}.', { audience: where, date: day(pub.publishedAt) })}</p>
               <div className="row">
-                <input className="input grow mono" readOnly value={pub.url} aria-label="The address" onFocus={(e) => e.target.select()} />
-                <Button onClick={() => void copy(pub.url)}><Copy size={15} /> Copy</Button>
-                <a className="btn" href={pub.url} target="_blank" rel="noopener"><ExternalLink size={15} /> Open</a>
+                <input className="input grow mono" readOnly value={pub.url} aria-label={t('The address')} onFocus={(e) => e.target.select()} />
+                <Button onClick={() => void copy(pub.url)}><Copy size={15} /> {t('Copy')}</Button>
+                <a className="btn" href={pub.url} target="_blank" rel="noopener"><ExternalLink size={15} /> {t('Open')}</a>
               </div>
               {pub.stale && (
                 <p className="callout callout--warning">
-                  The board changed since {canPublish ? 'you' : 'it was'} published. Readers see the published version{canPublish ? ': publish again to update it' : ''}.
+                  {canPublish
+                    ? t('The board changed since you published. Readers see the published version: publish again to update it.')
+                    : t('The board changed since it was published. Readers see the published version.')}
                 </p>
               )}
             </section>
           )}
           {pub && !live && pub.unpublishedAt && (
-            <p className="muted">Unpublished on {day(pub.unpublishedAt)}. {canPublish ? 'Publishing again brings it back at the same address.' : ''}</p>
+            <p className="muted">{t('Unpublished on {date}.', { date: day(pub.unpublishedAt) })} {canPublish ? t('Publishing again brings it back at the same address.') : ''}</p>
           )}
-          {!pub && !canPublish && <p className="muted">This piece is not published.</p>}
+          {!pub && !canPublish && <p className="muted">{t('This piece is not published.')}</p>}
 
           {canPublish && (
             <>
               <p className="muted">
-                Readers get a copy of the piece as it is now: its text, notes and references, its pictures, and each chart with only the
-                columns it draws. The board, your notes and the rest of your data stay private.
+                {t('Readers get a copy of the piece as it is now: its text, notes and references, its pictures, and each chart with only the columns it draws. The board, your notes and the rest of your data stay private.')}
               </p>
               <fieldset className="choices">
-                <legend>Who can find it</legend>
+                <legend>{t('Who can find it')}</legend>
                 {AUDIENCES.map((a) => (
                   <label key={a.id} className={offered(a.id) ? 'choice' : 'choice is-disabled'}>
                     <input type="radio" name="audience" checked={audience === a.id} disabled={audience === null || !offered(a.id)} onChange={() => setAudience(a.id)} />
-                    <span><strong>{a.label}</strong><span className="muted">{offered(a.id) ? a.help : 'Not on this server: it does not publish to strangers.'}</span></span>
+                    <span><strong>{t(a.label)}</strong><span className="muted">{offered(a.id) ? t(a.help) : t('Not on this server: it does not publish to strangers.')}</span></span>
                   </label>
                 ))}
               </fieldset>
               {status.privateSources.length > 0 && (
                 <div className="callout callout--warning">
                   <div>
-                    <p>The piece cites sources marked <em>Hide from friends</em>. Publishing shows their citation, title and link to everyone who reads it:</p>
+                    <p>{t('The piece cites sources marked')} <em>{t('Hide from friends')}</em>. {t('Publishing shows their citation, title and link to everyone who reads it:')}</p>
                     <ul className="publish__sources">{status.privateSources.map((s) => <li key={s.id}>{s.title}</li>)}</ul>
                   </div>
                 </div>
@@ -145,28 +149,28 @@ export function PublishDialog({ open, onClose, projectId, status, checking, boar
               {failed.length > 0 && (
                 <div className="callout callout--warning">
                   <div>
-                    <p>{failed.length === 1 ? 'One chart was' : `${failed.length} charts were`} left out. The page says so where {failed.length === 1 ? 'it goes' : 'they go'}:</p>
+                    <p>{tn(failed.length, 'One chart was left out. The page says so where it goes:', '{n} charts were left out. The page says so where they go:')}</p>
                     <ul className="publish__sources">{failed.map((f, i) => <li key={i}><strong>{f.name}</strong>: {f.reason}</li>)}</ul>
                   </div>
                 </div>
               )}
               {withoutStill > 0 && (
                 <p className="callout">
-                  {withoutStill === 1 ? 'One chart was' : `${withoutStill} charts were`} published without a still picture, to fit in one request:
-                  readers without scripts and link previews see {withoutStill === 1 ? 'its' : 'their'} title only.
+                  {tn(withoutStill, 'One chart was published without a still picture, to fit in one request: readers without scripts and link previews see its title only.',
+                    '{n} charts were published without a still picture, to fit in one request: readers without scripts and link previews see their title only.')}
                 </p>
               )}
               {error && <p className="form-error" role="alert">{error}</p>}
               <div className="row row--end">
-                {busy ? <span className="sync"><Spinner label="Working" /> {busy === 'drawing' ? 'Drawing the charts…' : busy === 'publishing' ? 'Publishing…' : 'Unpublishing…'}</span>
-                  : waiting && <span className="sync"><Spinner label="Waiting" /> {waiting}</span>}
+                {busy ? <span className="sync"><Spinner label={t('Working')} /> {busy === 'drawing' ? t('Drawing the charts…') : busy === 'publishing' ? t('Publishing…') : t('Unpublishing…')}</span>
+                  : waiting && <span className="sync"><Spinner label={t('Waiting')} /> {waiting}</span>}
                 <div className="grow" />
-                {live && <Button variant="danger" disabled={Boolean(busy)} onClick={() => void takeDown()}>Unpublish</Button>}
-                <Button variant="primary" disabled={Boolean(busy) || Boolean(waiting) || audience === null} onClick={() => void go()}><Globe size={16} /> {live ? 'Publish again' : 'Publish'}</Button>
+                {live && <Button variant="danger" disabled={Boolean(busy)} onClick={() => void takeDown()}>{t('Unpublish')}</Button>}
+                <Button variant="primary" disabled={Boolean(busy) || Boolean(waiting) || audience === null} onClick={() => void go()}><Globe size={16} /> {live ? t('Publish again') : t('Publish')}</Button>
               </div>
             </>
           )}
-          {!canPublish && <div className="row row--end"><Button onClick={onClose}>Close</Button></div>}
+          {!canPublish && <div className="row row--end"><Button onClick={onClose}>{t('Close')}</Button></div>}
         </div>
       )}
     </Dialog>

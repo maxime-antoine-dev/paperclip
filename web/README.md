@@ -11,16 +11,17 @@ board has its own sync engine. The board's rules come from [core](../core/README
 | Path | Holds |
 |---|---|
 | `main.tsx`, `app.tsx`, `index.html` | The entry point, then the routes and the providers (query client, session, toasts). |
-| [`pages/`](src/pages) | One file per page: projects, a project (and `/s/:token` share links), the library, friends (`/friends`, lot 5), sign-in and sign-up, password reset, invitation, settings, an AI app's consent (`/consent`), the new-project dialog. |
-| [`board/`](src/board) | The board, the capsule panel, the share dialog, the trash, and lot 5's comments (`Comments.tsx`), activity dialog and the marks on a card (`marks.ts`: comment counts and who has it open). |
+| [`pages/`](src/pages) | One file per page: projects, a project (and `/s/:token` share links), the library, friends (`/friends`, lot 5), the search across projects (`/search`, lot 6), sign-in and sign-up, password reset, invitation, settings, an AI app's consent (`/consent`), the new-project dialog. |
+| [`board/`](src/board) | The board, its other views (`Views.tsx`, lot 6: list, table, timeline), the capsule panel, the share dialog, the trash, and lot 5's comments (`Comments.tsx`), activity dialog and the marks on a card (`marks.ts`: comment counts and who has it open). |
 | [`library/`](src/library) | The source library's pieces (lot 2): the source form and panel, the add-source dialog, the source picker of the capsule form, the import dialog with its preview, and `documents.ts`, which turns files and links brought to a board into sources and capsules. |
 | [`charts/`](src/charts) | Charts (lot 8): the graph maker and its steps editor, the chart in the capsule panel (`ChartView`), the small picture on a card (`ChartThumb`), ECharts loaded on demand (`echarts.ts`), the chart theme read from the tokens, and `dataset.ts`, which fetches a source's document and reads it. |
 | [`write/`](src/write) | Redact mode (lot 4): the piece beside its outline (`WriteView`), one block per capsule with its text editor and suggestions (`Block`), moving blocks (`moves.ts`), the prompts and writing settings dialogs, the exports (`export.ts`) and the print view (`PrintPiece`), `Markdown.tsx`, which renders core's Markdown tree, and publishing (lot 9): the dialog (`PublishDialog`) and the charts it sends (`publish.ts`). |
 | [`reader/`](src/reader) | The script and stylesheet of published pieces (lot 9), a second Vite entry built to `/reader/reader.js` and `/reader/reader.css`: it turns each chart's still picture into the interactive chart. No React. |
 | [`ai/`](src/ai) | AI (lot 3): the chat panel of a board, the AI cards of the settings page (connections, connected apps), and **Fill in with AI** / **Fix with AI** in the source form. |
 | [`components/`](src/components) | Small building blocks (`ui.tsx`), the header, the kind and status icons. |
-| [`lib/`](src/lib) | The sync engine (`sync.ts`), the session (`session.tsx`), device storage that never throws (`storage.ts`), the service worker and install prompt, the theme, date and size formatting. |
+| [`lib/`](src/lib) | The sync engine (`sync.ts`, with undo and redo), the interface's language (`i18n.ts`, lot 6), the session (`session.tsx`), device storage that never throws (`storage.ts`), the service worker and install prompt, the theme, date and size formatting. |
 | [`server/`](src/server) | The typed API client (`client.ts`), the query client and its keys (`query-client.ts`), the generated `schema.d.ts`, and shared queries and calls: `projects.ts` (the project list, a board for a dialog) `library.ts` (your library, a project's sources, and every change to a source) and `ai.ts` (AI connections, the chat and its stream, connected apps, chart help) and `writing.ts` (prompts, and drafts and checks of the piece) and `publishing.ts` (whether the piece is published, publishing and unpublishing) and, for lot 5, `friends.ts` (friends, requests, friends' sources and articles), `comments.ts` and `activity.ts`. |
+| [`i18n/`](src/i18n) | The French interface (lot 6): `fr.ts` merges one dictionary per part of the app (`fr/common.ts` for the labels core defines). |
 | [`styles/`](src/styles) | `tokens.css`, then `base`, `ui`, `app`, `board`, `library`, `ai`, `charts` and `write`. |
 | [`public/`](src/public) | Icons, served at the site root. |
 
@@ -224,6 +225,42 @@ second copy of the text exists.
   cards.
 - Offline, it retries with a backoff from 2 to 60 seconds. A 403 or 404 on sending drops
   the queue and reloads.
+- Undo and redo (lot 6): `dispatch` keeps, for each change, the changes that undo it
+  (core's `inverseOf`, from the board just before and after); changes made in the same task
+  are one step. `undo()` dispatches them, and their own inverses become the redo step; a
+  new change empties the redo list. A step that no longer applies (someone else deleted
+  the capsule) is dropped, and `undo()` answers why. The snapshot carries a description
+  of the next undo and redo for the buttons' labels. Steps live with the tab: a reload or
+  a reset of the board forgets them. The project page binds Ctrl or ⌘+Z, Shift for redo,
+  and Ctrl+Y, except while typing in a field, which keeps the browser's own undo.
+
+## Languages
+
+The interface is in English or French (lot 6). Every sentence on screen goes through
+`t()` from [`src/lib/i18n.ts`](src/lib/i18n.ts), with the English as its key:
+
+```ts
+t('Delete “{title}”?', { title: c.title })    // placeholders, never a template literal
+tn(n, '{n} capsule', '{n} capsules')           // counts, by the language's plural rule
+t(STATUS_LABEL[c.status])                      // a label core defines
+```
+
+- The French is in [`src/i18n/fr/`](src/i18n/fr), one file per part of the app, merged by
+  `fr.ts`; `fr/common.ts` holds the labels core defines (kinds, statuses, presets, chart
+  kinds...). Typography: a no-break space (`\u00a0`) before `:` `;` `?` `!` and inside
+  `« »`.
+- [`test/i18n.test.ts`](test/i18n.test.ts) parses the app with the TypeScript parser and
+  fails on a key without its French, a French line no code uses, a lost placeholder, the
+  same key said two ways, or English left on screen outside `t()` (JSX text, an
+  `aria-label`, `title`, `placeholder` or similar written as a literal, a toast). A name
+  or a symbol that reads the same in both languages goes in its `SAME` list.
+- The language is the one chosen in Settings, else the browser's. It is kept in
+  `localStorage` (`paperclip-lang`, outside the `paperclip:` keys that signing out clears)
+  and changing it reloads the page, so `t()` can run anywhere, even in a module constant.
+  `document.documentElement.lang` follows it; dates, times and sorting use `Intl` with it.
+- What is not the interface keeps its own language: the piece (its exports, print view and
+  published page follow the project's `writing.language` through core's `pieceTerms`),
+  the user's content, and the server's messages, which are English.
 
 ## Generated types
 
@@ -240,6 +277,12 @@ Components and the other stylesheets use the tokens, never raw colours, so a des
 can swap the tokens.
 
 ## Lot notes
+
+- Lot 6 added undo and redo (toolbar and keys), the **List**, **Table** and **Timeline**
+  views (`?view=`, and `?capsule=` to open one), tags and a date in the capsule form, on
+  cards and in the filters, the **Search** page and its link in the header, the French
+  interface (`i18n/`, `lib/i18n.ts`, the Settings language), and the piece's language in
+  the writing settings. Capsules saved before lot 6 have no `tags` or `date`.
 
 - Lot 5 added the Friends page and its count in the header, the **Whose sources** switch of
   the library, comments in the capsule panel and in redact mode's blocks, presence in the

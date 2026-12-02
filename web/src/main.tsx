@@ -12,7 +12,9 @@ import './styles/write.css';
 import { App } from './app.tsx';
 import { applyTheme } from './lib/theme.ts';
 import { startServiceWorker } from './lib/sw.ts';
+import { lang } from './lib/i18n.ts';
 
+document.documentElement.lang = lang;
 applyTheme();
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => applyTheme());
 startServiceWorker();

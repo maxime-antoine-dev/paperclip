@@ -13,7 +13,9 @@ import { InvitePage } from './pages/InvitePage.tsx';
 import { SettingsPage } from './pages/SettingsPage.tsx';
 import { LibraryPage } from './pages/LibraryPage.tsx';
 import { FriendsPage } from './pages/FriendsPage.tsx';
+import { SearchPage } from './pages/SearchPage.tsx';
 import { ConsentPage } from './pages/ConsentPage.tsx';
+import { t } from './lib/i18n.ts';
 
 function Root() {
   return (
@@ -30,7 +32,7 @@ function Root() {
 
 function UpdateNotice() {
   const toast = useToast();
-  useEffect(() => onAppUpdate((reload) => toast('A new version of paperclip is ready.', { label: 'Reload', run: reload })), [toast]);
+  useEffect(() => onAppUpdate((reload) => toast(t('A new version of paperclip is ready.'), { label: t('Reload'), run: reload })), [toast]);
   return null;
 }
 
@@ -46,9 +48,9 @@ function RequireAuth({ children }: { children: ReactNode }) {
 function NotFound() {
   return (
     <div className="center">
-      <h1>Nothing here</h1>
-      <p className="muted">This page does not exist.</p>
-      <Link className="btn" to="/">Go to your projects</Link>
+      <h1>{t('Nothing here')}</h1>
+      <p className="muted">{t('This page does not exist.')}</p>
+      <Link className="btn" to="/">{t('Go to your projects')}</Link>
     </div>
   );
 }
@@ -57,9 +59,9 @@ function ErrorPage() {
   const err = useRouteError() as Error | undefined;
   return (
     <div className="center">
-      <h1>Something went wrong</h1>
-      <p className="muted">{err?.message ?? 'An unexpected error happened.'}</p>
-      <a className="btn" href="/">Reload paperclip</a>
+      <h1>{t('Something went wrong')}</h1>
+      <p className="muted">{err?.message ?? t('An unexpected error happened.')}</p>
+      <a className="btn" href="/">{t('Reload paperclip')}</a>
     </div>
   );
 }
@@ -79,6 +81,7 @@ const router = createBrowserRouter([
       { path: '/settings', element: <RequireAuth><SettingsPage /></RequireAuth> },
       { path: '/library', element: <RequireAuth><LibraryPage /></RequireAuth> },
       { path: '/friends', element: <RequireAuth><FriendsPage /></RequireAuth> },
+      { path: '/search', element: <RequireAuth><SearchPage /></RequireAuth> },
       { path: '/consent', element: <RequireAuth><ConsentPage /></RequireAuth> },
       { path: '*', element: <NotFound /> },
     ],

@@ -34,8 +34,15 @@ change always shows up in a pull request.
 - **Published pages** (lot 9) are the one place the API answers with HTML: `/a/<id>-<slug>`
   (served under `/api/a/`) is a page, and its 401, 404 and 410 are pages too, not JSON. A
   piece for friends (lot 5) answers 401 with a sign-in page to a signed-out visitor, and
-  404 to someone signed in who is neither the author's friend nor a member of the project. See
+  404 to someone signed in who is neither the author's friend nor a member of the project.
+  A page is in the piece's language (lot 6), not the visitor's. See
   [the publishing module](../api/src/publishing/README.md).
+- **Messages are English.** Error messages, and the reasons core gives for refusing a
+  change, are in English whatever language the web app shows (lot 6). A client acts on the
+  `code`, and shows the `error` as it is.
+- **Search** (lot 6): `GET /api/search?q=` looks in every project you are a member of,
+  with the same words-and-`#tags` matching as a board's search box; see
+  [the search module](../api/src/search/README.md).
 
 ## Errors
 

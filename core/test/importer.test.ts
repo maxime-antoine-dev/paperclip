@@ -86,8 +86,35 @@ describe('writing in a board file (lot 4)', () => {
     const r = importBoard(file, me, NOW);
     expect(r.board.capsules.find((c) => c.id === 'c-a')?.text).toBe('Some *text*.');
     expect(r.board.capsules.find((c) => c.id === 'c-b')).not.toHaveProperty('text');
+    // A file from before lot 6 chose no language, and its board still has none.
     expect(r.board.writing).toEqual({ preset: 'podcast', citations: 'numbered', style: 'Warm.', length: 1200 });
+    expect(importBoard({ ...file, writing: { language: 'fr' } }, me, NOW).board.writing?.language).toBe('fr');
+    expect(importBoard({ ...file, writing: { language: 'xx' } }, me, NOW).board.writing).not.toHaveProperty('language');
     expect(r.warnings).toContain('Writing settings: A citation style is notes, author-date or numbered.');
     expect(importBoard({ topics: [], capsules: [] }, me, NOW).board).not.toHaveProperty('writing');
+  });
+
+  it('keeps tags and a date, and leaves out ones that do not read, with a warning', () => {
+    const file = {
+      topics: [],
+      capsules: [
+        { id: 'c-a', title: 'A', type: 'idea', status: 'new', tags: ['housing', '#Housing', 'Lyon'], date: '2021-05' },
+        { id: 'c-b', title: 'B', type: 'idea', status: 'new', tags: 'not, a list, but read', date: '2023-02-30' },
+        { id: 'c-c', title: 'C', type: 'idea', status: 'new', tags: [42] },
+      ],
+    };
+    const r = importBoard(file, me, NOW);
+    const by = (id: string) => r.board.capsules.find((c) => c.id === id);
+    expect(by('c-a')).toMatchObject({ tags: ['housing', 'Lyon'], date: '2021-05' });
+    expect(by('c-b')).toMatchObject({ tags: ['not', 'a list', 'but read'] });
+    expect(by('c-b')).not.toHaveProperty('date');
+    expect(by('c-c')).not.toHaveProperty('tags');
+    expect(r.warnings).toEqual(['Capsule "B": its date was left out (There is no 2023-02-30.)', 'Capsule "C": its tags were left out (A tag must be text.)']);
+  });
+
+  it('names a missing inbox in the piece’s language, and keeps one that came with the file', () => {
+    expect(importBoard({ topics: [], capsules: [], writing: { language: 'fr' } }, me, NOW).board.topics[0]).toEqual({ id: INBOX, title: 'À trier', blurb: '' });
+    expect(importBoard({ topics: [], capsules: [] }, me, NOW).board.topics[0].title).toBe('Unsorted');
+    expect(importBoard({ topics: [{ id: INBOX, title: 'Inbox' }], capsules: [], writing: { language: 'fr' } }, me, NOW).board.topics[0].title).toBe('Inbox');
   });
 });

@@ -7,6 +7,7 @@ import { DOCUMENT_ACCEPT, duplicateIndex, findDuplicate, sourceTitle, type Libra
 import { Button, Dialog, useToast } from '../components/ui.tsx';
 import { addDocument, addSource } from '../server/library.ts';
 import { useSession } from '../lib/session.tsx';
+import { t } from '../lib/i18n.ts';
 import { documentProblem } from './documents.ts';
 import { SourceForm } from './SourceForm.tsx';
 
@@ -24,13 +25,13 @@ type Props = {
 
 export function AddSourceDialog({ open, onClose, library, initial, onAdded, onOpenExisting, existingLabel }: Props) {
   return (
-    <Dialog open={open} onClose={onClose} title="Add a source" wide>
+    <Dialog open={open} onClose={onClose} title={t('Add a source')} wide>
       {open && <AddSourceBody onClose={onClose} library={library} initial={initial} onAdded={onAdded} onOpenExisting={onOpenExisting} existingLabel={existingLabel} />}
     </Dialog>
   );
 }
 
-function AddSourceBody({ onClose, library, initial, onAdded, onOpenExisting, existingLabel = 'Open it' }: Omit<Props, 'open'>) {
+function AddSourceBody({ onClose, library, initial, onAdded, onOpenExisting, existingLabel = t('Open it') }: Omit<Props, 'open'>) {
   const toast = useToast();
   const { config } = useSession();
   const [file, setFile] = useState<File | null>(null);
@@ -48,7 +49,7 @@ function AddSourceBody({ onClose, library, initial, onAdded, onOpenExisting, exi
 
   async function submit(fields: Partial<SourceFields>) {
     const r = file ? await addDocument(file, fields) : await addSource(fields);
-    toast(`“${sourceTitle(r.source)}” is in your library.`);
+    toast(t('“{title}” is in your library.', { title: sourceTitle(r.source) }));
     onAdded?.(r.source);
     onClose();
   }
@@ -56,25 +57,25 @@ function AddSourceBody({ onClose, library, initial, onAdded, onOpenExisting, exi
   const top = (
     <>
       <div className="field">
-        <span className="field__label">Document</span>
+        <span className="field__label">{t('Document')}</span>
         {file ? (
           <div className="row">
             <span className="pill"><Paperclip size={12} /> {file.name}</span>
-            <Button size="sm" variant="ghost" onClick={() => setFile(null)}><X size={14} /> Remove</Button>
+            <Button size="sm" variant="ghost" onClick={() => setFile(null)}><X size={14} /> {t('Remove')}</Button>
           </div>
         ) : (
           <label className="btn btn--sm source-form__file">
-            <Paperclip size={15} /> Attach a file
+            <Paperclip size={15} /> {t('Attach a file')}
             <input type="file" accept={DOCUMENT_ACCEPT} hidden onChange={(e) => pick(e.target.files?.[0])} />
           </label>
         )}
-        <span className="field__hint">Optional. A PDF, an image, a Word or text file, a table, an EPUB or audio.</span>
+        <span className="field__hint">{t('Optional. A PDF, an image, a Word or text file, a table, an EPUB or audio.')}</span>
         {fileError && <p className="form-error" role="alert">{fileError}</p>}
       </div>
       {dup && (
         <div className="callout callout--warning">
           <p>
-            You already have this source: <strong>{sourceTitle(dup)}</strong>.{' '}
+            {t('You already have this source:')} <strong>{sourceTitle(dup)}</strong>.{' '}
             {onOpenExisting && <Button size="sm" variant="ghost" onClick={() => { onClose(); onOpenExisting(dup.id); }}>{existingLabel}</Button>}
           </p>
         </div>

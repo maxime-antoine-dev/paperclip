@@ -24,7 +24,9 @@ controller allowed to use a service: it subscribes to `LiveEventsService`
 
 - `ApplyOpsCommand`: applies a client's changes in order, in one transaction, then answers
   each change's result and the log entries after the client's `since`, or `reset`.
-  Publishes `BoardChangedEvent` when the version moved.
+  Publishes `BoardChangedEvent` when the version moved. An undo or a redo (lot 6) arrives
+  as ordinary changes, computed in the browser by core's `inverseOf`; nothing here tells
+  them apart.
 - `SetPresenceCommand` (lot 5): which capsule and view a signed-in person has open, for one
   of their open streams (`connection`, from the stream's `hello`). Kept in memory by
   [live-events](../live-events/README.md); a closed stream answers `NOT_FOUND`, and the app

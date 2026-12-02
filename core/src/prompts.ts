@@ -98,6 +98,8 @@ export function cleanPrompt(raw: unknown): PromptInput {
 export type PromptTarget = { kind: 'block'; capsuleId: string } | { kind: 'topic'; topicId: string } | { kind: 'piece' };
 
 const KIND_LABEL: Record<string, string> = Object.fromEntries(KINDS.map((k) => [k.id, k.label]));
+/** The piece's language, named for the AI (lot 6). */
+const LANGUAGE_NAME: Record<string, string> = { en: 'English', fr: 'French', de: 'German', es: 'Spanish', it: 'Italian', nl: 'Dutch', pt: 'Portuguese' };
 const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim();
 
 /** The capsules a target covers, in board order. A piece covers every section (not Unsorted). */
@@ -142,7 +144,11 @@ export function promptVariables(board: Board, sources: ReadonlyMap<string, CiteS
     sources: cited.length ? cited.map((s) => `- ${inlineText(parseInlineOnce(noteText(s)))}`).join('\n') : 'No library sources.',
     text: capsules.filter((c) => c.text).map((c) => `[${c.id}]\n${plainText(parseMarkdown(c.text!))}`).join('\n\n') || 'Nothing written yet.',
     outline: `${preset.label}.\n${outline || '(no sections yet)'}`,
-    style: writing.style || 'clear and plain, in the language of the material',
+    // A board that chose its language (every board made since lot 6) names it; older ones
+    // leave the AI to follow the material, as before.
+    style: board.writing?.language
+      ? `${(writing.style || 'clear and plain').replace(/[.\s]+$/, '')}, in ${LANGUAGE_NAME[board.writing.language] ?? 'English'}`
+      : writing.style || 'clear and plain, in the language of the material',
     length: writing.length ? `about ${writing.length} words for the whole piece (${piece.words} written so far)` : `no target (${piece.words} words written so far)`,
   };
 }

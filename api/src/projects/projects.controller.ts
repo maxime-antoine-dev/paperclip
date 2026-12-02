@@ -34,7 +34,7 @@ export class ProjectsController {
   create(@CurrentUser() user: SessionUser, @Body() dto: CreateProjectDto): Promise<ProjectCreatedDto> {
     return dto.import != null
       ? this.commands.execute(new ImportBoardCommand(user, dto.import, dto.title))
-      : this.commands.execute(new CreateProjectCommand(user, dto.title, dto.template));
+      : this.commands.execute(new CreateProjectCommand(user, dto.title, dto.template, dto.language));
   }
 
   @ApiOperation({ summary: 'A project with its board and version. A share-link token gives view access' })

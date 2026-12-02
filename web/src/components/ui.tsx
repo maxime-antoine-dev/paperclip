@@ -7,6 +7,7 @@ import {
 import { X } from 'lucide-react';
 import { KindIcon, StatusIcon } from './icons.tsx';
 import { KINDS, type KindId, type StatusId } from '@paperclip/core/model';
+import { t } from '../lib/i18n.ts';
 
 type Variant = 'default' | 'primary' | 'ghost' | 'danger' | 'danger-solid';
 
@@ -19,7 +20,7 @@ export function IconButton({ label, className, ...rest }: ButtonHTMLAttributes<H
   return <button type="button" aria-label={label} title={label} {...rest} className={['icon-btn', className].filter(Boolean).join(' ')} />;
 }
 
-export function Spinner({ label = 'Loading' }: { label?: string }) {
+export function Spinner({ label = t('Loading') }: { label?: string }) {
   return <span className="spinner" role="status" aria-label={label} />;
 }
 
@@ -69,7 +70,7 @@ export function Dialog({ open, onClose, title, children, wide, full }: { open: b
         <div className="dialog__inner">
           <header className="dialog__head">
             <h2 id={titleId}>{title}</h2>
-            <IconButton label="Close" onClick={onClose}><X size={18} /></IconButton>
+            <IconButton label={t('Close')} onClick={onClose}><X size={18} /></IconButton>
           </header>
           <div className="dialog__body">{children}</div>
         </div>

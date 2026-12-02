@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Copy, Pencil, Plus, Trash2 } from 'lucide-react';
 import { PROMPT_ANSWERS, PROMPT_LIMITS, PROMPT_SCOPES, PROMPT_VARIABLES, type PromptAnswer, type PromptScope } from '@paperclip/core/prompts';
 import { Button, Dialog, Field, IconButton, useToast } from '../components/ui.tsx';
+import { t } from '../lib/i18n.ts';
 import { errorText } from '../server/client.ts';
 import { deletePrompt, savePrompt, type CustomPrompt } from '../server/writing.ts';
 
@@ -13,8 +14,8 @@ type Shown = { id: string; name: string; help: string; scope: PromptScope[]; ans
 /** `projectId`: the project it is shared with, which may be another one than this. */
 type Draft = { id: string | null; name: string; body: string; scope: PromptScope[]; answers: PromptAnswer; projectId: string | null; projectTitle: string | null };
 
-const SCOPE_LABEL = Object.fromEntries(PROMPT_SCOPES.map((s) => [s.id, s.label])) as Record<PromptScope, string>;
-const ANSWER_LABEL = Object.fromEntries(PROMPT_ANSWERS.map((a) => [a.id, a.label])) as Record<PromptAnswer, string>;
+const SCOPE_LABEL = Object.fromEntries(PROMPT_SCOPES.map((s) => [s.id, t(s.label)])) as Record<PromptScope, string>;
+const ANSWER_LABEL = Object.fromEntries(PROMPT_ANSWERS.map((a) => [a.id, t(a.label)])) as Record<PromptAnswer, string>;
 
 export function PromptsDialog({ open, onClose, projectId, canShare, builtIn, custom }: {
   open: boolean; onClose: () => void; projectId: string; canShare: boolean; builtIn: readonly Shown[]; custom: readonly CustomPrompt[];
@@ -29,7 +30,7 @@ export function PromptsDialog({ open, onClose, projectId, canShare, builtIn, cus
   useEffect(() => { if (open) { setDraft(null); setError(''); setShown(null); } }, [open]);
 
   const edit = (d: Draft) => { setDraft(d); setError(''); };
-  const copyOf = (p: Shown): Draft => ({ id: null, name: `${p.name} (mine)`.slice(0, PROMPT_LIMITS.name), body: p.body, scope: [...p.scope], answers: p.answers, projectId: null, projectTitle: null });
+  const copyOf = (p: Shown): Draft => ({ id: null, name: t('{name} (mine)', { name: p.name }).slice(0, PROMPT_LIMITS.name), body: p.body, scope: [...p.scope], answers: p.answers, projectId: null, projectTitle: null });
 
   function insert(variable: string) {
     if (!draft) return;
@@ -61,7 +62,7 @@ export function PromptsDialog({ open, onClose, projectId, canShare, builtIn, cus
   async function remove(p: CustomPrompt) {
     try {
       await deletePrompt(p.id);
-      toast(`“${p.name}” was deleted.`);
+      toast(t('“{name}” was deleted.', { name: p.name }));
     } catch (err) {
       toast(errorText(err));
     }
@@ -71,34 +72,34 @@ export function PromptsDialog({ open, onClose, projectId, canShare, builtIn, cus
 
   if (draft) {
     return (
-      <Dialog open={open} onClose={onClose} title={draft.id ? 'Edit the prompt' : 'New prompt'} wide>
+      <Dialog open={open} onClose={onClose} title={draft.id ? t('Edit the prompt') : t('New prompt')} wide>
         <form className="form" onSubmit={save}>
-          <Field label="Name" htmlFor="pr-name">
+          <Field label={t('Name')} htmlFor="pr-name">
             <input id="pr-name" required autoFocus value={draft.name} maxLength={PROMPT_LIMITS.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
           </Field>
-          <Field label="What to ask" htmlFor="pr-body" hint="The variables are filled in when the prompt runs. The capsules are always given, with their ids.">
+          <Field label={t('What to ask')} htmlFor="pr-body" hint={t('The variables are filled in when the prompt runs. The capsules are always given, with their ids.')}>
             <textarea id="pr-body" ref={body} required rows={8} value={draft.body} maxLength={PROMPT_LIMITS.body}
               onChange={(e) => setDraft({ ...draft, body: e.target.value })} />
           </Field>
-          <div className="chips" role="group" aria-label="Insert a variable">
+          <div className="chips" role="group" aria-label={t('Insert a variable')}>
             {PROMPT_VARIABLES.map((v) => (
-              <button key={v.id} type="button" className="chip" title={v.help} onClick={() => insert(v.id)}>{`{{${v.id}}}`}</button>
+              <button key={v.id} type="button" className="chip" title={t(v.help)} onClick={() => insert(v.id)}>{`{{${v.id}}}`}</button>
             ))}
           </div>
           <fieldset className="choices choices--row">
-            <legend>Runs on</legend>
+            <legend>{t('Runs on')}</legend>
             {PROMPT_SCOPES.map((s) => (
               <label key={s.id} className="check">
-                <input type="checkbox" checked={draft.scope.includes(s.id)} onChange={() => toggleScope(s.id)} /> {s.label}
+                <input type="checkbox" checked={draft.scope.includes(s.id)} onChange={() => toggleScope(s.id)} /> {t(s.label)}
               </label>
             ))}
           </fieldset>
           <fieldset className="choices">
-            <legend>The answer</legend>
+            <legend>{t('The answer')}</legend>
             {PROMPT_ANSWERS.map((a) => (
               <label key={a.id} className="choice">
                 <input type="radio" name="answers" checked={draft.answers === a.id} onChange={() => setDraft({ ...draft, answers: a.id })} />
-                <span><strong>{a.label}</strong><span className="muted">{a.help}</span></span>
+                <span><strong>{t(a.label)}</strong><span className="muted">{t(a.help)}</span></span>
               </label>
             ))}
           </fieldset>
@@ -106,16 +107,16 @@ export function PromptsDialog({ open, onClose, projectId, canShare, builtIn, cus
             <label className="check">
               <input type="checkbox" checked={draft.projectId === projectId}
                 onChange={(e) => setDraft({ ...draft, projectId: e.target.checked ? projectId : null, projectTitle: null })} />
-              Share it with this project: its members can run it, only you change it.
+              {t('Share it with this project: its members can run it, only you change it.')}
             </label>
           )}
           {draft.projectId && draft.projectId !== projectId && (
-            <p className="muted">Shared with “{draft.projectTitle ?? 'another project'}”.{canShare ? ' Sharing it here stops sharing it there.' : ''}</p>
+            <p className="muted">{t('Shared with “{project}”.', { project: draft.projectTitle ?? t('another project') })}{canShare ? ` ${t('Sharing it here stops sharing it there.')}` : ''}</p>
           )}
           {error && <p className="form-error" role="alert">{error}</p>}
           <div className="row row--end">
-            <Button onClick={() => setDraft(null)}>Back</Button>
-            <Button type="submit" variant="primary" disabled={busy || !draft.name.trim() || !draft.body.trim() || !draft.scope.length}>Save</Button>
+            <Button onClick={() => setDraft(null)}>{t('Back')}</Button>
+            <Button type="submit" variant="primary" disabled={busy || !draft.name.trim() || !draft.body.trim() || !draft.scope.length}>{t('Save')}</Button>
           </div>
         </form>
       </Dialog>
@@ -135,33 +136,33 @@ export function PromptsDialog({ open, onClose, projectId, canShare, builtIn, cus
   const meta = (p: Shown, extra = '') => [p.help, `${p.scope.map((s) => SCOPE_LABEL[s].toLowerCase()).join(', ')}`, ANSWER_LABEL[p.answers], extra].filter(Boolean).join(' · ');
 
   return (
-    <Dialog open={open} onClose={onClose} title="Prompts" wide>
+    <Dialog open={open} onClose={onClose} title={t('Prompts')} wide>
       <div className="form">
         <div className="row">
-          <p className="muted grow">Run a prompt from a block, a section or the whole piece. Its answers come as suggestions, to accept or reject.</p>
-          <Button variant="primary" onClick={() => edit({ id: null, name: '', body: '', scope: ['block', 'topic'], answers: 'text', projectId: null, projectTitle: null })}><Plus size={16} /> New prompt</Button>
+          <p className="muted grow">{t('Run a prompt from a block, a section or the whole piece. Its answers come as suggestions, to accept or reject.')}</p>
+          <Button variant="primary" onClick={() => edit({ id: null, name: '', body: '', scope: ['block', 'topic'], answers: 'text', projectId: null, projectTitle: null })}><Plus size={16} /> {t('New prompt')}</Button>
         </div>
         {custom.length > 0 && (
           <section>
-            <h3 className="prompts__title">Yours and the project's</h3>
+            <h3 className="prompts__title">{t("Yours and the project's")}</h3>
             <ul className="prompts">
               {custom.map((p) => row(
                 { ...p, help: '' },
                 p.mine
                   ? <>
-                    <IconButton label={`Edit “${p.name}”`} onClick={() => edit({ id: p.id, name: p.name, body: p.body, scope: [...p.scope], answers: p.answers, projectId: p.projectId, projectTitle: p.projectTitle })}><Pencil size={15} /></IconButton>
-                    <IconButton label={`Delete “${p.name}”`} onClick={() => void remove(p)}><Trash2 size={15} /></IconButton>
+                    <IconButton label={t('Edit “{name}”', { name: p.name })} onClick={() => edit({ id: p.id, name: p.name, body: p.body, scope: [...p.scope], answers: p.answers, projectId: p.projectId, projectTitle: p.projectTitle })}><Pencil size={15} /></IconButton>
+                    <IconButton label={t('Delete “{name}”', { name: p.name })} onClick={() => void remove(p)}><Trash2 size={15} /></IconButton>
                   </>
-                  : <IconButton label={`Copy “${p.name}” to change it`} onClick={() => edit(copyOf({ ...p, help: '' }))}><Copy size={15} /></IconButton>,
-                meta({ ...p, help: '' }, p.mine ? (p.projectId ? `shared with ${p.projectId === projectId ? 'this project' : p.projectTitle ?? 'a project'}` : 'private') : `shared by ${p.owner.name}`),
+                  : <IconButton label={t('Copy “{name}” to change it', { name: p.name })} onClick={() => edit(copyOf({ ...p, help: '' }))}><Copy size={15} /></IconButton>,
+                meta({ ...p, help: '' }, p.mine ? (p.projectId ? (p.projectId === projectId ? t('shared with this project') : t('shared with {project}', { project: p.projectTitle ?? t('a project') })) : t('private')) : t('shared by {name}', { name: p.owner.name })),
               ))}
             </ul>
           </section>
         )}
         <section>
-          <h3 className="prompts__title">Built in</h3>
+          <h3 className="prompts__title">{t('Built in')}</h3>
           <ul className="prompts">
-            {builtIn.map((p) => row(p, <IconButton label={`Copy “${p.name}” to change it`} onClick={() => edit(copyOf(p))}><Copy size={15} /></IconButton>, meta(p)))}
+            {builtIn.map((p) => row(p, <IconButton label={t('Copy “{name}” to change it', { name: p.name })} onClick={() => edit(copyOf(p))}><Copy size={15} /></IconButton>, meta(p)))}
           </ul>
         </section>
       </div>

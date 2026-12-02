@@ -1,7 +1,7 @@
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { DataSource } from 'typeorm';
 import { emptyBoard } from '@paperclip/core/model';
-import { defaultWriting, presetOf } from '@paperclip/core/writing';
+import { defaultWriting, isPieceLang, presetOf, presetTopics, type Writing } from '@paperclip/core/writing';
 import { ProjectsService, projectTitle } from '../../projects.service';
 import type { ProjectCreatedDto } from '../../dto/project.dto';
 import { CreateProjectCommand } from './create-project.command';
@@ -13,11 +13,17 @@ export class CreateProjectHandler implements ICommandHandler<CreateProjectComman
     private readonly projects: ProjectsService,
   ) {}
 
-  async execute({ user, title, template }: CreateProjectCommand): Promise<ProjectCreatedDto> {
+  async execute({ user, title, template, language }: CreateProjectCommand): Promise<ProjectCreatedDto> {
     const name = projectTitle(title);
-    // A preset (lot 4) gives the starting topics and the writing settings.
+    // A preset (lot 4) gives the starting topics and the writing settings, in the piece's
+    // language (lot 6).
     const preset = presetOf(typeof template === 'string' ? template : undefined);
-    const board = emptyBoard(preset.topics, defaultWriting(preset.id));
+    const lang = typeof language === 'string' ? language : undefined;
+    const writing = defaultWriting(preset.id, lang);
+    // Without a language, none is chosen: its AI follows the material, as before lot 6, and
+    // it reads as English. The web app always sends one.
+    if (!isPieceLang(lang)) delete (writing as Partial<Writing>).language;
+    const board = emptyBoard(presetTopics(preset.id, writing.language), writing);
     const project = await this.dataSource.transaction((m) => this.projects.create(m, user.id, name, board));
     return { project: { id: project.id, title: project.title }, warnings: [] };
   }

@@ -44,6 +44,8 @@ export const keys = {
   publication: (projectId: string) => ['publication', projectId] as const,
   /** Lot 5: your friends and requests, their sources, the pieces they shared. */
   friends: ['friends'] as const,
+  /** Lot 6: the search across projects. */
+  search: (q: string) => ['search', q] as const,
   friendSources: ['friend-sources'] as const,
   friendArticles: ['friend-articles'] as const,
   /** Lot 5: a project's comments and its activity. */

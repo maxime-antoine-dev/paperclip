@@ -9,6 +9,8 @@ import { StatusIcon } from '../components/icons.tsx';
 import { ChartThumb } from '../charts/ChartThumb.tsx';
 import { Button, IconButton, KindBadge, Menu, MenuItem } from '../components/ui.tsx';
 import { hereLabel, initials, useCapsuleMarks } from './marks.ts';
+import { capsuleDate } from '../lib/format.ts';
+import { t, tn } from '../lib/i18n.ts';
 
 type Target = { topic: string; before: string | null };
 
@@ -175,49 +177,49 @@ function TopicCard(props: {
   matches: (c: Capsule) => boolean; onOpen: (id: string) => void; onAdd: (topicId: string) => void; dispatch: (op: Op) => string | null;
   dropping: boolean; onAddDocuments?: (topicId: string) => void;
 }) {
-  const { topic: t, capsules, canEdit, target, editing } = props;
-  const isInbox = t.id === INBOX;
+  const { topic, capsules, canEdit, target, editing } = props;
+  const isInbox = topic.id === INBOX;
   const [error, setError] = useState('');
   const marker = <span className="insert-mark" aria-hidden="true" />;
 
   function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
-    const err = props.dispatch({ op: 'updateTopic', id: t.id, patch: { title: String(fd.get('title') ?? ''), blurb: String(fd.get('blurb') ?? '') } });
+    const err = props.dispatch({ op: 'updateTopic', id: topic.id, patch: { title: String(fd.get('title') ?? ''), blurb: String(fd.get('blurb') ?? '') } });
     if (err) setError(err); else { setError(''); props.setEditing(false); }
   }
 
   return (
-    <section className={`topic${isInbox ? ' topic--inbox' : ''}${props.dropping ? ' is-over' : ''}`} data-topic={t.id} aria-label={t.title}>
+    <section className={`topic${isInbox ? ' topic--inbox' : ''}${props.dropping ? ' is-over' : ''}`} data-topic={topic.id} aria-label={topic.title}>
       {editing ? (
         <form className="topic__form" onSubmit={save}>
-          <label className="visually-hidden" htmlFor={`tt-${t.id}`}>Topic name</label>
-          <input id={`tt-${t.id}`} name="title" className="input" defaultValue={t.title} required maxLength={160} autoFocus />
-          <label className="visually-hidden" htmlFor={`tb-${t.id}`}>What this topic covers</label>
-          <textarea id={`tb-${t.id}`} name="blurb" className="input" rows={2} defaultValue={t.blurb} placeholder="What this topic covers (optional)" />
+          <label className="visually-hidden" htmlFor={`tt-${topic.id}`}>{t('Topic name')}</label>
+          <input id={`tt-${topic.id}`} name="title" className="input" defaultValue={topic.title} required maxLength={160} autoFocus />
+          <label className="visually-hidden" htmlFor={`tb-${topic.id}`}>{t('What this topic covers')}</label>
+          <textarea id={`tb-${topic.id}`} name="blurb" className="input" rows={2} defaultValue={topic.blurb} placeholder={t('What this topic covers (optional)')} />
           {error && <p className="form-error">{error}</p>}
           <div className="row">
-            <Button type="submit" size="sm" variant="primary">Save</Button>
-            <Button size="sm" onClick={() => props.setEditing(false)}>Cancel</Button>
+            <Button type="submit" size="sm" variant="primary">{t('Save')}</Button>
+            <Button size="sm" onClick={() => props.setEditing(false)}>{t('Cancel')}</Button>
           </div>
         </form>
       ) : (
         <div className="topic__head">
-          <h2 className="topic__title">{t.title}</h2>
+          <h2 className="topic__title">{topic.title}</h2>
           <span className="topic__count">{capsules.length}</span>
           {canEdit && (
             <>
-              <IconButton label={`New capsule in ${t.title}`} onClick={() => props.onAdd(t.id)}><Plus size={16} /></IconButton>
-              <Menu label={`Options for ${t.title}`} icon={<MoreHorizontal size={16} />}>
+              <IconButton label={t('New capsule in {topic}', { topic: topic.title })} onClick={() => props.onAdd(topic.id)}><Plus size={16} /></IconButton>
+              <Menu label={t('Options for {topic}', { topic: topic.title })} icon={<MoreHorizontal size={16} />}>
                 {(close) => (
                   <>
-                    <MenuItem onClick={() => { close(); props.setEditing(true); }}><Pencil size={15} /> Rename</MenuItem>
-                    {props.onAddDocuments && <MenuItem onClick={() => { close(); props.onAddDocuments!(t.id); }}><FilePlus size={15} /> Add documents</MenuItem>}
-                    {!isInbox && <MenuItem disabled={props.index <= 1} onClick={() => { close(); props.dispatch({ op: 'moveTopic', id: t.id, dir: -1 }); }}><ArrowUp size={15} /> Move earlier</MenuItem>}
-                    {!isInbox && <MenuItem disabled={props.index >= props.count - 1} onClick={() => { close(); props.dispatch({ op: 'moveTopic', id: t.id, dir: 1 }); }}><ArrowDown size={15} /> Move later</MenuItem>}
+                    <MenuItem onClick={() => { close(); props.setEditing(true); }}><Pencil size={15} /> {t('Rename')}</MenuItem>
+                    {props.onAddDocuments && <MenuItem onClick={() => { close(); props.onAddDocuments!(topic.id); }}><FilePlus size={15} /> {t('Add documents')}</MenuItem>}
+                    {!isInbox && <MenuItem disabled={props.index <= 1} onClick={() => { close(); props.dispatch({ op: 'moveTopic', id: topic.id, dir: -1 }); }}><ArrowUp size={15} /> {t('Move earlier')}</MenuItem>}
+                    {!isInbox && <MenuItem disabled={props.index >= props.count - 1} onClick={() => { close(); props.dispatch({ op: 'moveTopic', id: topic.id, dir: 1 }); }}><ArrowDown size={15} /> {t('Move later')}</MenuItem>}
                     {!isInbox && (
-                      <MenuItem danger disabled={capsules.length > 0} onClick={() => { close(); props.dispatch({ op: 'deleteTopic', id: t.id }); }}>
-                        <Trash2 size={15} /> {capsules.length ? 'Empty it to delete it' : 'Delete topic'}
+                      <MenuItem danger disabled={capsules.length > 0} onClick={() => { close(); props.dispatch({ op: 'deleteTopic', id: topic.id }); }}>
+                        <Trash2 size={15} /> {capsules.length ? t('Empty it to delete it') : t('Delete topic')}
                       </MenuItem>
                     )}
                   </>
@@ -227,7 +229,7 @@ function TopicCard(props: {
           )}
         </div>
       )}
-      {t.blurb && !editing && <p className="topic__blurb">{t.blurb}</p>}
+      {topic.blurb && !editing && <p className="topic__blurb">{topic.blurb}</p>}
       {capsules.length > 0 && (
         <div className="progress progress--thin" aria-hidden="true">
           {STATUSES.map((s) => {
@@ -243,7 +245,7 @@ function TopicCard(props: {
           </CapsuleSlot>
         ))}
         {target && target.before === null && marker}
-        {!capsules.length && <span className="empty-hint">{isInbox ? (props.onAddDocuments ? 'Nothing to sort. Drop files or links here.' : 'Nothing to sort.') : canEdit ? 'Drop capsules, files or links here.' : 'Empty.'}</span>}
+        {!capsules.length && <span className="empty-hint">{isInbox ? (props.onAddDocuments ? t('Nothing to sort. Drop files or links here.') : t('Nothing to sort.')) : canEdit ? t('Drop capsules, files or links here.') : t('Empty.')}</span>}
       </div>
     </section>
   );
@@ -261,23 +263,30 @@ export function CapsuleChip({ c, dim, open, dragging, onOpen }: { c: Capsule; di
   const comments = marks.comments.get(c.id) ?? 0;
   const here = marks.here.get(c.id) ?? [];
   const flags = [
-    c.check && 'to check', c.aiRequest === 'waiting' && 'waiting for AI', c.optional && 'optional',
-    comments && `${comments} open comment${comments > 1 ? 's' : ''}`, here.length && hereLabel(here),
+    c.check && t('to check'), c.aiRequest === 'waiting' && t('waiting for AI'), c.optional && t('optional'),
+    comments && tn(comments, '{n} open comment', '{n} open comments'), here.length && hereLabel(here),
   ].filter(Boolean);
   return (
     <button type="button" data-id={c.id} data-status={c.status}
       className={['capsule', c.chart && 'has-chart', c.optional && 'is-optional', dim && 'is-dim', open && 'is-open', dragging && 'is-dragging'].filter(Boolean).join(' ')}
-      aria-label={`${c.title}. ${KIND_LABEL[c.type]}, ${STATUS_LABEL[c.status]}${flags.length ? `, ${flags.join(', ')}` : ''}. Open details.`}
+      aria-label={t('{title}. {about}. Open details.', { title: c.title, about: [t(KIND_LABEL[c.type]), t(STATUS_LABEL[c.status]), ...flags].join(', ') })}
       onClick={() => onOpen?.(c.id)}>
       <KindBadge kind={c.type} />
       <span className="capsule__title">{c.title}</span>
       <span className="capsule__status"><StatusIcon status={c.status} /></span>
       {c.chart && <ChartThumb chart={c.chart} sourceId={c.sourceId} />}
+      {(c.date || c.tags?.length) && (
+        <span className="capsule__tags">
+          {c.date && <span className="date-tag">{capsuleDate(c.date)}</span>}
+          {c.tags?.slice(0, 2).map((tag) => <span key={tag} className="tag">#{tag}</span>)}
+          {(c.tags?.length ?? 0) > 2 && <span className="tag">+{c.tags!.length - 2}</span>}
+        </span>
+      )}
       {c.check && <span className="mark mark--check capsule__mark" aria-hidden="true">!</span>}
       {c.aiRequest === 'waiting' && <span className="mark mark--ai capsule__mark capsule__mark--ai" aria-hidden="true" />}
       {(comments > 0 || here.length > 0) && (
         <span className="capsule__social" aria-hidden="true">
-          {comments > 0 && <span className="capsule__comments" title={`${comments} open comment${comments > 1 ? 's' : ''}`}><MessageSquare size={11} /> {comments}</span>}
+          {comments > 0 && <span className="capsule__comments" title={tn(comments, '{n} open comment', '{n} open comments')}><MessageSquare size={11} /> {comments}</span>}
           {here.length > 0 && <span className="capsule__here" title={hereLabel(here)}>{here.map(initials).join(' ')}</span>}
         </span>
       )}

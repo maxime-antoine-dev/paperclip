@@ -17,6 +17,7 @@ import { runSteps, type Step, type StepProblem } from '@paperclip/core/steps';
 import type { Capsule } from '@paperclip/core/model';
 import type { Op } from '@paperclip/core/ops';
 import { Button, Dialog, Field, Spinner, useToast } from '../components/ui.tsx';
+import { t } from '../lib/i18n.ts';
 import { SourceLine } from '../library/SourceBits.tsx';
 import { chartAi, useAiSettings, type ChartIdea } from '../server/ai.ts';
 import { errorText } from '../server/client.ts';
@@ -30,6 +31,8 @@ type Props = {
   open: boolean;
   onClose: () => void;
   capsule: Capsule;
+  /** The piece's language (lot 6): a new chart writes its numbers and dates in it. */
+  language?: ChartLang;
   projectId: string;
   share: string | null;
   dispatch: (op: Op) => string | null;
@@ -41,7 +44,7 @@ type Props = {
 
 export function GraphMaker(props: Props) {
   return (
-    <Dialog open={props.open} onClose={props.onClose} title={props.capsule.chart ? 'Edit the chart' : 'Make a chart'} full>
+    <Dialog open={props.open} onClose={props.onClose} title={props.capsule.chart ? t('Edit the chart') : t('Make a chart')} full>
       <Maker {...props} />
     </Dialog>
   );
@@ -49,20 +52,19 @@ export function GraphMaker(props: Props) {
 
 const DATA_ACCEPT = '.csv,.tsv,.tab,.json,text/csv,text/tab-separated-values,application/json';
 
-function startingChart(c: Capsule): Chart {
+function startingChart(c: Capsule, language: ChartLang | undefined): Chart {
   if (c.chart) return c.chart;
-  const lang = (typeof navigator !== 'undefined' ? navigator.language.slice(0, 2) : 'en') as ChartLang;
-  return { ...emptyChart('bar'), lang: CHART_LANGS.some((l) => l.id === lang) ? lang : 'en', title: c.title.slice(0, 200) };
+  return { ...emptyChart('bar'), lang: CHART_LANGS.some((l) => l.id === language) ? language! : 'en', title: c.title.slice(0, 200) };
 }
 
-function Maker({ onClose, capsule, projectId, share, dispatch, sources, library, signedIn }: Props) {
+function Maker({ onClose, capsule, projectId, share, dispatch, sources, library, signedIn, language }: Props) {
   const toast = useToast();
   const theme = useChartTheme();
   const [sourceId, setSourceId] = useState(() => {
     const cited = capsule.sourceId ? sources.get(capsule.sourceId) : undefined;
     return capsule.chart || isDataSource(cited) ? capsule.sourceId ?? '' : '';
   });
-  const [draft, setDraft] = useState<Chart>(() => startingChart(capsule));
+  const [draft, setDraft] = useState<Chart>(() => startingChart(capsule, language));
   // An AI's chart shown in the preview before it is used: the before and after.
   const [trying, setTrying] = useState<Chart | null>(null);
   const [error, setError] = useState('');
@@ -140,7 +142,7 @@ function Maker({ onClose, capsule, projectId, share, dispatch, sources, library,
   }
 
   function save() {
-    if (!sourceId) { setError('Pick the data first.'); return; }
+    if (!sourceId) { setError(t('Pick the data first.')); return; }
     let chart: Chart;
     try {
       chart = cleanChart(draft);
@@ -151,34 +153,34 @@ function Maker({ onClose, capsule, projectId, share, dispatch, sources, library,
     const cites = capsule.sourceId === sourceId ? {} : { sourceId, locator: '' };
     const err = dispatch({ op: 'updateCapsule', id: capsule.id, patch: { chart, ...cites } });
     if (err) { setError(err); return; }
-    toast('Chart saved.');
+    toast(t('Chart saved.'));
     onClose();
   }
 
   function remove() {
     const err = dispatch({ op: 'updateCapsule', id: capsule.id, patch: { chart: null } });
     if (err) { setError(err); return; }
-    toast('Chart removed. The capsule still cites its data.');
+    toast(t('Chart removed. The capsule still cites its data.'));
     onClose();
   }
 
   const notes = read?.ok ? read.read.notes : [];
-  const stepNotes = (stages?.problems ?? []).map((p) => `Step ${p.step + 1} was skipped: ${p.message}`);
+  const stepNotes = (stages?.problems ?? []).map((p) => t('Step {n} was skipped: {problem}', { n: p.step + 1, problem: p.message }));
 
   return (
     <div className="maker">
       <div className="maker__settings">
-        <Section title="Data" open>
+        <Section title={t('Data')} open>
           {source ? (
             <>
               <div className="maker__source">
                 <SourceLine s={source} />
-                <Button size="sm" onClick={() => pickData('')}>Other data</Button>
+                <Button size="sm" onClick={() => pickData('')}>{t('Other data')}</Button>
               </div>
               {capsule.sourceId && capsule.sourceId !== sourceId && (
-                <p className="field__hint">The capsule cites “{sourceTitle(sources.get(capsule.sourceId) ?? { title: 'another source', url: '' })}” now. Saving makes it cite this data instead.</p>
+                <p className="field__hint">{t('The capsule cites “{title}” now. Saving makes it cite this data instead.', { title: sourceTitle(sources.get(capsule.sourceId) ?? { title: t('another source'), url: '' }) })}</p>
               )}
-              {bytes.isPending && <p className="panel__meta"><Spinner /> Reading the file…</p>}
+              {bytes.isPending && <p className="panel__meta"><Spinner /> {t('Reading the file…')}</p>}
               {bytes.isError && <p className="form-error" role="alert">{errorText(bytes.error)}</p>}
               {read && !read.ok && <p className="form-error" role="alert">{read.error}</p>}
               {read?.ok && source.file && (
@@ -194,37 +196,37 @@ function Maker({ onClose, capsule, projectId, share, dispatch, sources, library,
 
         {read?.ok && stages && table && (
           <>
-            <Section title={`Steps${draft.steps.length ? ` (${draft.steps.length})` : ''}`}>
+            <Section title={draft.steps.length ? t('Steps ({n})', { n: draft.steps.length }) : t('Steps')}>
               <StepsEditor steps={draft.steps} before={stages.before} start={read.read.table.columns} end={table.columns} problems={stages.problems} onChange={setSteps} />
             </Section>
-            <Section title="Chart" open>
+            <Section title={t('Chart')} open>
               <KindPicker draft={draft} table={table} onKind={setKind} />
               <RoleFields draft={draft} columns={table.columns} set={set} />
             </Section>
-            <Section title="Look">
+            <Section title={t('Look')}>
               <LookFields draft={draft} set={set} />
             </Section>
             {draft.kind !== 'table' && draft.kind !== 'number' && (
-              <Section title="Colours">
+              <Section title={t('Colours')}>
                 <ColourFields draft={draft} table={table} set={set} palette={theme.palette} surface={theme.surface} />
               </Section>
             )}
-            {signedIn && <Section title="Ask your AI">
+            {signedIn && <Section title={t('Ask your AI')}>
               <AiHelp draft={draft} read={read.read} trying={trying} onTry={setTrying} onUse={(c) => { setDraft(c); setTrying(null); }} />
             </Section>}
           </>
         )}
       </div>
 
-      <div className="maker__preview" aria-label="Preview">
+      <div className="maker__preview" aria-label={t('Preview')}>
         {trying && read?.ok && (
           <div className="callout callout--ai maker__trying">
             <span className="mark mark--ai" />
             <div>
-              <p>This is your AI’s chart. Yours is kept until you use this one.</p>
+              <p>{t('This is your AI’s chart. Yours is kept until you use this one.')}</p>
               <div className="row">
-                <Button size="sm" variant="primary" onClick={() => { setDraft(trying); setTrying(null); }}>Use this</Button>
-                <Button size="sm" onClick={() => setTrying(null)}>Back to mine</Button>
+                <Button size="sm" variant="primary" onClick={() => { setDraft(trying); setTrying(null); }}>{t('Use this')}</Button>
+                <Button size="sm" onClick={() => setTrying(null)}>{t('Back to mine')}</Button>
               </div>
             </div>
           </div>
@@ -234,13 +236,13 @@ function Maker({ onClose, capsule, projectId, share, dispatch, sources, library,
         ) : table ? (
           <ChartFigure chart={draft} table={table} notes={stepNotes} caption={sourceCaption(draft, sourceLabel(source))} downloads={false} />
         ) : (
-          <p className="panel__meta maker__empty">{source ? 'The preview shows once the file is read.' : 'Pick the data to see a preview.'}</p>
+          <p className="panel__meta maker__empty">{source ? t('The preview shows once the file is read.') : t('Pick the data to see a preview.')}</p>
         )}
         {error && <p className="form-error" role="alert">{error}</p>}
         <div className="row maker__actions">
-          <Button variant="primary" onClick={save} disabled={!sourceId}>Save the chart</Button>
-          <Button onClick={onClose}>Cancel</Button>
-          {capsule.chart && <Button variant="danger" onClick={remove}>Remove the chart</Button>}
+          <Button variant="primary" onClick={save} disabled={!sourceId}>{t('Save the chart')}</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
+          {capsule.chart && <Button variant="danger" onClick={remove}>{t('Remove the chart')}</Button>}
         </div>
       </div>
     </div>
@@ -292,7 +294,7 @@ function PickData({ sources, library, canAdd, onPicked }: { sources: Map<string,
     <div className="maker__pick">
       {choices.length > 0 && (
         <div>
-          <p className="field__hint">Data in your library and on this board</p>
+          <p className="field__hint">{t('Data in your library and on this board')}</p>
           <ul className="maker__choices">
             {choices.map((s) => (
               <li key={s.id}><button type="button" className="maker__choice" onClick={() => onPicked(s.id)}><SourceLine s={s} /><small>{s.file?.name}</small></button></li>
@@ -300,19 +302,19 @@ function PickData({ sources, library, canAdd, onPicked }: { sources: Map<string,
           </ul>
         </div>
       )}
-      {!canAdd && !choices.length && <p className="panel__meta">There is no data on this board yet. Sign in to bring a file.</p>}
+      {!canAdd && !choices.length && <p className="panel__meta">{t('There is no data on this board yet. Sign in to bring a file.')}</p>}
       {canAdd && <>
       <label className="btn">
-        <Upload size={16} /> {busy ? 'Adding…' : 'Upload a CSV, TSV or JSON file'}
+        <Upload size={16} /> {busy ? t('Adding…') : t('Upload a CSV, TSV or JSON file')}
         <input type="file" accept={DATA_ACCEPT} hidden disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void add(f); }} />
       </label>
-      <Field label="Or paste a table" htmlFor="m-paste" hint="From a spreadsheet or a web page: the first row names the columns. It is kept in your library as a CSV source.">
-        <textarea id="m-paste" rows={5} className="mono" value={paste} onChange={(e) => setPaste(e.target.value)} placeholder={'Country\tGDP\nFrance\t2.9'} />
+      <Field label={t('Or paste a table')} htmlFor="m-paste" hint={t('From a spreadsheet or a web page: the first row names the columns. It is kept in your library as a CSV source.')}>
+        <textarea id="m-paste" rows={5} className="mono" value={paste} onChange={(e) => setPaste(e.target.value)} placeholder={t('Country\tGDP\nFrance\t2.9')} />
       </Field>
       {paste.trim() && (
         <div className="row">
-          <input className="input grow" aria-label="Name of the table" placeholder="Name of the table" value={name} maxLength={160} onChange={(e) => setName(e.target.value)} />
-          <Button disabled={busy} onClick={() => void add(new File([paste], `${(name || 'table').replace(/[^\w.-]+/g, '-').slice(0, 60)}.csv`, { type: 'text/csv' }), name || 'Pasted table')}>Use this table</Button>
+          <input className="input grow" aria-label={t('Name of the table')} placeholder={t('Name of the table')} value={name} maxLength={160} onChange={(e) => setName(e.target.value)} />
+          <Button disabled={busy} onClick={() => void add(new File([paste], `${(name || 'table').replace(/[^\w.-]+/g, '-').slice(0, 60)}.csv`, { type: 'text/csv' }), name || 'Pasted table')}>{t('Use this table')}</Button>
         </div>
       )}
       </>}
@@ -321,7 +323,7 @@ function PickData({ sources, library, canAdd, onPicked }: { sources: Map<string,
 }
 
 const DELIMITERS: { id: NonNullable<ReadSettings['delimiter']>; label: string }[] = [
-  { id: ',', label: 'commas' }, { id: ';', label: 'semicolons' }, { id: '\t', label: 'tabs' }, { id: '|', label: 'bars (|)' },
+  { id: ',', label: t('commas') }, { id: ';', label: t('semicolons') }, { id: '\t', label: t('tabs') }, { id: '|', label: t('bars (|)') },
 ];
 
 function ReadSettingsFields({ format, settings, used, lists, rows, columns, onChange }: {
@@ -334,53 +336,53 @@ function ReadSettingsFields({ format, settings, used, lists, rows, columns, onCh
     else next[k] = v;
     onChange(next);
   };
-  const guess = (label: string) => `Guess (${label})`;
+  const guess = (label: string) => t('Guess ({choice})', { choice: label });
   return (
     <div className="maker__read">
-      <p className="field__hint">{rows} rows, {columns} columns. Change what was read wrong:</p>
+      <p className="field__hint">{t('{rows} rows, {columns} columns. Change what was read wrong:', { rows, columns })}</p>
       <div className="maker__grid">
         {format === 'csv' ? (
           <>
-            <Field label="Columns separated by" htmlFor="r-delim">
+            <Field label={t('Columns separated by')} htmlFor="r-delim">
               <select id="r-delim" value={settings.delimiter ?? ''} onChange={(e) => put('delimiter', (e.target.value || undefined) as ReadSettings['delimiter'])}>
                 <option value="">{guess(DELIMITERS.find((d) => d.id === used.delimiter)?.label ?? used.delimiter)}</option>
                 {DELIMITERS.map((d) => <option key={d.label} value={d.id}>{d.label}</option>)}
               </select>
             </Field>
-            <Field label="First row" htmlFor="r-header">
+            <Field label={t('First row')} htmlFor="r-header">
               <select id="r-header" value={settings.header === undefined ? '' : String(settings.header)} onChange={(e) => put('header', e.target.value === '' ? undefined : e.target.value === 'true')}>
-                <option value="">{guess(used.header ? 'names the columns' : 'is data')}</option>
-                <option value="true">names the columns</option>
-                <option value="false">is data</option>
+                <option value="">{guess(used.header ? t('names the columns') : t('is data'))}</option>
+                <option value="true">{t('names the columns')}</option>
+                <option value="false">{t('is data')}</option>
               </select>
             </Field>
-            <Field label="Encoding" htmlFor="r-enc">
+            <Field label={t('Encoding')} htmlFor="r-enc">
               <select id="r-enc" value={settings.encoding ?? ''} onChange={(e) => put('encoding', (e.target.value || undefined) as ReadSettings['encoding'])}>
                 <option value="">{guess(used.encoding === 'utf-8' ? 'UTF-8' : 'Windows-1252')}</option>
                 <option value="utf-8">UTF-8</option>
-                <option value="windows-1252">Windows-1252 (older Excel)</option>
+                <option value="windows-1252">{t('Windows-1252 (older Excel)')}</option>
               </select>
             </Field>
           </>
         ) : lists.length > 1 && (
-          <Field label="The list to read" htmlFor="r-path">
+          <Field label={t('The list to read')} htmlFor="r-path">
             <select id="r-path" value={settings.path ?? used.path} onChange={(e) => put('path', e.target.value)}>
-              {lists.map((l) => <option key={l} value={l}>{l || '(the whole file)'}</option>)}
+              {lists.map((l) => <option key={l} value={l}>{l || t('(the whole file)')}</option>)}
             </select>
           </Field>
         )}
-        <Field label="Decimal mark" htmlFor="r-dec">
+        <Field label={t('Decimal mark')} htmlFor="r-dec">
           <select id="r-dec" value={settings.decimal ?? ''} onChange={(e) => put('decimal', (e.target.value || undefined) as ReadSettings['decimal'])}>
-            <option value="">{guess(used.decimal === ',' ? 'comma: 1,5' : 'point: 1.5')}</option>
-            <option value=".">point: 1.5</option>
-            <option value=",">comma: 1,5</option>
+            <option value="">{guess(used.decimal === ',' ? t('comma: 1,5') : t('point: 1.5'))}</option>
+            <option value=".">{t('point: 1.5')}</option>
+            <option value=",">{t('comma: 1,5')}</option>
           </select>
         </Field>
-        <Field label="Dates" htmlFor="r-dates">
+        <Field label={t('Dates')} htmlFor="r-dates">
           <select id="r-dates" value={settings.dates ?? ''} onChange={(e) => put('dates', (e.target.value || undefined) as ReadSettings['dates'])}>
-            <option value="">{guess(used.dates === 'mdy' ? 'month first' : 'day first')}</option>
-            <option value="dmy">day first: 31/12/2026</option>
-            <option value="mdy">month first: 12/31/2026</option>
+            <option value="">{guess(used.dates === 'mdy' ? t('month first') : t('day first'))}</option>
+            <option value="dmy">{t('day first: 31/12/2026')}</option>
+            <option value="mdy">{t('month first: 12/31/2026')}</option>
           </select>
         </Field>
       </div>
@@ -392,13 +394,13 @@ function ReadSettingsFields({ format, settings, used, lists, rows, columns, onCh
 
 function KindPicker({ draft, table, onKind }: { draft: Chart; table: Table; onKind: (k: ChartKind) => void }) {
   return (
-    <div className="maker__kinds" role="group" aria-label="Kind of chart">
+    <div className="maker__kinds" role="group" aria-label={t('Kind of chart')}>
       {CHART_KINDS.map((k) => {
         const fit = kindFits(k.id, table);
         return (
           <button key={k.id} type="button" className="maker__kind" aria-pressed={draft.kind === k.id} data-fits={fit.ok ? 'yes' : 'no'} onClick={() => onKind(k.id)}>
-            <strong>{k.label}</strong>
-            <small>{fit.ok ? k.good : fit.reason}</small>
+            <strong>{t(k.label)}</strong>
+            <small>{fit.ok ? t(k.good) : fit.reason}</small>
           </button>
         );
       })}
@@ -416,19 +418,19 @@ function RoleFields({ draft, columns, set }: { draft: Chart; columns: Column[]; 
     <div className="maker__roles">
       {rolesOf(k).map((r) => {
         if (r.role === 'extra') {
-          return <Field key={r.role} label={r.label}><ColumnChecks label={r.label} value={draft.extra} cols={columns} onChange={(extra) => set({ extra })} /></Field>;
+          return <Field key={r.role} label={t(r.label)}><ColumnChecks label={t(r.label)} value={draft.extra} cols={columns} onChange={(extra) => set({ extra })} /></Field>;
         }
         if (r.role === 'y' && r.many) {
-          return <Field key={r.role} label={r.label}><ColumnChecks label={r.label} value={draft.y} cols={fitting('y')} onChange={(y) => set({ y })} /></Field>;
+          return <Field key={r.role} label={t(r.label)}><ColumnChecks label={t(r.label)} value={draft.y} cols={fitting('y')} onChange={(y) => set({ y })} /></Field>;
         }
         const value = r.role === 'y' ? draft.y[0] ?? '' : draft[r.role];
         const cols = fitting(r.role);
         return (
-          <Field key={r.role} label={r.label} htmlFor={`role-${r.role}`}>
+          <Field key={r.role} label={t(r.label)} htmlFor={`role-${r.role}`}>
             <select id={`role-${r.role}`} value={value}
               onChange={(e) => set(r.role === 'y' ? { y: e.target.value ? [e.target.value] : [] } : { [r.role]: e.target.value } as Partial<Chart>)}>
-              <option value="">{r.required ? 'Pick a column' : 'None'}</option>
-              {value && !cols.some((c) => c.name === value) && <option value={value}>{value} (does not fit)</option>}
+              <option value="">{r.required ? t('Pick a column') : t('None')}</option>
+              {value && !cols.some((c) => c.name === value) && <option value={value}>{t('{name} (does not fit)', { name: value })}</option>}
               {cols.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
             </select>
           </Field>
@@ -436,33 +438,33 @@ function RoleFields({ draft, columns, set }: { draft: Chart; columns: Column[]; 
       })}
       <div className="maker__grid">
         {(cartesian || k === 'pie' || k === 'heatmap' || k === 'number') && (
-          <Field label="Rows on the same point" htmlFor="o-combine">
+          <Field label={t('Rows on the same point')} htmlFor="o-combine">
             <select id="o-combine" value={draft.combine} onChange={(e) => set({ combine: e.target.value as Chart['combine'] })}>
-              <option value="sum">add up</option>
-              <option value="mean">average</option>
-              <option value="count">count the rows</option>
+              <option value="sum">{t('add up')}</option>
+              <option value="mean">{t('average')}</option>
+              <option value="count">{t('count the rows')}</option>
             </select>
           </Field>
         )}
         {(k === 'bar' || k === 'pie') && (
-          <Field label="Order" htmlFor="o-sort">
+          <Field label={t('Order')} htmlFor="o-sort">
             <select id="o-sort" value={draft.sort} onChange={(e) => set({ sort: e.target.value as Chart['sort'] })}>
-              <option value="data">as in the data</option>
-              <option value="desc">largest first</option>
-              <option value="asc">smallest first</option>
+              <option value="data">{t('as in the data')}</option>
+              <option value="desc">{t('largest first')}</option>
+              <option value="asc">{t('smallest first')}</option>
             </select>
           </Field>
         )}
         {k === 'histogram' && (
-          <Field label="Bins" htmlFor="o-bins" hint="0 chooses.">
+          <Field label={t('Bins')} htmlFor="o-bins" hint={t('0 chooses.')}>
             <input id="o-bins" type="number" min={0} max={100} value={draft.bins} onChange={(e) => set({ bins: Math.max(0, Math.min(100, Math.floor(Number(e.target.value) || 0))) })} />
           </Field>
         )}
       </div>
       <div className="row maker__flags">
-        {cartesian && <label className="check"><input type="checkbox" checked={draft.stack} onChange={(e) => set({ stack: e.target.checked })} /> Stacked</label>}
-        {k === 'bar' && <label className="check"><input type="checkbox" checked={draft.horizontal} onChange={(e) => set({ horizontal: e.target.checked })} /> Horizontal bars</label>}
-        {k === 'pie' && <label className="check"><input type="checkbox" checked={draft.donut} onChange={(e) => set({ donut: e.target.checked })} /> Donut</label>}
+        {cartesian && <label className="check"><input type="checkbox" checked={draft.stack} onChange={(e) => set({ stack: e.target.checked })} /> {t('Stacked')}</label>}
+        {k === 'bar' && <label className="check"><input type="checkbox" checked={draft.horizontal} onChange={(e) => set({ horizontal: e.target.checked })} /> {t('Horizontal bars')}</label>}
+        {k === 'pie' && <label className="check"><input type="checkbox" checked={draft.donut} onChange={(e) => set({ donut: e.target.checked })} /> {t('Donut')}</label>}
       </div>
     </div>
   );
@@ -477,42 +479,42 @@ function LookFields({ draft, set }: { draft: Chart; set: (p: Partial<Chart>) => 
   const fmt = draft.number;
   return (
     <div className="maker__look">
-      <Field label="Title" htmlFor="l-title" hint="Say what the chart shows: “Rents rose faster than wages”.">
+      <Field label={t('Title')} htmlFor="l-title" hint={t('Say what the chart shows: “Rents rose faster than wages”.')}>
         <input id="l-title" value={draft.title} maxLength={200} onChange={(e) => set({ title: e.target.value })} />
       </Field>
-      <Field label="Subtitle" htmlFor="l-sub">
-        <input id="l-sub" value={draft.subtitle} maxLength={200} onChange={(e) => set({ subtitle: e.target.value })} placeholder="Units, place, period" />
+      <Field label={t('Subtitle')} htmlFor="l-sub">
+        <input id="l-sub" value={draft.subtitle} maxLength={200} onChange={(e) => set({ subtitle: e.target.value })} placeholder={t('Units, place, period')} />
       </Field>
       {axes && (
         <div className="maker__grid">
-          <Field label="X axis title" htmlFor="l-x"><input id="l-x" value={draft.xTitle} maxLength={200} onChange={(e) => set({ xTitle: e.target.value })} /></Field>
-          <Field label="Y axis title" htmlFor="l-y"><input id="l-y" value={draft.yTitle} maxLength={200} onChange={(e) => set({ yTitle: e.target.value })} /></Field>
+          <Field label={t('X axis title')} htmlFor="l-x"><input id="l-x" value={draft.xTitle} maxLength={200} onChange={(e) => set({ xTitle: e.target.value })} /></Field>
+          <Field label={t('Y axis title')} htmlFor="l-y"><input id="l-y" value={draft.yTitle} maxLength={200} onChange={(e) => set({ yTitle: e.target.value })} /></Field>
         </div>
       )}
       <div className="maker__grid">
-        <Field label="Numbers" htmlFor="l-style">
+        <Field label={t('Numbers')} htmlFor="l-style">
           <select id="l-style" value={fmt.style} onChange={(e) => set({ number: { ...fmt, style: e.target.value as Chart['number']['style'] } })}>
-            <option value="plain">plain</option>
-            <option value="percent">percent</option>
-            <option value="currency">money</option>
+            <option value="plain">{t('plain')}</option>
+            <option value="percent">{t('percent')}</option>
+            <option value="currency">{t('money')}</option>
           </select>
         </Field>
-        <Field label="Decimals" htmlFor="l-dec">
+        <Field label={t('Decimals')} htmlFor="l-dec">
           <select id="l-dec" value={fmt.decimals ?? ''} onChange={(e) => set({ number: { ...fmt, decimals: e.target.value === '' ? null : Number(e.target.value) } })}>
-            <option value="">automatic</option>
+            <option value="">{t('automatic')}</option>
             {[0, 1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
         </Field>
         {fmt.style === 'currency' ? (
-          <Field label="Currency" htmlFor="l-cur">
+          <Field label={t('Currency')} htmlFor="l-cur">
             <input id="l-cur" value={fmt.currency} maxLength={3} onChange={(e) => set({ number: { ...fmt, currency: e.target.value.toUpperCase() } })} placeholder="EUR" />
           </Field>
         ) : (
-          <Field label="Unit" htmlFor="l-unit">
-            <input id="l-unit" value={fmt.unit} maxLength={20} onChange={(e) => set({ number: { ...fmt, unit: e.target.value } })} placeholder="km, t, people" />
+          <Field label={t('Unit')} htmlFor="l-unit">
+            <input id="l-unit" value={fmt.unit} maxLength={20} onChange={(e) => set({ number: { ...fmt, unit: e.target.value } })} placeholder={t('km, t, people')} />
           </Field>
         )}
-        <Field label="Written as in" htmlFor="l-lang">
+        <Field label={t('Written as in')} htmlFor="l-lang">
           <select id="l-lang" value={draft.lang} onChange={(e) => set({ lang: e.target.value as ChartLang })}>
             {CHART_LANGS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
           </select>
@@ -520,18 +522,18 @@ function LookFields({ draft, set }: { draft: Chart; set: (p: Partial<Chart>) => 
       </div>
       {scale && (
         <div className="maker__grid">
-          <Field label="Value axis from" htmlFor="l-min"><input id="l-min" type="number" value={draft.yMin ?? ''} placeholder="auto" onChange={(e) => set({ yMin: numOrNull(e.target.value) })} /></Field>
-          <Field label="to" htmlFor="l-max"><input id="l-max" type="number" value={draft.yMax ?? ''} placeholder="auto" onChange={(e) => set({ yMax: numOrNull(e.target.value) })} /></Field>
-          {k !== 'bar' && <label className="check"><input type="checkbox" checked={draft.log} onChange={(e) => set({ log: e.target.checked })} /> Log scale</label>}
+          <Field label={t('Value axis from')} htmlFor="l-min"><input id="l-min" type="number" value={draft.yMin ?? ''} placeholder={t('auto')} onChange={(e) => set({ yMin: numOrNull(e.target.value) })} /></Field>
+          <Field label={t('to')} htmlFor="l-max"><input id="l-max" type="number" value={draft.yMax ?? ''} placeholder={t('auto')} onChange={(e) => set({ yMax: numOrNull(e.target.value) })} /></Field>
+          {k !== 'bar' && <label className="check"><input type="checkbox" checked={draft.log} onChange={(e) => set({ log: e.target.checked })} /> {t('Log scale')}</label>}
         </div>
       )}
       {k !== 'table' && k !== 'number' && k !== 'histogram' && (
-        <Field label="Legend" htmlFor="l-legend">
+        <Field label={t('Legend')} htmlFor="l-legend">
           <select id="l-legend" value={draft.legend} onChange={(e) => set({ legend: e.target.value as Chart['legend'] })}>
-            <option value="top">above</option>
-            <option value="bottom">below</option>
-            <option value="right">on the right</option>
-            <option value="none">none</option>
+            <option value="top">{t('above')}</option>
+            <option value="bottom">{t('below')}</option>
+            <option value="right">{t('on the right')}</option>
+            <option value="none">{t('none')}</option>
           </select>
         </Field>
       )}
@@ -553,7 +555,7 @@ function ColourFields({ draft, table, set, palette, surface }: {
     else delete colors[name];
     set({ colors });
   };
-  if (!names.length) return <p className="panel__meta">This chart colours by value: its scale follows the theme.</p>;
+  if (!names.length) return <p className="panel__meta">{t('This chart colours by value: its scale follows the theme.')}</p>;
   return (
     <div className="maker__colours">
       {names.map((n, i) => {
@@ -564,20 +566,20 @@ function ColourFields({ draft, table, set, palette, surface }: {
           <div key={n} className="maker__colour">
             <span className="maker__swatch" style={{ background: own ? value : `var(--${shown})` }} aria-hidden="true" />
             <span className="maker__colour-name">{n}</span>
-            <select className="input" aria-label={`Colour of ${n}`} value={own ? 'own' : value}
+            <select className="input" aria-label={t('Colour of {name}', { name: n })} value={own ? 'own' : value}
               onChange={(e) => put(n, e.target.value === 'own' ? hex(shown) : e.target.value)}>
-              <option value="">Automatic</option>
-              {palette.map((_, k) => <option key={k} value={`chart-${k + 1}`}>Colour {k + 1}</option>)}
-              <option value="own">Your own…</option>
+              <option value="">{t('Automatic')}</option>
+              {palette.map((_, k) => <option key={k} value={`chart-${k + 1}`}>{t('Colour {n}', { n: k + 1 })}</option>)}
+              <option value="own">{t('Your own…')}</option>
             </select>
-            {own && <input type="color" aria-label={`Your colour for ${n}`} value={value} onChange={(e) => put(n, e.target.value)} />}
+            {own && <input type="color" aria-label={t('Your colour for {name}', { name: n })} value={value} onChange={(e) => put(n, e.target.value)} />}
           </div>
         );
       })}
-      {targets.names.length > names.length && <p className="field__hint">The first {names.length} of {targets.names.length} are listed.</p>}
-      <Field label="Highlight" htmlFor="c-high" hint="One in colour, the rest in grey: for the one the text is about.">
+      {targets.names.length > names.length && <p className="field__hint">{t('The first {n} of {total} are listed.', { n: names.length, total: targets.names.length })}</p>}
+      <Field label={t('Highlight')} htmlFor="c-high" hint={t('One in colour, the rest in grey: for the one the text is about.')}>
         <select id="c-high" value={draft.highlight} onChange={(e) => set({ highlight: e.target.value })}>
-          <option value="">None</option>
+          <option value="">{t('None')}</option>
           {targets.names.map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
       </Field>
@@ -596,13 +598,13 @@ function fitToData(raw: unknown, read: ReadResult, settings: ReadSettings): { ch
   const chart = cleanChart({ ...(raw as object), read: settings });
   const opts = { decimal: read.used.decimal, dates: read.used.dates };
   const ran = runSteps(read.table, chart.steps, opts);
-  const notes = ran.problems.map((p) => `Left out its step ${p.step + 1}: ${p.message}`);
+  const notes = ran.problems.map((p) => t('Left out its step {n}: {problem}', { n: p.step + 1, problem: p.message }));
   const steps = chart.steps.filter((_, i) => !ran.problems.some((p) => p.step === i));
   const table = ran.problems.length ? runSteps(read.table, steps, opts).table : ran.table;
   const kept = { ...chart, steps };
   const problems = chartProblems(kept, table);
   if (!problems.length) return { chart: kept, notes };
-  notes.push(`Picked the columns again: ${problems[0]}`);
+  notes.push(t('Picked the columns again: {problem}', { problem: problems[0] }));
   return { chart: suggestRoles(kept, table), notes };
 }
 
@@ -621,7 +623,7 @@ function AiHelp({ draft, read, trying, onTry, onUse }: {
 
   if (settings.isPending) return <Spinner />;
   if (!usable) {
-    return <p className="panel__meta">Connect your own AI in <Link to="/settings">Settings</Link> and it can suggest charts for this data, or change one as you ask.</p>;
+    return <p className="panel__meta">{t('Connect your own AI in')} <Link to="/settings">{t('Settings')}</Link> {t('and it can suggest charts for this data, or change one as you ask.')}</p>;
   }
 
   async function run(mode: 'suggest' | 'change') {
@@ -647,28 +649,28 @@ function AiHelp({ draft, read, trying, onTry, onUse }: {
 
   return (
     <div className="maker__ai">
-      <p className="field__hint">Your AI sees the column names, their ranges and the first rows, not the whole file.</p>
-      <Button onClick={() => void run('suggest')} disabled={busy !== null}><Sparkles size={15} /> {busy === 'suggest' ? 'Thinking…' : 'Suggest charts'}</Button>
+      <p className="field__hint">{t('Your AI sees the column names, their ranges and the first rows, not the whole file.')}</p>
+      <Button onClick={() => void run('suggest')} disabled={busy !== null}><Sparkles size={15} /> {busy === 'suggest' ? t('Thinking…') : t('Suggest charts')}</Button>
       {ideas.length > 0 && (
         <ul className="maker__ideas">
           {ideas.map((idea, i) => (
             <li key={i} className="maker__idea">
-              <p><strong>{CHART_KINDS.find((k) => k.id === idea.fitted.kind)?.label}</strong>{idea.fitted.title ? `: ${idea.fitted.title}` : ''}</p>
+              <p><strong>{t(CHART_KINDS.find((k) => k.id === idea.fitted.kind)?.label ?? '')}</strong>{idea.fitted.title ? t(': {title}', { title: idea.fitted.title }) : ''}</p>
               {idea.reason && <p className="panel__meta">{idea.reason}</p>}
-              {idea.notes.length > 0 && <ul className="chart__notes">{idea.notes.map((n, k) => <li key={k}>To fit the data: {n}</li>)}</ul>}
+              {idea.notes.length > 0 && <ul className="chart__notes">{idea.notes.map((n, k) => <li key={k}>{t('To fit the data: {note}', { note: n })}</li>)}</ul>}
               <div className="row">
-                <Button size="sm" aria-pressed={trying === idea.fitted} onClick={() => onTry(trying === idea.fitted ? null : idea.fitted)}>{trying === idea.fitted ? 'Showing it' : 'Show it'}</Button>
-                <Button size="sm" variant="primary" onClick={() => { onUse(idea.fitted); setNotes(idea.notes); setIdeas([]); setAsk(''); }}>Use this</Button>
+                <Button size="sm" aria-pressed={trying === idea.fitted} onClick={() => onTry(trying === idea.fitted ? null : idea.fitted)}>{trying === idea.fitted ? t('Showing it') : t('Show it')}</Button>
+                <Button size="sm" variant="primary" onClick={() => { onUse(idea.fitted); setNotes(idea.notes); setIdeas([]); setAsk(''); }}>{t('Use this')}</Button>
               </div>
             </li>
           ))}
         </ul>
       )}
-      <Field label="Or say what to change" htmlFor="ai-ask">
-        <textarea id="ai-ask" rows={2} value={ask} maxLength={1000} onChange={(e) => setAsk(e.target.value)} placeholder="Only Europe, in percent, largest first" />
+      <Field label={t('Or say what to change')} htmlFor="ai-ask">
+        <textarea id="ai-ask" rows={2} value={ask} maxLength={1000} onChange={(e) => setAsk(e.target.value)} placeholder={t('Only Europe, in percent, largest first')} />
       </Field>
-      <Button onClick={() => void run('change')} disabled={busy !== null || !ask.trim()}>{busy === 'change' ? 'Changing…' : 'Change it'}</Button>
-      {notes.length > 0 && <ul className="chart__notes" role="status">{notes.map((n, k) => <li key={k}>To fit the data: {n}</li>)}</ul>}
+      <Button onClick={() => void run('change')} disabled={busy !== null || !ask.trim()}>{busy === 'change' ? t('Changing…') : t('Change it')}</Button>
+      {notes.length > 0 && <ul className="chart__notes" role="status">{notes.map((n, k) => <li key={k}>{t('To fit the data: {note}', { note: n })}</li>)}</ul>}
       {error && <p className="form-error" role="alert">{error}</p>}
     </div>
   );

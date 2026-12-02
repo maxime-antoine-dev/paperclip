@@ -11,6 +11,8 @@ import type { Piece } from '@paperclip/core/writing';
 import { isDataSource, loadDocumentBytes, prepare } from '../charts/dataset.ts';
 import { pngOf, svgOf } from '../charts/echarts.ts';
 import { lightChartTheme } from '../charts/theme.ts';
+import { bytes } from '../lib/format.ts';
+import { t } from '../lib/i18n.ts';
 import type { ExportContext } from './export.ts';
 
 /** The still picture: the size of a download, at one and a half times for sharp screens. */
@@ -34,7 +36,6 @@ async function base64(blob: Blob): Promise<string> {
 }
 
 const sizeOf = (c: PublishedChart) => new Blob([JSON.stringify(c)]).size;
-const MB = (n: number) => `${(n / 1024 / 1024).toFixed(1)} MB`;
 
 /**
  * Every chart of the piece, ready to publish, within the server's limits. A chart that
@@ -50,17 +51,17 @@ export async function publishedCharts(piece: Piece, ctx: ExportContext): Promise
     const chart = b.capsule.chart;
     if (b.figure?.kind !== 'chart' || !chart) continue;
     const name = chart.title || b.capsule.title;
-    if (charts.length >= PUBLISH_LIMITS.charts) { failed.push({ name, reason: `a piece publishes ${PUBLISH_LIMITS.charts} charts at most` }); continue; }
+    if (charts.length >= PUBLISH_LIMITS.charts) { failed.push({ name, reason: t('a piece publishes {n} charts at most', { n: PUBLISH_LIMITS.charts }) }); continue; }
     try {
       const source = b.capsule.sourceId ? ctx.sources.get(b.capsule.sourceId) : undefined;
-      if (!source || !isDataSource(source) || !source.file) throw new Error('its data is not available');
+      if (!source || !isDataSource(source) || !source.file) throw new Error(t('its data is not available'));
       const prepared = prepare(await loadDocumentBytes(source, ctx.via(source.id)), source.file, chart.read, chart.steps);
       if (!prepared.ok) throw new Error(prepared.error);
       let table = drawnTable(chart, prepared.table);
       // A table chart shows its first rows; the others draw every row, within a limit.
       if (chart.kind === 'table') table = { ...table, rows: table.rows.slice(0, TABLE_ROWS) };
       else if (table.rows.length > PUBLISH_LIMITS.rows) {
-        throw new Error(`it draws ${table.rows.length.toLocaleString()} rows, over ${PUBLISH_LIMITS.rows.toLocaleString()}: filter or group them in its steps`);
+        throw new Error(t('it draws {n} rows, over {max}: filter or group them in its steps', { n: table.rows.length.toLocaleString(), max: PUBLISH_LIMITS.rows.toLocaleString() }));
       }
       const drawn = drawChart(chart, table, theme);
       if (drawn.type === 'problems') throw new Error(drawn.problems[0]);
@@ -73,7 +74,7 @@ export async function publishedCharts(piece: Piece, ctx: ExportContext): Promise
       }
       charts.push({ capsuleId: b.capsule.id, table, still });
     } catch (e) {
-      failed.push({ name, reason: e instanceof Error ? e.message : 'it could not be drawn' });
+      failed.push({ name, reason: e instanceof Error ? e.message : t('it could not be drawn') });
     }
   }
   // Within one request: the largest stills go first, then the charts cannot all go.
@@ -86,7 +87,7 @@ export async function publishedCharts(piece: Piece, ctx: ExportContext): Promise
     withoutStill += 1;
   }
   if (total > PUBLISH_LIMITS.bodyBytes) {
-    throw new Error(`The charts' data is too large to publish at once (${MB(total)}, over ${MB(PUBLISH_LIMITS.bodyBytes)}): filter or group the largest tables in their steps.`);
+    throw new Error(t("The charts' data is too large to publish at once ({size}, over {max}): filter or group the largest tables in their steps.", { size: bytes(total), max: bytes(PUBLISH_LIMITS.bodyBytes) }));
   }
   return { charts, failed, withoutStill };
 }

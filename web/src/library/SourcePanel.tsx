@@ -9,7 +9,8 @@ import { Button, IconButton, useToast } from '../components/ui.tsx';
 import { errorText } from '../server/client.ts';
 import { deleteSource, documentUrl, removeDocument, replaceDocument, updateSource } from '../server/library.ts';
 import { useSession } from '../lib/session.tsx';
-import { ago, plural } from '../lib/format.ts';
+import { ago } from '../lib/format.ts';
+import { t, tn } from '../lib/i18n.ts';
 import { documentProblem } from './documents.ts';
 import { DocumentLink, SourceKindTag, isImageFile } from './SourceBits.tsx';
 import { SourceForm } from './SourceForm.tsx';
@@ -36,8 +37,8 @@ export function SourcePanel({ source, onClose }: { source: LibrarySource; onClos
         {editing ? (
           <div className="panel__inner">
             <div className="panel__top">
-              <span className="panel__kind">Edit source</span>
-              <IconButton label="Cancel" onClick={() => setEditing(false)}><X size={18} /></IconButton>
+              <span className="panel__kind">{t('Edit source')}</span>
+              <IconButton label={t('Cancel')} onClick={() => setEditing(false)}><X size={18} /></IconButton>
             </div>
             <SourceForm initial={source} mode="edit" sourceId={source.id} onCancel={() => setEditing(false)}
               onSubmit={async (patch) => { if (Object.keys(patch).length) await updateSource(source.id, patch); setEditing(false); }} />
@@ -67,14 +68,14 @@ function SourceView({ s, onEdit, onClose }: { s: LibrarySource; onEdit: () => vo
     if (!f) return;
     const problem = documentProblem(f, config?.limits?.document);
     if (problem) { toast(problem); return; }
-    void run(() => replaceDocument(s.id, f), s.file ? 'Document replaced.' : 'Document attached.');
+    void run(() => replaceDocument(s.id, f), s.file ? t('Document replaced.') : t('Document attached.'));
   }
 
   return (
     <div className="panel__inner">
       <div className="panel__top">
         <span className="panel__kind"><SourceKindTag kind={s.kind} unsure={s.kindUnsure} /></span>
-        <IconButton label="Close" onClick={onClose}><X size={18} /></IconButton>
+        <IconButton label={t('Close')} onClick={onClose}><X size={18} /></IconButton>
       </div>
       <h2 className="panel__title" tabIndex={-1} data-autofocus>{sourceTitle(s)}</h2>
       {s.authors.length > 0 && <p className="panel__meta">{s.authors.join('; ')}</p>}
@@ -82,10 +83,12 @@ function SourceView({ s, onEdit, onClose }: { s: LibrarySource; onEdit: () => vo
       {s.kindUnsure && (
         <div className="callout">
           <div>
-            <p>“{SOURCE_KIND_LABEL[s.kind]}” is a guess from {s.file ? 'the file' : s.url ? 'the link' : 'what was known'}. Is it right?</p>
+            <p>{s.file ? t('“{kind}” is a guess from the file. Is it right?', { kind: t(SOURCE_KIND_LABEL[s.kind]) })
+              : s.url ? t('“{kind}” is a guess from the link. Is it right?', { kind: t(SOURCE_KIND_LABEL[s.kind]) })
+                : t('“{kind}” is a guess from what was known. Is it right?', { kind: t(SOURCE_KIND_LABEL[s.kind]) })}</p>
             <div className="row">
-              <Button size="sm" disabled={busy} onClick={() => run(() => updateSource(s.id, { kindUnsure: false }))}>Yes, keep it</Button>
-              <Button size="sm" variant="ghost" onClick={onEdit}>Change the kind</Button>
+              <Button size="sm" disabled={busy} onClick={() => run(() => updateSource(s.id, { kindUnsure: false }))}>{t('Yes, keep it')}</Button>
+              <Button size="sm" variant="ghost" onClick={onEdit}>{t('Change the kind')}</Button>
             </div>
           </div>
         </div>
@@ -93,76 +96,80 @@ function SourceView({ s, onEdit, onClose }: { s: LibrarySource; onEdit: () => vo
       {s.check && (
         <div className="callout callout--check">
           <span className="mark mark--check">!</span>
-          <p><strong>To check: </strong>{s.check}</p>
+          <p><strong>{t('To check:')} </strong>{s.check}</p>
         </div>
       )}
 
       <section>
-        <h3>Citation</h3>
+        <h3>{t('Citation')}</h3>
         <dl className="facts">
-          {s.year != null && <><dt>Year</dt><dd>{s.year}</dd></>}
-          {s.publishedIn && <><dt>Published in</dt><dd>{s.publishedIn}</dd></>}
-          {s.publisher && <><dt>Publisher</dt><dd>{s.publisher}</dd></>}
-          {s.pages && <><dt>Pages</dt><dd>{s.pages}</dd></>}
+          {s.year != null && <><dt>{t('Year')}</dt><dd>{s.year}</dd></>}
+          {s.publishedIn && <><dt>{t('Published in')}</dt><dd>{s.publishedIn}</dd></>}
+          {s.publisher && <><dt>{t('Publisher')}</dt><dd>{s.publisher}</dd></>}
+          {s.pages && <><dt>{t('Pages')}</dt><dd>{s.pages}</dd></>}
           {s.doi && <><dt>DOI</dt><dd className="mono">{s.doi}</dd></>}
           {s.isbn && <><dt>ISBN</dt><dd className="mono">{s.isbn}</dd></>}
-          {s.url && <><dt>Link</dt><dd>{/^https?:\/\//i.test(s.url) ? <a href={s.url} target="_blank" rel="noopener noreferrer">{s.url}</a> : s.url}</dd></>}
-          {s.accessed && <><dt>Accessed</dt><dd>{s.accessed}</dd></>}
+          {s.url && <><dt>{t('Link')}</dt><dd>{/^https?:\/\//i.test(s.url) ? <a href={s.url} target="_blank" rel="noopener noreferrer">{s.url}</a> : s.url}</dd></>}
+          {s.accessed && <><dt>{t('Accessed')}</dt><dd>{s.accessed}</dd></>}
         </dl>
-        {href && !s.url && <a href={href} target="_blank" rel="noopener noreferrer">Open the DOI</a>}
+        {href && !s.url && <a href={href} target="_blank" rel="noopener noreferrer">{t('Open the DOI')}</a>}
         {s.tags.length > 0 && <p className="row">{s.tags.map((t) => <span key={t} className="pill">{t}</span>)}</p>}
       </section>
 
       <section>
-        <h3>Document</h3>
+        <h3>{t('Document')}</h3>
         {s.file && doc ? (
           <>
             {isImageFile(s.file) && <figure className="figure"><a href={doc} target="_blank" rel="noopener noreferrer"><img src={doc} alt={sourceTitle(s)} loading="lazy" /></a></figure>}
             <DocumentLink file={s.file} url={doc} />
           </>
-        ) : <p className="panel__meta">No document stored.</p>}
+        ) : <p className="panel__meta">{t('No document stored.')}</p>}
         <div className="row">
           <label className={`btn btn--sm${busy ? ' is-disabled' : ''}`}>
-            <Paperclip size={15} /> {s.file ? 'Replace' : 'Attach a file'}
+            <Paperclip size={15} /> {s.file ? t('Replace') : t('Attach a file')}
             <input type="file" accept={DOCUMENT_ACCEPT} hidden disabled={busy} onChange={(e) => { replace(e.target.files?.[0]); e.target.value = ''; }} />
           </label>
-          {s.file && <Button size="sm" variant="ghost" disabled={busy} onClick={() => run(() => removeDocument(s.id), 'Document removed.')}>Remove the document</Button>}
+          {s.file && <Button size="sm" variant="ghost" disabled={busy} onClick={() => run(() => removeDocument(s.id), t('Document removed.'))}>{t('Remove the document')}</Button>}
         </div>
       </section>
 
       {s.note && (
         <section>
-          <h3>Note <span className="muted">(only you)</span></h3>
+          <h3>{t('Note')} <span className="muted">{t('(only you)')}</span></h3>
           <p className="detail">{s.note}</p>
         </section>
       )}
 
       <section>
-        <h3>Cited in</h3>
+        <h3>{t('Cited in')}</h3>
         {s.projects.length ? (
           <ul className="plain-list">
             {s.projects.map((p) => <li key={p.id}><Link to={`/p/${p.id}`}>{p.title}</Link></li>)}
           </ul>
-        ) : <p className="panel__meta">No project cites it yet.</p>}
-        {s.visibility === 'private' && <p className="panel__meta"><EyeOff size={13} /> Hidden from friends.</p>}
-        <p className="panel__meta">Added {ago(s.createdAt)}{s.updatedAt !== s.createdAt ? `, changed ${ago(s.updatedAt)}` : ''}.</p>
+        ) : <p className="panel__meta">{t('No project cites it yet.')}</p>}
+        {s.visibility === 'private' && <p className="panel__meta"><EyeOff size={13} /> {t('Hidden from friends.')}</p>}
+        <p className="panel__meta">
+          {s.updatedAt !== s.createdAt
+            ? t('Added {added}, changed {changed}.', { added: ago(s.createdAt), changed: ago(s.updatedAt) })
+            : t('Added {added}.', { added: ago(s.createdAt) })}
+        </p>
       </section>
 
       <section>
         <div className="row">
-          <Button onClick={onEdit}>Edit</Button>
-          <Button variant="danger" onClick={() => setConfirm(true)}>Delete</Button>
+          <Button onClick={onEdit}>{t('Edit')}</Button>
+          <Button variant="danger" onClick={() => setConfirm(true)}>{t('Delete')}</Button>
         </div>
         {confirm && (
           <div className="confirm">
             <p>
-              Delete this source{s.file ? ' and its document' : ''}? This cannot be undone.
-              {s.projects.length > 0 && <> Capsules in {plural(s.projects.length, 'project')} cite it: they keep their text but lose the citation.</>}
+              {s.file ? t('Delete this source and its document? This cannot be undone.') : t('Delete this source? This cannot be undone.')}
+              {s.projects.length > 0 && <> {tn(s.projects.length, 'Capsules in {n} project cite it: they keep their text but lose the citation.', 'Capsules in {n} projects cite it: they keep their text but lose the citation.')}</>}
             </p>
             <div className="row">
               <Button size="sm" variant="danger-solid" disabled={busy}
-                onClick={() => run(async () => { await deleteSource(s.id); onClose(); }, 'Source deleted.')}>Delete</Button>
-              <Button size="sm" onClick={() => setConfirm(false)}>Cancel</Button>
+                onClick={() => run(async () => { await deleteSource(s.id); onClose(); }, t('Source deleted.'))}>{t('Delete')}</Button>
+              <Button size="sm" onClick={() => setConfirm(false)}>{t('Cancel')}</Button>
             </div>
           </div>
         )}

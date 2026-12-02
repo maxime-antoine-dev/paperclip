@@ -14,7 +14,7 @@ from the product owner, the others from the first brainstorm.
 
 ## How the lots depend on each other
 
-Build order: 10 in the middle of 2, then the rest of 2, then 3, then 8, then 4, then 9, then 5 (all done), then 6,
+Build order: 10 in the middle of 2, then the rest of 2, then 3, then 8, then 4, then 9, then 5, then 6 (all done),
 then 7. "Leaves room for"
 means the lot must not close the door on a later one. It does not mean building it.
 
@@ -27,7 +27,7 @@ means the lot must not close the door on a later one. It does not mean building 
 | 4 Writing | 10, and 8 so that charts flow in redact mode from the start | Lot 9: the piece as core's Markdown tree (no HTML node to allow) and `assemblePiece`, so a published page renders the same blocks and citations. |
 | 9 Publishing | 4 and 8; on the public server, lot 7's abuse tools | Lot 5: the *friends* audience on the same page and snapshot. Lot 7: abuse reports and removal by the operator. Embeds and charts that follow the text: the snapshot keeps each chart's settings and table by block. |
 | 5 Working together | 2 for source visibility, 9 for sharing articles | A commenter role and @mentions: comments keep their author and capsule. Email notifications: the activity is read from rows that keep who and when. Lot 7: presence and live events in a shared bus with several processes, quotas that follow a transferred project's `owner_id`, abuse limits for friend requests. Live co-editing: presence already says who is on which capsule. |
-| 6 Everyday comfort | | |
+| 6 Everyday comfort | 4 for the piece's language, 9 for the published page's words | More interface languages: one dictionary file each, checked by the same test. Undo across tabs: inverses are plain operations, computed by core. A read-only public board: the list and table views render without editing. |
 | 7 Public server | | Lot 9: abuse reports cover published pages. |
 
 ## Lot 1: Foundation (done)
@@ -130,16 +130,23 @@ Left out, with reasons (all in STATUS.md): a commenter role, @mentions, email
 notifications, emailing friend requests, editors managing sharing, and live co-editing of
 drafts (Yjs).
 
-## Lot 6: Everyday comfort
+## Lot 6: Everyday comfort (done)
 
-- Undo and redo, keyboard shortcuts and a command palette.
-- More views of the same board: list, table, and a timeline for *event* capsules.
-- Tags, and search across all projects.
-- Bulk edit: select several capsules and change their status or topic at once.
-- Duplicate a project, and archive a project. Presets per kind of writing are in lot 4.
-- Interface languages, starting with French.
-- An accessibility pass: keyboard drag and drop, screen reader labels, contrast.
-- A read-only public page for a finished board.
+Undo and redo of your own changes to a board (toolbar, Ctrl or ⌘+Z), made of ordinary
+operations that core computes, so they sync and merge like any change. The same board as a
+list by topic, a table sorted by any column, or a timeline of the capsules that have a
+date (a year, a month or a day), with one search and one set of filters. Tags on
+capsules, a tag filter, `#tag` in every search box, and a search page across all your
+projects. The interface in English or French, every sentence checked by a test that
+parses the app; a piece's own language (seven), used by its published page, its exports,
+new charts and the AI, and a French project's starting topics. How it works is in
+[docs/architecture.md](architecture.md#sync); what was verified is in
+[STATUS.md](../STATUS.md).
+
+Left out, with reasons (all in STATUS.md): a command palette, bulk edit, duplicating and
+archiving projects, the accessibility pass, a read-only public board page, undo of what is
+not a board change, the server's messages in French, the piece's own words in the five
+other languages, and tags and dates in the import format.
 
 ## Lot 7: The public server
 
@@ -403,6 +410,22 @@ a log, and it has one), and Postgres (lot 7, with several servers).
       the publication, so it tells only what those rows keep.
     - **A project goes only to a member**, never to an address, and the old owner stays as
       an editor. The published piece and the project's images follow `owner_id`.
+
+  - **Lot 6, as built** (where it differs from the plan or settles it):
+    - **Undo is per tab, of your own changes, and made of operations.** Core's `inverseOf`
+      computes them from the board before and after; undoing dispatches them like any
+      change. No undo of someone else's change, and none across a reload. Typing in a field
+      keeps the browser's own undo.
+    - **The timeline shows any capsule with a date**, not only *event* capsules: a date is
+      its own field, so a quote or a study can sit on it too.
+    - **Search has no index**: the boards are read whole, as few and small as they are.
+      `#tag` matches a tag by its start.
+    - **The interface's key is its English sentence**, in `t()`, with a test that parses
+      the app instead of a list of string ids; the language is per device and applies on
+      reload.
+    - **The piece has its own language**, apart from the interface's; a new project takes
+      the interface's, and a French one starts with French topics. The server's messages
+      stay English.
 
 ## Open decisions
 

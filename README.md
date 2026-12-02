@@ -10,7 +10,7 @@ paperclip is an API and a web app, with a single SQLite file. You can use the ho
 version or run your own.
 
 > Status: **lot 1 (foundation)**, **lot 2 (sources)**, **lot 3 (AI)**, **lot 8 (charts)**,
-> **lot 4 (writing)**, **lot 9 (publishing)** and **lot 5 (together)** are done, and **lot 10** moved paperclip to an API and a web app. What is built, what is verified and what comes next
+> **lot 4 (writing)**, **lot 9 (publishing)**, **lot 5 (together)** and **lot 6 (comfort)** are done, and **lot 10** moved paperclip to an API and a web app. What is built, what is verified and what comes next
 > are in [STATUS.md](STATUS.md). The feature roadmap is in [docs/brainstorm.md](docs/brainstorm.md).
 
 ## What it does today
@@ -21,7 +21,13 @@ version or run your own.
   podcast episode, grant proposal), which sets the topics, the citation style and how
   the piece exports, or by importing a board file.
 - **Board**: topics with capsules, drag and drop (mouse and touch), search, filters by
-  status, kind and "to check", a trash with restore, and the history of each capsule.
+  status, kind, tag and "to check", a trash with restore, and the history of each capsule.
+  Capsules take tags and a date (a year, a month or a day).
+- **Views and undo**: see the same board as a list by topic, a table sorted by any column,
+  or a timeline of its dated capsules. Undo and redo your changes to a board with the
+  toolbar or Ctrl or ⌘+Z.
+- **Search every project**: words or `#tags`, across all the projects you are in; a result
+  opens its capsule.
 - **Live sync**: edits appear on every open device within a second. Offline edits are
   kept and sent when the connection comes back.
 - **Sharing**: invite people by email as editors or viewers, or turn on a link. Anyone
@@ -91,6 +97,9 @@ version or run your own.
   Screen" on iPhone and iPad.
 - **Export**: any project downloads as JSON, with the sources it cites, and imports back.
   The library exports whole or in part, and your account export includes it.
+- **English or French**: the interface in either (Settings, by default the browser's).
+  Each piece has its own language (English, French, German, Spanish, Italian, Dutch or
+  Portuguese), used by its published page, its exports, new charts and the AI.
 - Light and dark themes, responsive down to phone width.
 
 ## Run it on your machine

@@ -1,13 +1,15 @@
 // The side panel (a full-screen sheet on phones): read a capsule, edit it, or add one.
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { ChartColumn, ImagePlus, X } from 'lucide-react';
+import { CalendarDays, ChartColumn, ImagePlus, X } from 'lucide-react';
 import { KINDS, STATUSES, newId, type Board, type Capsule, type CapsuleFields } from '@paperclip/core/model';
 import type { Op } from '@paperclip/core/ops';
+import { writingOf } from '@paperclip/core/writing';
 import { client, unwrap, formBody, errorText } from '../server/client.ts';
 import { imageUrl } from '../lib/sync.ts';
-import { when } from '../lib/format.ts';
+import { capsuleDate, when } from '../lib/format.ts';
+import { t } from '../lib/i18n.ts';
 import { Button, Field, IconButton, KindBadge, StatusSwatch, useToast } from '../components/ui.tsx';
 import type { LibrarySource } from '@paperclip/core/sources';
 import { documentUrl, type AnySource } from '../server/library.ts';
@@ -62,7 +64,7 @@ export function CapsulePanel(props: Props) {
   return (
     <>
       <div className="panel-backdrop" onClick={() => setState(null)} aria-hidden="true" />
-      <aside className="panel" ref={ref} aria-label={state.mode === 'add' ? 'New capsule' : capsule?.title}>
+      <aside className="panel" ref={ref} aria-label={state.mode === 'add' ? t('New capsule') : capsule?.title}>
         {state.mode === 'view' && capsule && <View {...props} c={capsule} />}
         {state.mode !== 'view' && <Form {...props} c={capsule} />}
       </aside>
@@ -100,38 +102,47 @@ function View({ c, board, projectId, share, canEdit, dispatch, setState, sources
   return (
     <div className="panel__inner">
       <div className="panel__top">
-        <span className="panel__kind"><KindBadge kind={c.type} /> {kind?.label}</span>
-        <IconButton label="Close" onClick={() => setState(null)}><X size={18} /></IconButton>
+        <span className="panel__kind"><KindBadge kind={c.type} /> {kind && t(kind.label)}</span>
+        <IconButton label={t('Close')} onClick={() => setState(null)}><X size={18} /></IconButton>
       </div>
       <h2 className="panel__title" tabIndex={-1} data-autofocus>{c.title}</h2>
       <p className="panel__meta">
-        {status?.label} · in “{topic?.title ?? 'Unsorted'}” · added by {c.origin.name}{c.origin.kind === 'ai' ? ' (AI)' : ''}, {when(c.createdAt)}
-        {c.optional ? ' · optional' : ''}
+        {t('{status} · in “{topic}” · added by {name}, {when}', {
+          status: status ? t(status.label) : '', topic: topic?.title ?? t('Unsorted'),
+          name: c.origin.kind === 'ai' ? t('{name} (AI)', { name: c.origin.name }) : c.origin.name, when: when(c.createdAt),
+        })}
+        {c.optional ? ` · ${t('optional')}` : ''}
       </p>
+      {(c.date || c.tags?.length) && (
+        <p className="panel__tags">
+          {c.date && <span className="date-tag"><CalendarDays size={13} aria-hidden="true" /> {capsuleDate(c.date)}</span>}
+          {c.tags?.map((tag) => <span key={tag} className="tag">#{tag}</span>)}
+        </p>
+      )}
 
       {c.aiRequest === 'waiting' && (
         <div className="callout callout--ai">
           <span className="mark mark--ai" />
           <div>
-            <p>Waiting for an AI assistant to enhance it. Connecting an assistant comes in a later version.</p>
-            {canEdit && <Button size="sm" onClick={() => change({ op: 'updateCapsule', id: c.id, patch: { aiRequest: null } })}>Withdraw the request</Button>}
+            <p>{t('Waiting for AI help. Nothing answers these requests yet: ask your AI about it in the chat.')}</p>
+            {canEdit && <Button size="sm" onClick={() => change({ op: 'updateCapsule', id: c.id, patch: { aiRequest: null } })}>{t('Withdraw the request')}</Button>}
           </div>
         </div>
       )}
       {c.check && (
         <div className="callout callout--check">
           <span className="mark mark--check">!</span>
-          <p><strong>To check: </strong>{c.check}</p>
+          <p><strong>{t('To check:')} </strong>{c.check}</p>
         </div>
       )}
 
       <section>
-        <h3>Status</h3>
-        <div className="seg" role="group" aria-label="Status">
+        <h3>{t('Status')}</h3>
+        <div className="seg" role="group" aria-label={t('Status')}>
           {STATUSES.map((s) => (
-            <button key={s.id} type="button" aria-pressed={c.status === s.id} title={s.help} disabled={!canEdit}
+            <button key={s.id} type="button" aria-pressed={c.status === s.id} title={t(s.help)} disabled={!canEdit}
               onClick={() => change({ op: 'updateCapsule', id: c.id, patch: { status: s.id } })}>
-              <StatusSwatch status={s.id} /> {s.label}
+              <StatusSwatch status={s.id} /> {t(s.label)}
             </button>
           ))}
         </div>
@@ -139,7 +150,7 @@ function View({ c, board, projectId, share, canEdit, dispatch, setState, sources
 
       {canEdit && (
         <section>
-          <h3><label htmlFor="v-topic">Topic</label></h3>
+          <h3><label htmlFor="v-topic">{t('Topic')}</label></h3>
           <select id="v-topic" className="input" value={c.topic}
             onChange={(e) => change({ op: 'moveCapsule', id: c.id, topic: e.target.value, before: null })}>
             {board.topics.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
@@ -148,34 +159,34 @@ function View({ c, board, projectId, share, canEdit, dispatch, setState, sources
       )}
 
       <section>
-        <h3>Detail</h3>
+        <h3>{t('Detail')}</h3>
         {c.image && (img ? (
           <figure className="figure"><a href={img} target="_blank" rel="noopener noreferrer"><img src={img} alt={c.title} loading="lazy" /></a></figure>
         ) : (
           <div className="callout">
-            <p>Image <span className="mono">{c.image}</span> was not uploaded.</p>
+            <p>{withElement(t('Image {name} was not uploaded.'), 'name', <span className="mono">{c.image}</span>)}</p>
             {canEdit && (
               <label className="btn btn--sm">
-                <ImagePlus size={15} /> {uploading ? 'Uploading…' : 'Upload it'}
+                <ImagePlus size={15} /> {uploading ? t('Uploading…') : t('Upload it')}
                 <input type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
               </label>
             )}
           </div>
         ))}
-        {c.detail ? <p className="detail">{c.detail}</p> : <p className="panel__meta">No detail yet.</p>}
+        {c.detail ? <p className="detail">{c.detail}</p> : <p className="panel__meta">{t('No detail yet.')}</p>}
       </section>
 
       {c.chart && <CapsuleChart chart={c.chart} source={cited} via={via} canEdit={canEdit} onEdit={() => setMaking(true)} />}
       {canChart && (
         <section>
-          <h3>Chart</h3>
-          <p className="panel__meta">Draw it from a table: a CSV, TSV or JSON file, or a table you paste.</p>
-          <div className="row"><Button onClick={() => setMaking(true)}><ChartColumn size={15} /> Make a chart</Button></div>
+          <h3>{t('Chart')}</h3>
+          <p className="panel__meta">{t('Draw it from a table: a CSV, TSV or JSON file, or a table you paste.')}</p>
+          <div className="row"><Button onClick={() => setMaking(true)}><ChartColumn size={15} /> {t('Make a chart')}</Button></div>
         </section>
       )}
       {canEdit && making && (
         <GraphMaker open onClose={() => setMaking(false)} capsule={c} projectId={projectId} share={share} dispatch={dispatch}
-          sources={sources} library={library} signedIn={signedIn} />
+          sources={sources} library={library} signedIn={signedIn} language={writingOf(board).language} />
       )}
 
       {c.sourceId && (
@@ -185,12 +196,12 @@ function View({ c, board, projectId, share, canEdit, dispatch, setState, sources
 
       {(c.source || c.link || c.ref || c.next) && (
         <section>
-          <h3>{c.sourceId ? 'Notes and next step' : 'Sources and next step'}</h3>
+          <h3>{c.sourceId ? t('Notes and next step') : t('Sources and next step')}</h3>
           <dl className="facts">
-            {c.source && <><dt>{c.sourceId ? 'Source, as text' : 'Source'}</dt><dd>{c.source}</dd></>}
-            {c.link && <><dt>Link</dt><dd>{link ? <a href={link} target="_blank" rel="noopener noreferrer">{c.link}</a> : c.link}</dd></>}
-            {c.ref && <><dt>Reference</dt><dd className="mono">{c.ref}</dd></>}
-            {c.next && <><dt>Next step</dt><dd>{c.next}</dd></>}
+            {c.source && <><dt>{c.sourceId ? t('Source, as text') : t('Source')}</dt><dd>{c.source}</dd></>}
+            {c.link && <><dt>{t('Link')}</dt><dd>{link ? <a href={link} target="_blank" rel="noopener noreferrer">{c.link}</a> : c.link}</dd></>}
+            {c.ref && <><dt>{t('Reference')}</dt><dd className="mono">{c.ref}</dd></>}
+            {c.next && <><dt>{t('Next step')}</dt><dd>{c.next}</dd></>}
           </dl>
         </section>
       )}
@@ -198,15 +209,15 @@ function View({ c, board, projectId, share, canEdit, dispatch, setState, sources
       {canEdit && (
         <section>
           <div className="row">
-            <Button onClick={() => setState({ mode: 'edit', id: c.id })}>Edit</Button>
-            <Button variant="danger" onClick={() => setConfirmDelete(true)}>Delete</Button>
+            <Button onClick={() => setState({ mode: 'edit', id: c.id })}>{t('Edit')}</Button>
+            <Button variant="danger" onClick={() => setConfirmDelete(true)}>{t('Delete')}</Button>
           </div>
           {confirmDelete && (
             <div className="confirm">
-              <p>Delete this capsule? It goes to the trash of this project, where it can be restored.</p>
+              <p>{t('Delete this capsule? It goes to the trash of this project, where it can be restored.')}</p>
               <div className="row">
-                <Button size="sm" variant="danger-solid" onClick={() => { setState(null); change({ op: 'deleteCapsule', id: c.id }); toast('Moved to the trash.'); }}>Delete</Button>
-                <Button size="sm" onClick={() => setConfirmDelete(false)}>Cancel</Button>
+                <Button size="sm" variant="danger-solid" onClick={() => { setState(null); change({ op: 'deleteCapsule', id: c.id }); toast(t('Moved to the trash.')); }}>{t('Delete')}</Button>
+                <Button size="sm" onClick={() => setConfirmDelete(false)}>{t('Cancel')}</Button>
               </div>
             </div>
           )}
@@ -217,12 +228,12 @@ function View({ c, board, projectId, share, canEdit, dispatch, setState, sources
 
       {c.history.length > 0 && (
         <section>
-          <h3>History</h3>
+          <h3>{t('History')}</h3>
           <ul className="history">
             {[...c.history].reverse().map((e, i) => (
               <li key={i}>
                 <time dateTime={e.at}>{when(e.at)}</time>
-                <span className="history__who">{e.by.name}{e.by.kind === 'ai' ? ' (AI)' : ''}</span>
+                <span className="history__who">{e.by.kind === 'ai' ? t('{name} (AI)', { name: e.by.name }) : e.by.name}</span>
                 <span>{e.note}</span>
               </li>
             ))}
@@ -235,7 +246,7 @@ function View({ c, board, projectId, share, canEdit, dispatch, setState, sources
 
 const EMPTY: CapsuleFields = {
   title: '', type: 'idea', status: 'new', detail: '', source: '', link: '', ref: '', image: '', next: '', check: '', optional: false, aiRequest: null,
-  sourceId: '', locator: '',
+  sourceId: '', locator: '', tags: [], date: '',
 };
 
 function Form({ c, state, board, projectId, dispatch, setState, sources, library, signedIn }: Props & { c: Capsule | null }) {
@@ -244,6 +255,8 @@ function Form({ c, state, board, projectId, dispatch, setState, sources, library
   const [topic, setTopic] = useState(state?.mode === 'add' ? state.topic : c?.topic ?? 'inbox');
   const [error, setError] = useState('');
   const [uploading, setUploading] = useState(false);
+  // Tags are typed as one line, split on commas when saved (lot 6).
+  const [tagsText, setTagsText] = useState(() => (c?.tags ?? []).join(', '));
   const toast = useToast();
   const set = <K extends keyof CapsuleFields>(k: K, value: CapsuleFields[K]) => setV((x) => ({ ...x, [k]: value }));
   const cancel = () => setState(editing ? { mode: 'view', id: c.id } : null);
@@ -257,92 +270,101 @@ function Form({ c, state, board, projectId, dispatch, setState, sources, library
     e.preventDefault();
     let op: Op;
     let id: string;
+    const fields: CapsuleFields = { ...v, tags: tagsText.split(',').map((x) => x.trim().replace(/^#+/, '')).filter(Boolean), date: (v.date ?? '').trim() };
     if (editing) {
       const patch: Partial<CapsuleFields> = {};
       const before = pick(c);
-      for (const k of Object.keys(v) as (keyof CapsuleFields)[]) {
+      for (const k of Object.keys(fields) as (keyof CapsuleFields)[]) {
         if (k === 'aiRequest') continue;
-        if (JSON.stringify(v[k]) !== JSON.stringify(before[k])) (patch as Record<string, unknown>)[k] = v[k];
+        if (JSON.stringify(fields[k]) !== JSON.stringify(before[k])) (patch as Record<string, unknown>)[k] = fields[k];
       }
       id = c.id;
       if (!Object.keys(patch).length) { setState({ mode: 'view', id }); return; }
       op = { op: 'updateCapsule', id, patch };
     } else {
       id = newId('c');
-      const { aiRequest: _ai, ...fields } = v;
-      op = { op: 'addCapsule', capsule: { ...fields, id, topic, before: null } };
+      const { aiRequest: _ai, ...rest } = fields;
+      op = { op: 'addCapsule', capsule: { ...rest, id, topic, before: null } };
     }
     const err = dispatch(op);
     if (err) { setError(err); return; }
-    toast(editing ? 'Changes saved.' : 'Capsule added.');
+    toast(editing ? t('Changes saved.') : t('Capsule added.'));
     setState({ mode: 'view', id });
   }
 
   return (
     <form className="panel__inner form" onSubmit={submit} noValidate>
       <div className="panel__top">
-        <span className="panel__kind">{editing ? 'Edit capsule' : 'New capsule'}</span>
-        <IconButton label="Cancel" onClick={cancel}><X size={18} /></IconButton>
+        <span className="panel__kind">{editing ? t('Edit capsule') : t('New capsule')}</span>
+        <IconButton label={t('Cancel')} onClick={cancel}><X size={18} /></IconButton>
       </div>
-      <Field label="Title" htmlFor="f-title">
+      <Field label={t('Title')} htmlFor="f-title">
         <input id="f-title" data-autofocus value={v.title} maxLength={160} required onChange={(e) => set('title', e.target.value)}
-          placeholder="Short and specific, e.g. “Hou Yifan quits the women’s cycle”" />
+          placeholder={t('Short and specific, e.g. “Hou Yifan quits the women’s cycle”')} />
       </Field>
       <div className="row">
-        <div className="grow"><Field label="Kind" htmlFor="f-type">
+        <div className="grow"><Field label={t('Kind')} htmlFor="f-type">
           <select id="f-type" value={v.type} onChange={(e) => set('type', e.target.value as CapsuleFields['type'])}>
-            {KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
+            {KINDS.map((k) => <option key={k.id} value={k.id}>{t(k.label)}</option>)}
           </select>
         </Field></div>
-        <div className="grow"><Field label="Status" htmlFor="f-status">
+        <div className="grow"><Field label={t('Status')} htmlFor="f-status">
           <select id="f-status" value={v.status} onChange={(e) => set('status', e.target.value as CapsuleFields['status'])}>
-            {STATUSES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+            {STATUSES.map((s) => <option key={s.id} value={s.id}>{t(s.label)}</option>)}
           </select>
         </Field></div>
       </div>
       {!editing && (
-        <Field label="Topic" htmlFor="f-topic">
+        <Field label={t('Topic')} htmlFor="f-topic">
           <select id="f-topic" value={topic} onChange={(e) => setTopic(e.target.value)}>
             {board.topics.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
           </select>
         </Field>
       )}
-      <Field label="Detail" htmlFor="f-detail">
-        <textarea id="f-detail" rows={6} value={v.detail} onChange={(e) => set('detail', e.target.value)} placeholder="What it is, the key numbers, why it matters here" />
+      <div className="row">
+        <div className="grow"><Field label={t('Tags')} htmlFor="f-tags" hint={t('Separated by commas. Search them with #tag.')}>
+          <input id="f-tags" value={tagsText} onChange={(e) => setTagsText(e.target.value)} placeholder={t('housing, Lyon')} />
+        </Field></div>
+        <div className="form__date"><Field label={t('Date')} htmlFor="f-date" hint={t('A year, a month or a day.')}>
+          <input id="f-date" value={v.date ?? ''} inputMode="numeric" maxLength={10} onChange={(e) => set('date', e.target.value)} placeholder="2019-05-14" />
+        </Field></div>
+      </div>
+      <Field label={t('Detail')} htmlFor="f-detail">
+        <textarea id="f-detail" rows={6} value={v.detail} onChange={(e) => set('detail', e.target.value)} placeholder={t('What it is, the key numbers, why it matters here')} />
       </Field>
       <SourcePicker sourceId={v.sourceId ?? ''} locator={v.locator ?? ''} choices={sources} library={library} canAdd={signedIn}
         onChange={(sourceId, locator) => setV((x) => ({ ...x, sourceId, locator }))} />
-      <Field label={v.sourceId ? 'Source, as text' : 'Source'} htmlFor="f-source" hint={v.sourceId ? undefined : 'Or write it here, for a source not in a library.'}>
-        <input id="f-source" value={v.source} onChange={(e) => set('source', e.target.value)} placeholder="Author year, title, or where it comes from" />
+      <Field label={v.sourceId ? t('Source, as text') : t('Source')} htmlFor="f-source" hint={v.sourceId ? undefined : t('Or write it here, for a source not in a library.')}>
+        <input id="f-source" value={v.source} onChange={(e) => set('source', e.target.value)} placeholder={t('Author year, title, or where it comes from')} />
       </Field>
-      <Field label="Link" htmlFor="f-link">
+      <Field label={t('Link')} htmlFor="f-link">
         <input id="f-link" type="url" value={v.link} onChange={(e) => set('link', e.target.value)} placeholder="https://…" />
       </Field>
-      <Field label="Reference" htmlFor="f-ref" hint="A file, table or figure name in your own material.">
+      <Field label={t('Reference')} htmlFor="f-ref" hint={t('A file, table or figure name in your own material.')}>
         <input id="f-ref" value={v.ref} onChange={(e) => set('ref', e.target.value)} />
       </Field>
-      <Field label="Image" htmlFor="f-image" hint="Upload an image, or paste an https link.">
+      <Field label={t('Image')} htmlFor="f-image" hint={t('Upload an image, or paste an https link.')}>
         <div className="row">
-          <input id="f-image" className="input grow" value={v.image.startsWith('file:') ? 'Uploaded image' : v.image} readOnly={v.image.startsWith('file:')}
+          <input id="f-image" className="input grow" value={v.image.startsWith('file:') ? t('Uploaded image') : v.image} readOnly={v.image.startsWith('file:')}
             onChange={(e) => set('image', e.target.value)} placeholder="https://…" />
           <label className="btn">
-            <ImagePlus size={16} /> {uploading ? 'Uploading…' : 'Upload'}
+            <ImagePlus size={16} /> {uploading ? t('Uploading…') : t('Upload')}
             <input type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/avif" hidden onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
           </label>
-          {v.image && <Button variant="ghost" onClick={() => set('image', '')}>Remove</Button>}
+          {v.image && <Button variant="ghost" onClick={() => set('image', '')}>{t('Remove')}</Button>}
         </div>
       </Field>
-      <Field label="Next step" htmlFor="f-next">
+      <Field label={t('Next step')} htmlFor="f-next">
         <textarea id="f-next" rows={2} value={v.next} onChange={(e) => set('next', e.target.value)} />
       </Field>
-      <Field label="To check" htmlFor="f-check">
-        <textarea id="f-check" rows={2} value={v.check} onChange={(e) => set('check', e.target.value)} placeholder="What still needs verifying. Empty it once checked." />
+      <Field label={t('To check')} htmlFor="f-check">
+        <textarea id="f-check" rows={2} value={v.check} onChange={(e) => set('check', e.target.value)} placeholder={t('What still needs verifying. Empty it once checked.')} />
       </Field>
-      <label className="check"><input type="checkbox" checked={v.optional} onChange={(e) => set('optional', e.target.checked)} /> Optional: may not make the final cut</label>
+      <label className="check"><input type="checkbox" checked={v.optional} onChange={(e) => set('optional', e.target.checked)} /> {t('Optional: may not make the final cut')}</label>
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="row panel__actions">
-        <Button type="submit" variant="primary" disabled={uploading}>{editing ? 'Save changes' : 'Add capsule'}</Button>
-        <Button onClick={cancel}>Cancel</Button>
+        <Button type="submit" variant="primary" disabled={uploading}>{editing ? t('Save changes') : t('Add capsule')}</Button>
+        <Button onClick={cancel}>{t('Cancel')}</Button>
       </div>
     </form>
   );
@@ -351,16 +373,19 @@ function Form({ c, state, board, projectId, dispatch, setState, sources, library
 /** The editable fields, with the lot 2 ones that older capsules lack filled in as empty. */
 function pick(c: Capsule): CapsuleFields {
   const { title, type, status, detail, source, link, ref, image, next, check, optional, aiRequest } = c;
-  return { title, type, status, detail, source, link, ref, image, next, check, optional, aiRequest, sourceId: c.sourceId ?? '', locator: c.locator ?? '' };
+  return {
+    title, type, status, detail, source, link, ref, image, next, check, optional, aiRequest, sourceId: c.sourceId ?? '', locator: c.locator ?? '',
+    tags: c.tags ?? [], date: c.date ?? '',
+  };
 }
 
 /** A capsule's chart, drawn from the source it cites. */
 function CapsuleChart({ chart, source, via, canEdit, onEdit }: { chart: Chart; source: AnySource | undefined; via: Via; canEdit: boolean; onEdit: () => void }) {
   return (
     <section>
-      <h3>Chart</h3>
+      <h3>{t('Chart')}</h3>
       <CitedChart chart={chart} source={source} via={via} canEdit={canEdit} />
-      {canEdit && <div className="row"><Button size="sm" onClick={onEdit}>Edit the chart</Button></div>}
+      {canEdit && <div className="row"><Button size="sm" onClick={onEdit}>{t('Edit the chart')}</Button></div>}
     </section>
   );
 }
@@ -373,9 +398,9 @@ function CitedSource({ id, locator, sources, mine, via }: {
   if (!s) {
     return (
       <section>
-        <h3>Source</h3>
-        <p className="panel__meta">It cites a source that was deleted, or that is still loading.</p>
-        {locator && <p className="panel__meta">At {locator}.</p>}
+        <h3>{t('Source')}</h3>
+        <p className="panel__meta">{t('It cites a source that was deleted, or that is still loading.')}</p>
+        {locator && <p className="panel__meta">{t('At {locator}.', { locator })}</p>}
       </section>
     );
   }
@@ -383,7 +408,7 @@ function CitedSource({ id, locator, sources, mine, via }: {
   const owner = 'owner' in s && !mine ? s.owner.name : null;
   return (
     <section>
-      <h3>Source</h3>
+      <h3>{t('Source')}</h3>
       <div className="cited">
         <SourceKindTag kind={s.kind} />
         <SourceLine s={s} link locator={locator} />
@@ -392,11 +417,17 @@ function CitedSource({ id, locator, sources, mine, via }: {
         )}
         {s.file && url && <DocumentLink file={s.file} url={url} />}
         <span className="panel__meta">
-          {mine ? <Link to={`/library?source=${encodeURIComponent(id)}`}>Open in your library</Link> : owner ? `From ${owner}’s library.` : null}
+          {mine ? <Link to={`/library?source=${encodeURIComponent(id)}`}>{t('Open in your library')}</Link> : owner ? t('From {name}’s library.', { name: owner }) : null}
         </span>
       </div>
     </section>
   );
+}
+
+/** A translated sentence with an element in place of its `{name}` placeholder. */
+function withElement(sentence: string, name: string, element: ReactNode): ReactNode {
+  const [before, after = ''] = sentence.split(`{${name}}`);
+  return <>{before}{element}{after}</>;
 }
 
 async function uploadImage(projectId: string, file: File): Promise<string> {

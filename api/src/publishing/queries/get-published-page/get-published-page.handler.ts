@@ -43,7 +43,11 @@ export class GetPublishedPageHandler implements IQueryHandler<GetPublishedPageQu
     const gone = !row.snapshot || !project || project.deletedAt;
     const may = await this.publishing.readable(row, user);
     // A piece that is gone says so, rather than asking to sign in for nothing.
-    if (may === 'sign-in') return gone ? answer(410) : { status: 401, headers: headers(false, true), body: Buffer.from(renderSignIn(`/a/${ref}`, ctx)) };
+    if (may === 'sign-in') {
+      if (gone || !row.snapshot) return answer(410);
+      const lang = (JSON.parse(row.snapshot) as Snapshot).lang;
+      return { status: 401, headers: headers(false, true), body: Buffer.from(renderSignIn(`/a/${ref}`, ctx, lang)) };
+    }
     if (may === 'no') return answer(404);
     if (gone || !row.snapshot) return answer(410);
     const friends = row.audience === 'friends';

@@ -6,5 +6,6 @@ export class CreateProjectCommand {
     readonly user: SessionUser,
     readonly title: unknown,
     readonly template: unknown,
+    readonly language?: unknown,
   ) {}
 }

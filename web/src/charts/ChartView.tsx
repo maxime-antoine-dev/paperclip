@@ -6,8 +6,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Table2 } from 'lucide-react';
 import { drawChart, type Drawn } from '@paperclip/core/chart-option';
 import type { Chart } from '@paperclip/core/charts';
-import { cellText, tableToCsv, type Table } from '@paperclip/core/data';
+import { cellText, COLUMN_TYPES, tableToCsv, type Table } from '@paperclip/core/data';
 import { Button, Spinner, useToast } from '../components/ui.tsx';
+import { t } from '../lib/i18n.ts';
 import { errorText } from '../server/client.ts';
 import { download, loadEcharts, pngOf, svgOf, type EchartsInstance } from './echarts.ts';
 import { useChartTheme } from './use-chart-theme.ts';
@@ -46,12 +47,12 @@ export function ChartFigure({ chart, table, notes = [], caption = '', downloads 
           {chart.subtitle && <p className="chart__subtitle">{chart.subtitle}</p>}
         </div>
       )}
-      <Drawing drawn={drawn} label={chart.title || 'Chart'} />
+      <Drawing drawn={drawn} label={chart.title || t('Chart')} />
       {caption && <figcaption className="chart__caption">{caption}</figcaption>}
       {allNotes.length > 0 && <ul className="chart__notes">{allNotes.map((n, i) => <li key={i}>{n}</li>)}</ul>}
       {downloads && drawn.type !== 'problems' && (
         <div className="chart__actions">
-          <Button size="sm" variant="ghost" aria-expanded={showData} onClick={() => setShowData((s) => !s)}><Table2 size={14} /> {showData ? 'Hide the data' : 'See the data'}</Button>
+          <Button size="sm" variant="ghost" aria-expanded={showData} onClick={() => setShowData((s) => !s)}><Table2 size={14} /> {showData ? t('Hide the data') : t('See the data')}</Button>
           {drawn.type === 'echarts' && <Button size="sm" variant="ghost" onClick={() => void picture('png')}><Download size={14} /> PNG</Button>}
           {drawn.type === 'echarts' && <Button size="sm" variant="ghost" onClick={() => void picture('svg')}><Download size={14} /> SVG</Button>}
           <Button size="sm" variant="ghost" onClick={() => download(tableToCsv(table), `${fileName(chart)}.csv`, 'text/csv')}><Download size={14} /> CSV</Button>
@@ -65,7 +66,7 @@ export function ChartFigure({ chart, table, notes = [], caption = '', downloads 
 function Drawing({ drawn, label }: { drawn: Drawn; label: string }) {
   switch (drawn.type) {
     case 'problems':
-      return <div className="chart__problems" role="note"><p>The chart cannot be drawn yet:</p><ul>{drawn.problems.map((p, i) => <li key={i}>{p}</li>)}</ul></div>;
+      return <div className="chart__problems" role="note"><p>{t('The chart cannot be drawn yet:')}</p><ul>{drawn.problems.map((p, i) => <li key={i}>{p}</li>)}</ul></div>;
     case 'number':
       return (
         <div className="chart-number">
@@ -121,27 +122,30 @@ function EchartsBox({ option, label }: { option: Record<string, unknown>; label:
   return (
     <div className="chart__drawing">
       <div ref={box} className="chart__canvas" role="img" aria-label={label} />
-      {state === 'loading' && <span className="chart__wait"><Spinner label="Loading the chart" /></span>}
-      {state === 'failed' && <p className="chart__wait">The chart could not be loaded. Check the connection and open it again.</p>}
+      {state === 'loading' && <span className="chart__wait"><Spinner label={t('Loading the chart')} /></span>}
+      {state === 'failed' && <p className="chart__wait">{t('The chart could not be loaded. Check the connection and open it again.')}</p>}
     </div>
   );
 }
 
 const SHOWN_ROWS = 500;
 
+/** A column's type under its name, in lower case: "number", "date". */
+const typeName = (type: string) => t(COLUMN_TYPES.find((c) => c.id === type)?.label ?? type).toLowerCase();
+
 /** The table a chart is drawn from, after its steps. */
 export function DataTable({ table }: { table: Table }) {
   return (
     <div className="chart-table chart-table--data">
       <table>
-        <thead><tr>{table.columns.map((c) => <th key={c.name} data-type={c.type}><span>{c.name}</span><small>{c.type}</small></th>)}</tr></thead>
+        <thead><tr>{table.columns.map((c) => <th key={c.name} data-type={c.type}><span>{c.name}</span><small>{typeName(c.type)}</small></th>)}</tr></thead>
         <tbody>
           {table.rows.slice(0, SHOWN_ROWS).map((r, i) => (
             <tr key={i}>{r.map((v, j) => <td key={j} data-type={table.columns[j]?.type} className={v == null ? 'is-empty' : undefined}>{cellText(v)}</td>)}</tr>
           ))}
         </tbody>
       </table>
-      {table.rows.length > SHOWN_ROWS && <p className="panel__meta">The first {SHOWN_ROWS} of {table.rows.length} rows. Download the CSV for all of them.</p>}
+      {table.rows.length > SHOWN_ROWS && <p className="panel__meta">{t('The first {n} of {total} rows. Download the CSV for all of them.', { n: SHOWN_ROWS, total: table.rows.length })}</p>}
     </div>
   );
 }

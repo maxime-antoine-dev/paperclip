@@ -10,6 +10,7 @@ import type { Op } from '@paperclip/core/ops';
 import type { PieceBlock } from '@paperclip/core/writing';
 import { Button, IconButton, KindBadge, Menu, MenuItem, useToast } from '../components/ui.tsx';
 import { CitedChart } from '../charts/CitedChart.tsx';
+import { t, tn } from '../lib/i18n.ts';
 import type { Via } from '../charts/dataset.ts';
 import { imageUrl } from '../lib/sync.ts';
 import type { AnySource } from '../server/library.ts';
@@ -20,7 +21,7 @@ import { hereLabel, initials, useCapsuleMarks } from '../board/marks.ts';
 export type Suggestion = { kind: 'text' | 'check'; value: string; by: string };
 export type PromptChoice = { id: string; name: string; help: string; answers: 'text' | 'check' | 'chat' };
 
-const KIND_LABEL: Record<string, string> = Object.fromEntries(KINDS.map((k) => [k.id, k.label]));
+const KIND_LABEL: Record<string, string> = Object.fromEntries(KINDS.map((k) => [k.id, t(k.label)]));
 /** A pause this long in typing saves the text. */
 const SAVE_AFTER_MS = 900;
 
@@ -28,8 +29,8 @@ const SAVE_AFTER_MS = 900;
 function citeLine(block: PieceBlock, notes: string[]): string {
   const { cite } = block;
   if (!cite) return '';
-  if ('note' in cite) return `Note ${cite.note}: ${notes[cite.note - 1] ?? ''}`;
-  return `Cited as ${cite.mark}`;
+  if ('note' in cite) return t('Note {n}: {note}', { n: cite.note, note: notes[cite.note - 1] ?? '' });
+  return t('Cited as {mark}', { mark: cite.mark });
 }
 
 type Props = {
@@ -71,7 +72,7 @@ export function Block({ block, board, notes, projectId, share, canEdit, dispatch
     const at = el?.selectionStart ?? 0;
     const first = value.slice(0, at).trimEnd();
     const second = value.slice(at).trimStart();
-    if (!first || !second) { toast('Put the cursor inside the text, where the block should split.'); return; }
+    if (!first || !second) { toast(t('Put the cursor inside the text, where the block should split.')); return; }
     const list = board.capsules.filter((x) => x.topic === c.topic).sort((a, b) => a.order - b.order);
     const next = list[list.findIndex((x) => x.id === c.id) + 1]?.id ?? null;
     const words = plainText(parseMarkdown(second)).replace(/\s+/g, ' ').trim();
@@ -105,7 +106,7 @@ export function Block({ block, board, notes, projectId, share, canEdit, dispatch
     <div ref={root} className={`block${dropBefore ? ' block--drop' : ''}${suggestion ? ' block--suggested' : ''}`} data-capsule={c.id}
       onDragOver={(e) => onDragOver(e, c.id)} onDrop={onDrop}>
       {canEdit && (
-        <div className="block__handle" draggable title="Drag to move the block, and its capsule"
+        <div className="block__handle" draggable title={t('Drag to move the block, and its capsule')}
           onDragStart={(e) => {
             e.dataTransfer.setData(CAPSULE_DRAG, c.id);
             e.dataTransfer.effectAllowed = 'move';
@@ -117,15 +118,15 @@ export function Block({ block, board, notes, projectId, share, canEdit, dispatch
       <div className="block__body">
         <div className="block__label">
           <KindBadge kind={c.type} />
-          <button type="button" className="block__title" onClick={onOpen} title={`Open “${c.title}”`}>{c.title}</button>
-          {c.check && <span className="mark mark--check" title={`To check: ${c.check}`}>!</span>}
+          <button type="button" className="block__title" onClick={onOpen} title={t('Open “{title}”', { title: c.title })}>{c.title}</button>
+          {c.check && <span className="mark mark--check" title={t('To check: {check}', { check: c.check })}>!</span>}
           {comments > 0 && (
-            <button type="button" className="block__comments" onClick={onOpen} title={`${comments} open comment${comments > 1 ? 's' : ''}: open the capsule`}>
+            <button type="button" className="block__comments" onClick={onOpen} title={tn(comments, '{n} open comment: open the capsule', '{n} open comments: open the capsule')}>
               <MessageSquare size={13} /> {comments}
             </button>
           )}
           {here.length > 0 && <span className="capsule__here" title={hereLabel(here)}>{here.map(initials).join(' ')}</span>}
-          <span className="block__words">{block.words ? `${block.words} words` : ''}</span>
+          <span className="block__words">{block.words ? tn(block.words, '{n} word', '{n} words') : ''}</span>
         </div>
 
         {block.figure?.kind === 'chart' && c.chart && (
@@ -140,35 +141,35 @@ export function Block({ block, board, notes, projectId, share, canEdit, dispatch
 
         {canEdit
           ? <TextEditor capsuleId={c.id} text={c.text ?? ''} editor={editor} reset={reset} dispatch={change}
-            placeholder={block.figure ? 'A sentence about this figure, or nothing.' : `Not written yet. ${KIND_LABEL[c.type] ?? ''}${c.detail ? `: ${c.detail.replace(/\s+/g, ' ').slice(0, 140)}` : ''}`} />
+            placeholder={block.figure ? t('A sentence about this figure, or nothing.') : c.detail ? t('Not written yet. {kind}: {detail}', { kind: KIND_LABEL[c.type] ?? '', detail: c.detail.replace(/\s+/g, ' ').slice(0, 140) }) : t('Not written yet. {kind}', { kind: KIND_LABEL[c.type] ?? '' })} />
           : block.blocks.length
             ? <div className="block__text block__text--read"><MarkdownBlocks blocks={block.blocks}
               after={block.cite ? ('note' in block.cite ? <sup className="block__note">{block.cite.note}</sup> : <span className="block__mark"> <MarkdownLine text={block.cite.mark} /></span>) : null} /></div>
-            : !block.figure && <p className="block__empty">Not written yet.</p>}
+            : !block.figure && <p className="block__empty">{t('Not written yet.')}</p>}
         {canEdit && cite && <p className="block__cite"><MarkdownLine text={cite} /></p>}
 
         {suggestion && (
-          <div className="suggestion" role="group" aria-label={`Suggestion from ${suggestion.by}`}>
-            <p className="suggestion__by"><Sparkles size={14} aria-hidden="true" /> {suggestion.kind === 'text' ? `Suggested text (${suggestion.by})` : `To check (${suggestion.by})`}</p>
+          <div className="suggestion" role="group" aria-label={t('Suggestion from {name}', { name: suggestion.by })}>
+            <p className="suggestion__by"><Sparkles size={14} aria-hidden="true" /> {suggestion.kind === 'text' ? t('Suggested text ({name})', { name: suggestion.by }) : t('To check ({name})', { name: suggestion.by })}</p>
             {suggestion.kind === 'text'
               ? <div className="suggestion__text"><MarkdownBlocks blocks={parseMarkdown(suggestion.value)} /></div>
               : <p className="suggestion__text">{suggestion.value}</p>}
             <div className="row">
-              <Button size="sm" variant="primary" onClick={() => accept(false)}><Check size={14} /> Accept</Button>
-              {suggestion.kind === 'text' && <Button size="sm" onClick={() => accept(true)}>Accept and edit</Button>}
-              <Button size="sm" variant="ghost" onClick={() => onSuggestion(null)}><X size={14} /> Reject</Button>
+              <Button size="sm" variant="primary" onClick={() => accept(false)}><Check size={14} /> {t('Accept')}</Button>
+              {suggestion.kind === 'text' && <Button size="sm" onClick={() => accept(true)}>{t('Accept and edit')}</Button>}
+              <Button size="sm" variant="ghost" onClick={() => onSuggestion(null)}><X size={14} /> {t('Reject')}</Button>
             </div>
           </div>
         )}
       </div>
       {canEdit && (
         <div className="block__actions">
-          <IconButton label="Split the block at the cursor" onMouseDown={(e) => e.preventDefault()} onClick={split}><Scissors size={15} /></IconButton>
-          <IconButton label="Move up" onClick={() => move(-1)}><ArrowUp size={15} /></IconButton>
-          <IconButton label="Move down" onClick={() => move(1)}><ArrowDown size={15} /></IconButton>
-          <IconButton label="Open the capsule" onClick={onOpen}><ExternalLink size={15} /></IconButton>
+          <IconButton label={t('Split the block at the cursor')} onMouseDown={(e) => e.preventDefault()} onClick={split}><Scissors size={15} /></IconButton>
+          <IconButton label={t('Move up')} onClick={() => move(-1)}><ArrowUp size={15} /></IconButton>
+          <IconButton label={t('Move down')} onClick={() => move(1)}><ArrowDown size={15} /></IconButton>
+          <IconButton label={t('Open the capsule')} onClick={onOpen}><ExternalLink size={15} /></IconButton>
           {prompts.length > 0 && (
-            <Menu label="Ask your AI about this block" icon={<Sparkles size={15} />} disabled={busy}>
+            <Menu label={t('Ask your AI about this block')} icon={<Sparkles size={15} />} disabled={busy}>
               {(close) => prompts.map((p) => (
                 <MenuItem key={p.id} onClick={() => { close(); onPrompt(p); }}>
                   <span className="menu__two"><strong>{p.name}</strong><span>{p.help}</span></span>
@@ -236,7 +237,7 @@ function TextEditor({ capsuleId, text, editor, reset, dispatch, placeholder }: {
 
   return (
     <textarea ref={editor} className="block__text block__input" value={draft} placeholder={placeholder} maxLength={LIMITS.text.text}
-      aria-label="The text of this block" rows={2} spellCheck
+      aria-label={t('The text of this block')} rows={2} spellCheck
       onFocus={() => { focused.current = true; }}
       onBlur={() => {
         focused.current = false;

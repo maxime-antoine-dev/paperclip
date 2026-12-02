@@ -886,6 +886,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Capsules matching every word, and every #tag, in all your projects */
+        get: operations["SearchController_search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/share/{token}": {
         parameters: {
             query?: never;
@@ -1241,6 +1258,11 @@ export interface components {
             import?: {
                 [key: string]: unknown;
             };
+            /**
+             * @description The piece’s language (lot 6). Without one (or an unknown one), none is chosen: the AI follows the language of the material, and the piece reads as English.
+             * @enum {string}
+             */
+            language?: "en" | "fr" | "de" | "es" | "it" | "nl" | "pt";
             /** @description A preset id from core/writing.ts (blank, article, investigation, thesis, podcast, grant): its starting topics and writing settings. Blank when unknown. */
             template?: string;
             /** @description Required unless importing a board file, whose title is used when this is empty. */
@@ -1735,6 +1757,35 @@ export interface components {
             projectId?: string | null;
             /** @description Where it is offered: on a block, a section, the whole piece. */
             scope: ("block" | "topic" | "piece")[];
+        };
+        SearchCapsuleDto: {
+            /** @description A year, a month or a day. */
+            date: string | null;
+            id: string;
+            /** @description The status, from core/model.ts. */
+            status: string;
+            tags: string[];
+            title: string;
+            /** @description The title of its topic. */
+            topic: string;
+            /** @description The kind, from core/model.ts. */
+            type: string;
+        };
+        SearchHitDto: {
+            capsule: components["schemas"]["SearchCapsuleDto"];
+            project: components["schemas"]["SearchProjectDto"];
+            /** @description A few words of its text or detail. */
+            snippet: string;
+        };
+        SearchProjectDto: {
+            id: string;
+            title: string;
+        };
+        SearchResultDto: {
+            /** @description At most 100, most recently changed project first, in board order. */
+            hits: components["schemas"]["SearchHitDto"][];
+            /** @description There were more hits than answered. */
+            more: boolean;
         };
         SendChatDto: {
             /** @description The connection to use; else your default. */
@@ -3433,6 +3484,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FriendArticlesDto"];
+                };
+            };
+        };
+    };
+    SearchController_search: {
+        parameters: {
+            query: {
+                /** @description Words and #tags, as in a board’s search box. */
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResultDto"];
                 };
             };
         };

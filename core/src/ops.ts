@@ -50,13 +50,53 @@ const OP_NAMES: ReadonlySet<string> = new Set([
 const FIELD_LABEL: Record<string, string> = {
   title: 'title', detail: 'detail', source: 'source', link: 'link', ref: 'reference', next: 'next step',
   check: 'what to check', image: 'image', type: 'kind', optional: 'optional flag',
-  sourceId: 'library source', locator: 'locator', chart: 'chart', text: 'text',
+  sourceId: 'library source', locator: 'locator', chart: 'chart', text: 'text', tags: 'tags', date: 'date',
 };
+
+const DATE_RE = /^(\d{4})(?:-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?)?$/;
+const DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+/** Tags as stored: one line each, without a leading #, at most 40 characters, no duplicates. */
+export function cleanTags(value: unknown): string[] {
+  const raw = typeof value === 'string' ? value.split(/[,;]/) : Array.isArray(value) ? value : fail('Tags must be a list.');
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const t of raw) {
+    if (typeof t !== 'string') fail('A tag must be text.');
+    const tag = t.replace(/\s+/g, ' ').trim().replace(/^#+\s*/, '');
+    if (!tag) continue;
+    if (tag.length > LIMITS.tag) fail(`A tag is at most ${LIMITS.tag} characters (“${tag.slice(0, 20)}…”).`);
+    const key = tag.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(tag);
+  }
+  if (out.length > LIMITS.tags) fail(`A capsule has at most ${LIMITS.tags} tags.`);
+  return out;
+}
+
+/** A year, a month or a day, as written (2019, 2019-05, 2019-05-14), or '' for none. */
+export function cleanDate(value: unknown): string {
+  if (value == null || value === '') return '';
+  if (typeof value !== 'string') fail('A date must be text.');
+  const m = DATE_RE.exec(value.trim());
+  if (!m) fail('A date is a year, a month or a day: 2019, 2019-05 or 2019-05-14.');
+  const [, y, mo, d] = m;
+  if (d) {
+    const year = Number(y);
+    const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+    const max = mo === '02' && !leap ? 28 : DAYS[Number(mo) - 1];
+    if (Number(d) > max) fail(`There is no ${value.trim()}.`);
+  }
+  return value.trim();
+}
 
 /** Edits of the text by one person this close together make one history line. */
 const TEXT_EDIT_MERGE_MS = 10 * 60 * 1000;
 const STATUS_LABEL: Record<string, string> = Object.fromEntries(STATUSES.map((s) => [s.id, s.label]));
 
+/** No value, an empty text and no tags are the same: a capsule without the field. */
+const blank = (v: unknown) => (v == null || (Array.isArray(v) && v.length === 0) ? '' : v);
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
 
@@ -91,6 +131,8 @@ export function cleanFields(input: Record<string, unknown>): CapsulePatch {
     out.status = input.status as CapsuleFields['status'];
   }
   if ('optional' in input) out.optional = Boolean(input.optional);
+  if ('tags' in input) out.tags = input.tags == null ? [] : cleanTags(input.tags);
+  if ('date' in input) out.date = cleanDate(input.date);
   if ('aiRequest' in input) {
     if (![null, 'waiting', 'done'].includes(input.aiRequest as AiRequest)) fail('Unknown AI request state.');
     out.aiRequest = input.aiRequest as AiRequest;
@@ -211,6 +253,8 @@ export function applyOp(board: Board, op: Op, ctx: { at: string; by: Actor }): B
         ...(f.locator ? { locator: f.locator } : {}),
         ...(f.chart ? { chart: f.chart } : {}),
         ...(f.text ? { text: f.text } : {}),
+        ...(f.tags?.length ? { tags: f.tags } : {}),
+        ...(f.date ? { date: f.date } : {}),
         origin: by, createdAt: at, updatedAt: at, history: [],
       };
       b.capsules.push(c);
@@ -224,7 +268,7 @@ export function applyOp(board: Board, op: Op, ctx: { at: string; by: Actor }): B
       // A capsule that gets its text is written by itself (lot 4), unless the change sets a status.
       if (patch.text && !c.text && !('status' in patch) && c.status !== 'written') patch.status = 'written';
       const changed = (Object.keys(patch) as (keyof CapsuleFields)[])
-        .filter((k) => JSON.stringify(c[k] ?? '') !== JSON.stringify(patch[k] ?? ''));
+        .filter((k) => JSON.stringify(blank(c[k])) !== JSON.stringify(blank(patch[k])));
       if (!changed.length) return board;
       const notes: string[] = [];
       if (changed.includes('status')) notes.push(`Status: ${STATUS_LABEL[patch.status!]}`);
@@ -237,6 +281,8 @@ export function applyOp(board: Board, op: Op, ctx: { at: string; by: Actor }): B
       // A removed chart or text leaves no trace, as on capsules that never had one.
       if (c.chart == null) delete c.chart;
       if (!c.text) delete c.text;
+      if (!c.tags?.length) delete c.tags;
+      if (!c.date) delete c.date;
       const note = notes.join(' · ');
       const last = c.history?.at(-1);
       // Typing makes a change at every pause: the same person's text edits merge into one line.
@@ -316,9 +362,15 @@ export function applyOp(board: Board, op: Op, ctx: { at: string; by: Actor }): B
         throw e;
       }
       const now = writingOf(b);
-      const next = { ...now, ...patch };
-      if (b.writing && JSON.stringify(next) === JSON.stringify(now)) return board;
-      b.writing = next;
+      const next: Partial<Writing> = { ...now, ...patch };
+      // A board from before lot 6 keeps no language until one is chosen, so its AI still
+      // writes in the language of the material (writingOf reads it as English).
+      const unchosen = !b.writing?.language;
+      if (unchosen && !('language' in patch)) delete next.language;
+      // Choosing English on such a board is a change, though it already read as English.
+      const choosing = unchosen && 'language' in patch;
+      if (b.writing && !choosing && JSON.stringify({ ...next, language: next.language ?? now.language }) === JSON.stringify(now)) return board;
+      b.writing = next as Writing;
       break;
     }
     default:
