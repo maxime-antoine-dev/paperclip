@@ -83,6 +83,25 @@ export class FormattedSourceDto {
   @ApiProperty() model!: string;
 }
 
+export class ChartAiDto {
+  @ApiProperty({ enum: ['suggest', 'change'], description: '"suggest": charts that suit the data. "change": change `chart` as `ask` says.' }) mode!: string;
+  @ApiProperty({ type: 'object', additionalProperties: true, description: 'core summarizeTable of the data as read, before any step: the columns, their ranges and a few rows. Never the file.' })
+  summary!: Record<string, unknown>;
+  @ApiPropertyOptional({ type: 'object', additionalProperties: true, description: 'The chart to change (core Chart). For "change".' }) chart?: Record<string, unknown>;
+  @ApiPropertyOptional({ description: 'What to change, in words. For "change".' }) ask?: string;
+  @ApiPropertyOptional({ description: 'The connection to use; else your default.' }) connectionId?: string;
+}
+
+export class ChartIdeaDto {
+  @ApiProperty({ type: 'object', additionalProperties: true, description: 'A chart (core Chart), checked like any other. Nothing is saved.' }) chart!: Record<string, unknown>;
+  @ApiProperty({ description: 'Why this chart, or what changed, in one sentence.' }) reason!: string;
+}
+
+export class ChartAiResultDto {
+  @ApiProperty({ type: [ChartIdeaDto], description: 'One to three charts; one when changing.' }) charts!: ChartIdeaDto[];
+  @ApiProperty() model!: string;
+}
+
 export class ChatMessageDto {
   @ApiProperty() id!: string;
   @ApiProperty({ enum: ['user', 'assistant'] }) role!: 'user' | 'assistant';

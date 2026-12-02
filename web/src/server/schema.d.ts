@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/ai/chart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Charts that suit some data, or a chart changed as asked in words. The AI sees a summary, never the file. Nothing is saved */
+        post: operations["AiController_chart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ai/connections": {
         parameters: {
             query?: never;
@@ -745,6 +762,38 @@ export interface components {
             /** @description The version the client has. Its missing changes come back in `entries`. */
             since?: number | null;
         };
+        ChartAiDto: {
+            /** @description What to change, in words. For "change". */
+            ask?: string;
+            /** @description The chart to change (core Chart). For "change". */
+            chart?: {
+                [key: string]: unknown;
+            };
+            /** @description The connection to use; else your default. */
+            connectionId?: string;
+            /**
+             * @description "suggest": charts that suit the data. "change": change `chart` as `ask` says.
+             * @enum {string}
+             */
+            mode: "suggest" | "change";
+            /** @description core summarizeTable of the data as read, before any step: the columns, their ranges and a few rows. Never the file. */
+            summary: {
+                [key: string]: unknown;
+            };
+        };
+        ChartAiResultDto: {
+            /** @description One to three charts; one when changing. */
+            charts: components["schemas"]["ChartIdeaDto"][];
+            model: string;
+        };
+        ChartIdeaDto: {
+            /** @description A chart (core Chart), checked like any other. Nothing is saved. */
+            chart: {
+                [key: string]: unknown;
+            };
+            /** @description Why this chart, or what changed, in one sentence. */
+            reason: string;
+        };
         ChatDto: {
             messages: components["schemas"]["ChatMessageDto"][];
             proposals: components["schemas"]["ProposalDto"][];
@@ -1305,6 +1354,29 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    AiController_chart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChartAiDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChartAiResultDto"];
+                };
+            };
+        };
+    };
     AiController_list: {
         parameters: {
             query?: never;

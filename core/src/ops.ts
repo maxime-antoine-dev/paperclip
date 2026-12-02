@@ -2,6 +2,7 @@
 // server applies it again and records it in the project's log, and other devices replay the
 // log. applyOp is deterministic (no clock, no randomness), so all three end up identical.
 
+import { ChartError, cleanChart } from './charts.ts';
 import {
   INBOX, LIMITS, ID_RE, KIND_IDS, SOURCE_ID_RE, STATUS_IDS, STATUSES, byOrder, newId,
   type Actor, type Board, type Capsule, type CapsuleFields, type AiRequest,
@@ -11,9 +12,12 @@ type TextField = keyof typeof LIMITS.text;
 
 export type CapsuleInput = Partial<CapsuleFields> & { id?: string; topic?: string; before?: string | null };
 
+/** A patch may set `chart` to null, which removes the chart. */
+export type CapsulePatch = Partial<Omit<CapsuleFields, 'chart'>> & { chart?: CapsuleFields['chart'] | null };
+
 export type Op =
   | { op: 'addCapsule'; capsule: CapsuleInput & { id: string } }
-  | { op: 'updateCapsule'; id: string; patch: Partial<CapsuleFields> }
+  | { op: 'updateCapsule'; id: string; patch: CapsulePatch }
   | { op: 'moveCapsule'; id: string; topic: string; before: string | null }
   | { op: 'deleteCapsule'; id: string }
   | { op: 'restoreCapsule'; id: string }
@@ -44,7 +48,7 @@ const OP_NAMES: ReadonlySet<string> = new Set([
 const FIELD_LABEL: Record<string, string> = {
   title: 'title', detail: 'detail', source: 'source', link: 'link', ref: 'reference', next: 'next step',
   check: 'what to check', image: 'image', type: 'kind', optional: 'optional flag',
-  sourceId: 'library source', locator: 'locator',
+  sourceId: 'library source', locator: 'locator', chart: 'chart',
 };
 const STATUS_LABEL: Record<string, string> = Object.fromEntries(STATUSES.map((s) => [s.id, s.label]));
 
@@ -61,8 +65,8 @@ export function cleanText(field: TextField, value: unknown): string {
 }
 
 /** Validates the capsule fields present in `input`; returns only those. */
-export function cleanFields(input: Record<string, unknown>): Partial<CapsuleFields> {
-  const out: Partial<CapsuleFields> = {};
+export function cleanFields(input: Record<string, unknown>): CapsulePatch {
+  const out: CapsulePatch = {};
   for (const f of ['title', 'detail', 'source', 'link', 'ref', 'image', 'next', 'check', 'locator'] as const) {
     if (f in input) out[f] = cleanText(f, input[f]);
   }
@@ -85,6 +89,17 @@ export function cleanFields(input: Record<string, unknown>): Partial<CapsuleFiel
   if ('aiRequest' in input) {
     if (![null, 'waiting', 'done'].includes(input.aiRequest as AiRequest)) fail('Unknown AI request state.');
     out.aiRequest = input.aiRequest as AiRequest;
+  }
+  if ('chart' in input) {
+    if (input.chart == null) out.chart = null;
+    else {
+      try {
+        out.chart = cleanChart(input.chart);
+      } catch (e) {
+        if (e instanceof ChartError) fail(`The chart: ${e.message}`);
+        throw e;
+      }
+    }
   }
   return out;
 }
@@ -185,6 +200,7 @@ export function applyOp(board: Board, op: Op, ctx: { at: string; by: Actor }): B
         // Written only when set, so capsules without a library source look as they did in lot 1.
         ...(f.sourceId ? { sourceId: f.sourceId } : {}),
         ...(f.locator ? { locator: f.locator } : {}),
+        ...(f.chart ? { chart: f.chart } : {}),
         origin: by, createdAt: at, updatedAt: at, history: [],
       };
       b.capsules.push(c);
@@ -206,6 +222,8 @@ export function applyOp(board: Board, op: Op, ctx: { at: string; by: Actor }): B
       const edited = changed.filter((k) => k !== 'status' && k !== 'aiRequest').map((k) => FIELD_LABEL[k] ?? k);
       if (edited.length) notes.push(`Edited ${edited.join(', ')}`);
       Object.assign(c, patch);
+      // A removed chart leaves no trace, as on capsules that never had one.
+      if (c.chart == null) delete c.chart;
       log(c, notes.join(' · '));
       break;
     }

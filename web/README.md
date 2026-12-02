@@ -14,11 +14,12 @@ board has its own sync engine. The board's rules come from [core](../core/README
 | [`pages/`](src/pages) | One file per page: projects, a project (and `/s/:token` share links), the library, sign-in and sign-up, password reset, invitation, settings, an AI app's consent (`/consent`), the new-project dialog. |
 | [`board/`](src/board) | The board, the capsule panel, the share dialog, the trash. |
 | [`library/`](src/library) | The source library's pieces (lot 2): the source form and panel, the add-source dialog, the source picker of the capsule form, the import dialog with its preview, and `documents.ts`, which turns files and links brought to a board into sources and capsules. |
+| [`charts/`](src/charts) | Charts (lot 8): the graph maker and its steps editor, the chart in the capsule panel (`ChartView`), the small picture on a card (`ChartThumb`), ECharts loaded on demand (`echarts.ts`), the chart theme read from the tokens, and `dataset.ts`, which fetches a source's document and reads it. |
 | [`ai/`](src/ai) | AI (lot 3): the chat panel of a board, the AI cards of the settings page (connections, connected apps), and **Fill in with AI** / **Fix with AI** in the source form. |
 | [`components/`](src/components) | Small building blocks (`ui.tsx`), the header, the kind and status icons. |
 | [`lib/`](src/lib) | The sync engine (`sync.ts`), the session (`session.tsx`), device storage that never throws (`storage.ts`), the service worker and install prompt, the theme, date and size formatting. |
-| [`server/`](src/server) | The typed API client (`client.ts`), the query client and its keys (`query-client.ts`), the generated `schema.d.ts`, and shared queries and calls: `projects.ts` (the project list, a board for a dialog) `library.ts` (your library, a project's sources, and every change to a source) and `ai.ts` (AI connections, the chat and its stream, connected apps). |
-| [`styles/`](src/styles) | `tokens.css`, then `base`, `ui`, `app`, `board`, `library` and `ai`. |
+| [`server/`](src/server) | The typed API client (`client.ts`), the query client and its keys (`query-client.ts`), the generated `schema.d.ts`, and shared queries and calls: `projects.ts` (the project list, a board for a dialog) `library.ts` (your library, a project's sources, and every change to a source) and `ai.ts` (AI connections, the chat and its stream, connected apps, chart help). |
+| [`styles/`](src/styles) | `tokens.css`, then `base`, `ui`, `app`, `board`, `library`, `ai` and `charts`. |
 | [`public/`](src/public) | Icons, served at the site root. |
 
 The API client lives in `server/`, not `api/`. Vite serves `src/` at the site root, so a
@@ -107,6 +108,40 @@ The mutation calls `run` later, so read what you need from the event (`e.target.
   the decision to `/api/auth/oauth2/consent` and follows the answer. `/.well-known` goes
   to the API (the Vite proxy, nginx), and the service worker never answers it.
 
+## Charts
+
+A chart lives on a capsule (`capsule.chart`, changed by `updateCapsule` like any field) and
+reads the source the capsule cites. Everything happens in the browser: the API stores the
+settings and serves the file.
+
+- **The data** ([`dataset.ts`](src/charts/dataset.ts)): the document's bytes come through
+  `client` (from your library, or through the project for anyone else on the board), kept
+  per source and version for the session. Core reads them (`readData`, once per file and
+  settings) and runs the chart's steps (`runSteps`). Nothing is kept on the device, so a
+  chart whose data was not loaded since the page opened does not draw offline.
+- **Drawing**: core's `drawChart` builds the ECharts option; [`echarts.ts`](src/charts/echarts.ts)
+  loads ECharts (its own chunk, about 225 KB gzipped) the first time a chart is shown, with
+  the SVG renderer. Colours are the `--chart-*` tokens, read by [`theme.ts`](src/charts/theme.ts),
+  which redraws charts when the theme changes.
+- **The capsule panel** shows the chart with tooltips, legend switches and zoom, its
+  source, **See the data**, and downloads: PNG and SVG (drawn off-screen with the title and
+  the source) and the table as CSV. **Make a chart** shows on capsules of kind *Own graph or
+  table* or *Graph or data by others*, or that cite a table, for editors.
+- **On a card**, `ChartThumb` draws a still SVG when the card comes into view and keeps
+  it while the chart, its data and the theme stay the same. The project page provides the
+  sources through `ChartSourcesContext`.
+- **The graph maker** (`GraphMaker`, a full-size dialog): pick data from your library or
+  the board, upload a CSV, TSV or JSON file, or paste a table (saved to your library as a
+  CSV source of kind *statistics*). Then how the file was read (each guess shown, each
+  changeable), the steps, the kind (each with what it is good for, or why the columns do
+  not allow it), the columns for each role, the look, and the colours with their warnings,
+  beside a preview. A step that removes a column the chart uses picks the roles again.
+  **Ask your AI** sends `summarizeTable` of the data as read; each chart that comes back is
+  fitted to the real table first (steps that cannot run are left out, roles that do not
+  fit are picked again, and the card says so), then shown in the preview beside yours
+  until you use it or go back. Saving dispatches `updateCapsule` with the chart, and the
+  data as the capsule's source.
+
 ## The board's sync engine
 
 `ProjectSync` ([`src/lib/sync.ts`](src/lib/sync.ts)), one per open project:
@@ -138,6 +173,10 @@ Components and the other stylesheets use the tokens, never raw colours, so a des
 can swap the tokens.
 
 ## Lot notes
+
+- Lot 8 added charts: the `charts/` folder, the chart section and **Make a chart** in the
+  capsule panel, the picture on a card, the `--chart-*` tokens, and `Dialog`'s `full` size.
+  Capsules saved before lot 8 have no `chart`.
 
 - Lot 3 added the chat on a board (**Ask AI**), the AI cards in Settings, the consent page,
   and the AI buttons of the source form.

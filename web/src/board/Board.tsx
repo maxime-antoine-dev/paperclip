@@ -6,6 +6,7 @@ import { ArrowDown, ArrowUp, FilePlus, MoreHorizontal, Pencil, Plus, Trash2 } fr
 import { byOrder, INBOX, KINDS, STATUSES, type Board, type Capsule, type Topic } from '@paperclip/core/model';
 import type { Op } from '@paperclip/core/ops';
 import { StatusIcon } from '../components/icons.tsx';
+import { ChartThumb } from '../charts/ChartThumb.tsx';
 import { Button, IconButton, KindBadge, Menu, MenuItem } from '../components/ui.tsx';
 
 type Target = { topic: string; before: string | null };
@@ -258,12 +259,13 @@ export function CapsuleChip({ c, dim, open, dragging, onOpen }: { c: Capsule; di
   const flags = [c.check && 'to check', c.aiRequest === 'waiting' && 'waiting for AI', c.optional && 'optional'].filter(Boolean);
   return (
     <button type="button" data-id={c.id} data-status={c.status}
-      className={['capsule', c.optional && 'is-optional', dim && 'is-dim', open && 'is-open', dragging && 'is-dragging'].filter(Boolean).join(' ')}
+      className={['capsule', c.chart && 'has-chart', c.optional && 'is-optional', dim && 'is-dim', open && 'is-open', dragging && 'is-dragging'].filter(Boolean).join(' ')}
       aria-label={`${c.title}. ${KIND_LABEL[c.type]}, ${STATUS_LABEL[c.status]}${flags.length ? `, ${flags.join(', ')}` : ''}. Open details.`}
       onClick={() => onOpen?.(c.id)}>
       <KindBadge kind={c.type} />
       <span className="capsule__title">{c.title}</span>
       <span className="capsule__status"><StatusIcon status={c.status} /></span>
+      {c.chart && <ChartThumb chart={c.chart} sourceId={c.sourceId} />}
       {c.check && <span className="mark mark--check capsule__mark" aria-hidden="true">!</span>}
       {c.aiRequest === 'waiting' && <span className="mark mark--ai capsule__mark capsule__mark--ai" aria-hidden="true" />}
     </button>

@@ -14,7 +14,7 @@ from the product owner, the others from the first brainstorm.
 
 ## How the lots depend on each other
 
-Build order: 10 in the middle of 2, then the rest of 2, then 3 (all done), then 8, 4, 9. Lots 5, 6 and 7
+Build order: 10 in the middle of 2, then the rest of 2, then 3, then 8 (all done), then 4, 9. Lots 5, 6 and 7
 are not ordered yet. "Leaves room for"
 means the lot must not close the door on a later one. It does not mean building it.
 
@@ -138,6 +138,14 @@ capsules: there is no separate document to keep in step with the board.
   CRDT such as Yjs). The current sync keeps the last whole value. Until then, show who
   is editing a block.
 
+### Charts in the writing (from lot 8)
+
+- In redact mode, a chart capsule is a block like a picture. It flows between the
+  paragraphs and stays interactive in the editor.
+- Exports to Word and PDF get a still image of each chart, drawn on the server from the
+  same settings (core's `drawChart` and ECharts' SVG renderer), with the source line under
+  it. Markdown gets the image and a CSV file.
+
 ## Lot 5: Working together
 
 - **Friends and their libraries (you)**: browse your friends' source libraries.
@@ -195,188 +203,26 @@ only costs are disk space and email.
 - **A desktop app (Tauri)**, if the installed web app is not enough, for example to keep
   projects as local files.
 
-## Lot 8: Data and charts
+## Lot 8: Data and charts (done)
 
-The goal is that a chart in paperclip is never a picture. It is data plus a description
-of how to draw it. You can change it at any time, and it stays interactive wherever it is
-shown.
+A chart in paperclip is never a picture: it is data plus a description of how to draw it,
+kept on a capsule and changeable at any time. The data is a library source whose document
+is a CSV, TSV or JSON file (uploaded, picked, or pasted from a spreadsheet), and the
+capsule cites it. The graph maker shows how the file was read and lets you correct it,
+shapes the table in steps that never change the file (filter, sort, group, wide to long,
+a computed column in a small formula language), offers the kinds the columns allow with
+the reason for the others, and sets roles, titles, number formats by language, colours
+from a palette made for colour blindness, and a highlight. Charts are interactive in the
+capsule panel (tooltips, legend switches, zoom, the data, downloads as PNG, SVG and CSV)
+and a still picture on the card. Your AI can suggest charts or change one as asked, seeing
+a summary of the data, never the file. How it works is in
+[docs/architecture.md](architecture.md#charts); what was verified is in
+[STATUS.md](../STATUS.md).
 
-If it is too big for one pull request, the cut is: the data, the table steps, the graph
-maker and interactive charts first, then AI help and notes on the chart.
-
-### Graph capsules and their data
-
-- **Graph capsules (you)**: a capsule of kind *Own graph or table* (`figure`) holds a
-  chart where other capsules hold an image. *Graph or data by others* (`external`) can
-  hold one too, to remake someone else's chart from their published data. The existing
-  kinds already cover this, so no new kind is needed. On the board, the card shows a small
-  still picture of the chart. The chart becomes interactive when the capsule is opened, so
-  a board with fifty charts stays fast.
-- **Upload the source data (you)**: a CSV or JSON file. You can also paste a table copied
-  from a spreadsheet, or type a small table by hand. Writers often have six numbers from a
-  PDF report and no file at all.
-- **The data is a source.** A dataset goes into the library (lot 2) as a source of kind
-  *statistics and datasets*, with its citation: publisher, year, URL. The chart's caption
-  cites it automatically ("Source: INSEE, 2025"). One dataset can feed several charts.
-- **The data stays out of the board.** The file is stored like any other upload, and the
-  board holds only the chart's settings (a few KB) and the dataset's id. A 50,000-row CSV
-  inside the board would break the 5 MB cap and fill the op log. Changing a chart is an
-  ordinary op on the capsule, so it syncs, works offline and has history like any other
-  change.
-- **The same numbers everywhere.** French exports use `;` between fields and a decimal
-  comma (`1 234,5`). Dates arrive as `02/12/2026` or `2026-12-02`. paperclip guesses the
-  separator, the decimal mark, the header row, the encoding and each column's type
-  (number, date, category, text). It shows what it guessed and you can correct it. These
-  settings are stored with the dataset. The parser lives in the shared board package
-  (`core/` after lot 10) and ignores the machine's locale, like `applyOp`, so the
-  browser, the server and a published page all read the same numbers.
-- **JSON shapes**: a list of records, `{columns, rows}`, or an object of lists. If a file
-  holds several lists, you pick one. Nested fields flatten to `a.b`.
-- **Replace the data**: upload a new version, such as next year's figures. The chart keeps
-  every setting whose column still exists, matched by name, and points out the ones that
-  broke. Earlier versions are kept, so a chart published last year still shows last
-  year's data. Lot 2 stores one document per source, and lot 8 adds the versions.
-
-### Shaping the table
-
-- **Manipulate the table (you)**: a grid that shows the data, beside an ordered list of
-  steps applied to it. The uploaded file is never changed. The steps are stored with the
-  chart and re-run every time, so the raw data is always one click away and any step can
-  be removed.
-- The steps:
-  - keep, hide or rename columns, and change a column's type;
-  - filter rows (France only, after 2010), sort, keep the top N;
-  - replace a value: "Fance" becomes "France", "n/a" becomes empty. It is a rule rather
-    than an edit to one cell, so it still applies to the next version of the file;
-  - group and summarise by a column: sum, mean, median, count, minimum, maximum;
-  - **wide to long, and back**: a table with one column per year becomes rows of year and
-    value, which most charts need. People get stuck on this step, so the graph maker
-    offers it when it sees it would help;
-  - a computed column from a short formula: share of the total, change from the previous
-    row, `a / b * 100`. The formulas use a small language of paperclip's own, not
-    JavaScript, so they are safe to run on the server and on a public page, and give the
-    same result everywhere.
-
-### The graph maker
-
-- **Only the kinds that fit (you)**: you choose a kind among the ones the columns allow.
-  The others are greyed out with the reason ("a line needs a date or number column for
-  the x axis").
-
-  | Kind | Needs | Good for |
-  |---|---|---|
-  | Line | x: a date or number; y: one or more numbers; series: a category, optional | change over time |
-  | Area, stacked area | the same as a line | a total and its parts over time |
-  | Column or bar, grouped or stacked | a category and a number; series optional | comparing amounts; bars suit long labels and rankings |
-  | Scatter, bubble | two numbers; colour by a category and size by a number, optional | how two measures relate |
-  | Pie or donut | one category and one number | parts of a whole, with a warning above 6 parts |
-  | Histogram | one number | how values spread |
-  | Heatmap | two categories and a number | patterns across two dimensions, such as month by year |
-  | Table | anything | exact values, sortable and searchable |
-  | Big number | one number, and a comparison if wanted | one key figure and its change |
-
-- **Which column does what (you)**: you then assign columns to roles: x axis, y axis (one
-  column or several), series and colour, size, label, and extra fields shown on hover.
-  When several rows fall on the same point, you choose how to combine them: sum, mean or
-  count.
-- A preview redraws on every change.
-- **Edit the colours (you)**:
-  - The default palette is a set of chart tokens in `tokens.css` (`--chart-1` to
-    `--chart-8`), in a light and a dark version, checked for colour blindness. A design
-    pass swaps them like any other token.
-  - You can set a colour per series, or per value of a category. A colour belongs to the
-    value, not to its position, so the Greens stay green when other parties are filtered
-    out.
-  - A palette colour follows the theme. A colour you pick is kept as it is in both themes.
-    paperclip warns when two colours are too close to tell apart, or when a label on a
-    colour would be hard to read.
-  - **Highlight**: one series in colour and the rest grey, in one click.
-  - Sequential and diverging palettes for heatmaps.
-- The rest of the settings: title, subtitle, axis titles, number format (percent,
-  currency, unit, decimals), axis range, log scale, legend position and sort order.
-  Numbers are written the way the piece's language writes them, so French gets
-  `1 234,5 %`. Bars always start at zero.
-- **Notes on the chart**: a line at a value ("2% target"), a label on one point, a shaded
-  period ("lockdown").
-- **Change it any time (you)**: a chart is its settings, so nothing is ever baked into an
-  image. Every change is in the capsule's history.
-
-### Interactive in the app (you)
-
-- Hover or tap a point to see its values and the extra fields.
-- Click a legend entry to hide or show a series.
-- Zoom and pan along a time axis.
-- A "See the data" switch under every chart shows the table behind it. Screen readers
-  get the same table.
-- Download a chart as PNG or SVG, and its data as CSV.
-
-### AI can do it for you (you)
-
-This part needs lot 3. The AI writes chart settings, never code. Its settings are
-checked like a person's, and arrive as a preview to accept or reject.
-
-- **Make a chart**: from the column names, their types, a few sample rows and simple
-  statistics, the AI proposes two or three charts that suit the data, each with a
-  one-line reason.
-- **Ask in words**: "stacked bars, highlight France, from 2010, in euros" becomes a
-  change to the settings, shown before and after.
-- **Clean the table**: it proposes steps such as wide to long, reading dates, or merging
-  two spellings of one name.
-- **Describe the chart**: the alternative text, and one sentence saying what the chart
-  shows, for screen readers and for the redacted text.
-- **Check the chart**: a bar axis that does not start at zero, a pie with twelve parts,
-  two lines on two axes that suggest a link that is not there.
-- **What is sent**: the column summary and a sample, not the whole file. Sending the whole
-  file is a choice, shown with its size and rough cost, like any big run in lot 3.
-- **From Claude or ChatGPT**: the MCP connector of lot 3 gets `create_chart` and
-  `update_chart`.
-
-### Charts in the writing
-
-Lot 4 comes after lot 8 and builds this part.
-
-- In redact mode, a chart capsule is a block like a picture. It flows between the
-  paragraphs and stays interactive in the editor.
-- Exports to Word and PDF (lot 4) get a still image of each chart, drawn on the server
-  from the same settings, with the source line under it. Markdown gets the image and a CSV
-  file.
-
-### How it is built
-
-- **paperclip owns a small chart format**: a versioned JSON object holding the kind, the
-  columns and their roles, the steps, the colours and the labels. The graph maker, the AI,
-  imports and published pages all read and write this format. One function turns it into
-  what the drawing library expects.
-  - The library can be replaced without touching a stored chart.
-  - Nothing from outside reaches the library unchecked. Vega-Lite specs, for example, can
-    load data from any URL and run expressions, and chart libraries often show labels as
-    HTML in tooltips. A raw spec or label pasted in, imported or written by an AI is not
-    safe to show on a public page.
-- **Picking the library**: a short spike before the lot, comparing Vega-Lite and Apache
-  ECharts. Both have interactivity built in, both can draw an SVG on the server, and both
-  licences work with the AGPL. The spike checks tooltips, legend switches and zoom on a
-  touch screen, the theme tokens, server-side drawing, and the added weight. None of this
-  has been measured yet.
-- **The library loads only when a chart is on screen.** The app is one 139 KB bundle
-  today, and the lot 1 follow-ups put off splitting it until something heavy arrives. A
-  chart library is heavy.
-- **Limits** go in `LIMITS`: file size, rows, columns, and points drawn. Past a few
-  thousand points, the chart groups or samples them and says so.
-- CSV and JSON files are served as downloads with `nosniff`, so a browser never runs them
-  as a page.
-
-### Left out of lot 8, with reasons
-
-- **Excel files**: common, but reading `.xlsx` brings a large library. Saving as CSV from
-  Excel covers it until people ask.
-- **Maps**: they need country and region shapes, with their own licences and weight. A
-  lot of their own, if wanted.
-- **Joining two datasets**: useful, but it doubles what the steps have to handle.
-  "Group and summarise" and "wide to long" come first.
-- **Live data from a URL or a Google Sheet**: the server would fetch addresses that users
-  choose, which is a security risk, and a published chart could change under its readers.
-  Only if someone needs it.
-- **Two y axes**: not offered on purpose. They make almost any two lines look related.
+Left out, with reasons (all in STATUS.md): notes on a chart, versions of a dataset, a
+table typed by hand, AI that cleans a table or describes or checks a chart, charts from
+the chat or an AI app, offline charts, Excel files, maps, joining two datasets, live data
+from a URL, and two y axes (on purpose).
 
 ## Lot 9: Publishing online
 
@@ -534,6 +380,26 @@ a log, and it has one), and Postgres (lot 7, with several servers).
     - **Connected apps are in Settings**, beside the AI keys, not on a separate account page.
     - **A chat answer runs inside its request**, one at a time per person and project. No
       job queue yet: nothing in this lot runs long.
+  - **Chart library: Apache ECharts** (lot 8), after a spike against Vega-Lite. With only
+    the parts paperclip draws, ECharts weighed 245 KB gzipped against 289 KB for Vega and
+    Vega-Lite; both drew SVG on the server (107 ms and 76 ms for a test chart). ECharts has
+    touch zoom, tooltips and legend switches built in and no expression language of its
+    own, and the chart format in core never exposes either library.
+  - **Lot 8, as built** (where it differs from the plan):
+    - **A dataset is a cited library source, not a capsule attachment.** The board holds
+      only the chart's settings; the file stays in the library, and people in the project
+      read it the way they open any cited document.
+    - **How a file is read is stored with each chart** (only what the person overrode),
+      so two charts can read one file differently, and a guess that improves later
+      changes no chart whose reading was set by hand.
+    - **Everything runs in the browser.** The API stores settings and serves files; it
+      never parses a dataset. Core's pipeline is deterministic so the server can draw the
+      same chart later.
+    - **The AI sees the table as read, before any step**, and its charts are fitted to
+      the real table in the browser (steps that cannot run left out, roles picked again)
+      and shown beside yours before you use one. Small local models often need that.
+    - **Each chart has its own language** for numbers and dates until projects have one
+      (lot 6).
   - **A published page is a snapshot** (lot 9). Edits go online only when you press
     *Republish*, and the link never changes.
   - **One reading page, three audiences** (lots 5 and 9): friends, anyone with the link,
@@ -542,4 +408,3 @@ a log, and it has one), and Postgres (lot 7, with several servers).
 ## Open decisions
 
 - **Name.** "paperclip" is a working name. Check trademarks and domains before launch.
-- **Chart library**: Vega-Lite or Apache ECharts, after the spike in lot 8.

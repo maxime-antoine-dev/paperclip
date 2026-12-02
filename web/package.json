@@ -17,6 +17,7 @@
     "@paperclip/core": "*",
     "@tanstack/react-query": "5.107.2",
     "better-auth": "1.7.29",
+    "echarts": "6.1.0",
     "lucide-react": "1.86.0",
     "openapi-fetch": "0.17.0",
     "react": "19.3.1",

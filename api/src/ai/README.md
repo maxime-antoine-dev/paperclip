@@ -1,7 +1,8 @@
 # ai
 
 AI on a board (lot 3), on each person's own key: their connections to AI providers,
-formatting a source, and the chat in a project with the changes it proposes. What an AI
+formatting a source, the chat in a project with the changes it proposes, and help with a
+chart (lot 8). What an AI
 sees of a board and the check its changes go through ([`ai-board.service.ts`](ai-board.service.ts))
 are shared with [mcp](../mcp/README.md), where an AI app works on the board itself. The
 board text, the changes in plain words and the actors are in
@@ -18,6 +19,7 @@ board text, the changes in plain words and the actors are in
 | `GET` | `/api/ai/connections/:cid/models` | its owner | `ListModelsQuery` |
 | `GET` | `/api/ai/ollama/models` | signed in | `ListModelsQuery` (null connection) |
 | `POST` | `/api/ai/format-source` | signed in | `FormatSourceCommand` |
+| `POST` | `/api/ai/chart` | signed in | `ChartAiCommand` |
 | `GET` | `/api/projects/:id/chat` | member | `GetChatQuery` |
 | `POST` | `/api/projects/:id/chat` | member | `SendChatMessageCommand`, answered as Server-Sent Events ([docs/API.md](../../../docs/API.md#the-chat-stream-lot-3)) |
 | `DELETE` | `/api/projects/:id/chat` | member | `ClearChatCommand` |
@@ -34,6 +36,14 @@ board text, the changes in plain words and the actors are in
 - `FormatSourceCommand`: citation fields for a pasted reference (`text`, 4000 characters at
   most) or one of your sources (`sourceId`, without its note or tags). The answer is read
   by core's import reader and nothing is saved: the web app shows the fields to take.
+- `ChartAiCommand` (lot 8): `suggest` asks for two or three charts that suit some data;
+  `change` sends a chart and what to change, in words (1000 characters at most). The data
+  comes as core's `summarizeTable` of the table as read, before any step: the columns, their
+  types, ranges and a few examples, and the first 15 rows (60 KB at most). The server never
+  sees the file. Each chart in the answer goes through `cleanChart`; one that does not read
+  is dropped, and none at all is `AI_BAD_REQUEST`. A change keeps the chart's read settings.
+  Nothing is saved: the graph maker fits each chart to the real table (it leaves out steps
+  that cannot run and picks columns again) and shows it before it is used.
 - `SendChatMessageCommand`: saves the question and an answer marked `running`, sends the
   board outline and the last 30 messages to the AI, streams the answer, and saves it however
   it ends. The AI may call `read_capsules` and `search_library`, and editors' AIs
@@ -94,7 +104,9 @@ board text, the changes in plain words and the actors are in
 
 ## Lot notes
 
-- The whole module is lot 3. Projects, sources and capsules from before it need nothing.
+- The module is lot 3, except chart help (lot 8). Projects, sources and capsules from
+  before them need nothing.
 - Left for later lots (see STATUS.md): signing in with ChatGPT instead of a key, the
   ask-AI queue on capsules (`aiRequest`), summaries, structure suggestions, the
-  fact-check pass, cost estimates, and turning AI off per project.
+  fact-check pass, cost estimates, and turning AI off per project. From lot 8: an AI that
+  cleans a table, describes or checks a chart, and charts from the chat or an AI app.

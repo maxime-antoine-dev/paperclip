@@ -51,8 +51,8 @@ export function StatusSwatch({ status }: { status: StatusId }) {
   return <span className="swatch" data-status={status}><StatusIcon status={status} /></span>;
 }
 
-/** A modal on desktop, a full-screen sheet on phones. Closes on Escape and on the backdrop. */
-export function Dialog({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean }) {
+/** A modal on desktop (`wide`, or `full` for a work space), a full-screen sheet on phones. Closes on Escape and on the backdrop. */
+export function Dialog({ open, onClose, title, children, wide, full }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean; full?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   useEffect(() => {
@@ -62,7 +62,7 @@ export function Dialog({ open, onClose, title, children, wide }: { open: boolean
     if (!open && d.open) d.close();
   }, [open]);
   return (
-    <dialog ref={ref} className={`dialog${wide ? ' dialog--wide' : ''}`} aria-labelledby={titleId}
+    <dialog ref={ref} className={`dialog${wide ? ' dialog--wide' : ''}${full ? ' dialog--full' : ''}`} aria-labelledby={titleId}
       onCancel={(e) => { e.preventDefault(); onClose(); }}
       onClick={(e) => { if (e.target === ref.current) onClose(); }}>
       {open && (

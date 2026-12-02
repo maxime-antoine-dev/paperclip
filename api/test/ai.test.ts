@@ -1,5 +1,5 @@
 // End-to-end tests of AI (lot 3) against fake providers: connections and their sealed keys,
-// formatting a source, the chat in a project, its proposals, and who changes are credited to.
+// formatting a source, chart help (lot 8), the chat in a project, its proposals, and who changes are credited to.
 
 import { beforeAll, describe, expect, it } from 'vitest';
 import { readEvents, startFakeAi } from './fake-ai';
@@ -66,6 +66,39 @@ describe('AI', () => {
     expect(asked.body.messages.at(-1).content).toContain('Thinking, Fast and Slow');
     expect((await t.call('GET', '/api/sources', { cookie: ann })).json.sources).toEqual([]);
     expect((await t.call('POST', '/api/ai/format-source', { cookie: ann, body: {} })).status).toBe(400);
+  });
+
+  it('proposes charts from a summary of the data, keeping only charts that read', async () => {
+    const summary = {
+      rows: 3,
+      columns: [{ name: 'year', type: 'number', empty: 0, distinct: 3, min: 2020, max: 2022, examples: [2020, 2021, 2022] },
+        { name: 'rate', type: 'number', empty: 0, distinct: 3, min: 1.2, max: 1.9, examples: [1.2, 1.5, 1.9] }],
+      sample: [[2020, 1.2], [2021, 1.5], [2022, 1.9]],
+    };
+    ai.queue({ json: { charts: [
+      { chart: { kind: 'line', x: 'year', y: ['rate'], title: 'The rate rises' }, reason: 'A change over time.' },
+      { chart: { kind: 'pie3d', x: 'year' }, reason: 'Not a kind.' },
+    ] } });
+    const r = await t.call('POST', '/api/ai/chart', { cookie: ann, body: { mode: 'suggest', summary } });
+    expect(r.status).toBe(200);
+    expect(r.json.charts).toHaveLength(1);
+    expect(r.json.charts[0]).toMatchObject({ chart: { v: 1, kind: 'line', x: 'year', y: ['rate'], title: 'The rate rises' }, reason: 'A change over time.' });
+    const asked = ai.asked().at(-1)!.body.messages.at(-1).content as string;
+    expect(asked).toContain('"rate" (number)');
+    expect(asked).toContain('2021 | 1.5');
+
+    const chart = { ...r.json.charts[0].chart, read: { delimiter: ';' } };
+    ai.queue({ json: { chart: { ...chart, kind: 'bar', read: { delimiter: ',' } }, reason: 'Bars, as asked.' } });
+    const changed = await t.call('POST', '/api/ai/chart', { cookie: ann, body: { mode: 'change', summary, chart, ask: 'Make it bars' } });
+    expect(changed.json.charts[0].chart).toMatchObject({ kind: 'bar', read: { delimiter: ';' } });
+    expect(ai.asked().at(-1)!.body.messages.at(-1).content).toContain('Make it bars');
+
+    ai.queue({ json: { charts: [{ chart: { kind: 'nope' } }] } });
+    const none = await t.call('POST', '/api/ai/chart', { cookie: ann, body: { mode: 'suggest', summary } });
+    expect(none.status).toBe(502);
+    expect(none.json.code).toBe('AI_BAD_REQUEST');
+    expect((await t.call('POST', '/api/ai/chart', { cookie: ann, body: { mode: 'change', summary, chart } })).status).toBe(400);
+    expect((await t.call('POST', '/api/ai/chart', { cookie: ann, body: { mode: 'suggest', summary: { rows: 1 } } })).status).toBe(400);
   });
 
   it('answers about a board, streams its proposal, and applies it only once accepted, credited to the AI', async () => {

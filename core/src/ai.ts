@@ -103,6 +103,7 @@ function outline(board: Board, cites: ReadonlyMap<string, string>, detail: numbe
       const marks = [KIND_LABEL[c.type] ?? c.type, STATUS_LABEL[c.status] ?? c.status];
       if (c.check) marks.push(`to check: ${cut(oneLine(c.check), 80)}`);
       if (c.optional) marks.push('optional');
+      if (c.chart) marks.push(`${c.chart.kind} chart${c.chart.y.length ? ` of ${c.chart.y.join(', ')}` : ''}`);
       let line = `- ${c.id} [${marks.join(' · ')}] ${oneLine(c.title)}`;
       if (detail && c.detail) line += `: ${cut(oneLine(c.detail), detail)}`;
       const cite = c.sourceId ? cites.get(c.sourceId) : undefined;

@@ -66,6 +66,15 @@
   --kind-others-bg: #ffffff; --kind-others-fg: #1c1d1f;
   --kind-material-bg: rgba(28, 29, 31, 0.08); --kind-material-fg: #1c1d1f;
 
+  /* Charts (lot 8): eight series colours from the Okabe–Ito palette (told apart with the
+     common colour-vision deficiencies), the grey of what is not highlighted, and the ends
+     of the heatmap scales. Charts name them chart-1 to chart-8, never a raw colour. */
+  --chart-1: #0072b2; --chart-2: #e69f00; --chart-3: #009e73; --chart-4: #d55e00;
+  --chart-5: #56b4e9; --chart-6: #cc79a7; --chart-7: #a89200; --chart-8: #8c6d4f;
+  --chart-muted: #c9cbc7;
+  --chart-seq-low: #e6f0f7; --chart-seq-high: #0b4f86;
+  --chart-div-low: #b2541a; --chart-div-mid: #f2f2ef; --chart-div-high: #1f6aa5;
+
   --shadow-1: 0 1px 2px rgba(20, 22, 24, 0.06);
   --shadow-2: 0 1px 2px rgba(20, 22, 24, 0.05), 0 6px 20px rgba(20, 22, 24, 0.07);
   --shadow-pop: 0 4px 12px rgba(20, 22, 24, 0.1), 0 16px 40px rgba(20, 22, 24, 0.14);
@@ -104,6 +113,11 @@
     --kind-own-bg: #e8e9eb;    --kind-own-fg: #141517;
     --kind-others-bg: #141517; --kind-others-fg: #e8e9eb;
     --kind-material-bg: rgba(232, 233, 235, 0.12); --kind-material-fg: #e8e9eb;
+    --chart-1: #5aa9e6; --chart-2: #f0b340; --chart-3: #3cc49a; --chart-4: #f07a3a;
+    --chart-5: #8fd0f5; --chart-6: #e099c4; --chart-7: #dcc54a; --chart-8: #c4a07e;
+    --chart-muted: #4a4d52;
+    --chart-seq-low: #1d2a36; --chart-seq-high: #7fc0f0;
+    --chart-div-low: #e08a50; --chart-div-mid: #2b2c31; --chart-div-high: #6aa8e0;
     --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3);
     --shadow-2: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 20px rgba(0, 0, 0, 0.35);
     --shadow-pop: 0 4px 12px rgba(0, 0, 0, 0.4), 0 16px 40px rgba(0, 0, 0, 0.5);
@@ -141,6 +155,11 @@
   --kind-own-bg: #e8e9eb;    --kind-own-fg: #141517;
   --kind-others-bg: #141517; --kind-others-fg: #e8e9eb;
   --kind-material-bg: rgba(232, 233, 235, 0.12); --kind-material-fg: #e8e9eb;
+  --chart-1: #5aa9e6; --chart-2: #f0b340; --chart-3: #3cc49a; --chart-4: #f07a3a;
+  --chart-5: #8fd0f5; --chart-6: #e099c4; --chart-7: #dcc54a; --chart-8: #c4a07e;
+  --chart-muted: #4a4d52;
+  --chart-seq-low: #1d2a36; --chart-seq-high: #7fc0f0;
+  --chart-div-low: #e08a50; --chart-div-mid: #2b2c31; --chart-div-high: #6aa8e0;
   --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3);
   --shadow-2: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 20px rgba(0, 0, 0, 0.35);
   --shadow-pop: 0 4px 12px rgba(0, 0, 0, 0.4), 0 16px 40px rgba(0, 0, 0, 0.5);

@@ -8,19 +8,21 @@ import type { SessionUser } from '../common/session/session-user';
 import type { AiConnectionView } from './connection-view';
 import { AddConnectionCommand } from './commands/add-connection/add-connection.command';
 import type { AddedConnection } from './commands/add-connection/add-connection.handler';
+import { ChartAiCommand } from './commands/chart-ai/chart-ai.command';
+import type { ChartAiResult } from './commands/chart-ai/chart-ai.handler';
 import { FormatSourceCommand } from './commands/format-source/format-source.command';
 import type { FormattedSource } from './commands/format-source/format-source.handler';
 import { RemoveConnectionCommand } from './commands/remove-connection/remove-connection.command';
 import { UpdateConnectionCommand } from './commands/update-connection/update-connection.command';
 import {
-  AddConnectionDto, AddedConnectionDto, AiSettingsDto, ConnectionResultDto, FormatSourceDto, FormattedSourceDto, ModelsDto,
+  AddConnectionDto, AddedConnectionDto, AiSettingsDto, ChartAiDto, ChartAiResultDto, ConnectionResultDto, FormatSourceDto, FormattedSourceDto, ModelsDto,
   UpdateConnectionDto,
 } from './dto/ai.dto';
 import { ListConnectionsQuery } from './queries/list-connections/list-connections.query';
 import type { AiSettings } from './queries/list-connections/list-connections.handler';
 import { ListModelsQuery } from './queries/list-models/list-models.query';
 
-/** Your AI connections, and formatting a source (lot 3). Keys come in, never go out. */
+/** Your AI connections, formatting a source (lot 3) and chart help (lot 8). Keys come in, never go out. */
 @ApiTags('AI')
 @Controller('ai')
 export class AiController {
@@ -80,5 +82,13 @@ export class AiController {
   @Post('format-source')
   async format(@CurrentUser() user: SessionUser, @Body() body: Record<string, unknown>, @Res() res: Response): Promise<void> {
     res.status(200).json(await this.commands.execute<FormatSourceCommand, FormattedSource>(new FormatSourceCommand(user, body)));
+  }
+
+  @ApiOperation({ summary: 'Charts that suit some data, or a chart changed as asked in words. The AI sees a summary, never the file. Nothing is saved' })
+  @ApiBody({ type: ChartAiDto })
+  @ApiOkResponse({ type: ChartAiResultDto })
+  @Post('chart')
+  async chart(@CurrentUser() user: SessionUser, @Body() body: Record<string, unknown>, @Res() res: Response): Promise<void> {
+    res.status(200).json(await this.commands.execute<ChartAiCommand, ChartAiResult>(new ChartAiCommand(user, body)));
   }
 }

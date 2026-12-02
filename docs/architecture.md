@@ -241,6 +241,28 @@ Lot 3 brings AI in two ways, both on the person's own account, never the operato
 An AI's actor is `{ kind: 'ai' }`, named after the model or the app. The person who
 accepted, or whose token it is, stays the op's `user_id`.
 
+## Charts
+
+Lot 8 puts charts on capsules, drawn in the browser from a dataset the capsule cites:
+
+- **A dataset is a library source** whose document is CSV, TSV or JSON. The board holds
+  only the chart's settings (`capsule.chart`, checked by `cleanChart` wherever it enters),
+  so a chart syncs, works with the board's history, and travels in an export with the
+  source it cites. People in the project read the data through the cited source, as they
+  open any cited document.
+- **The pipeline is core's, and deterministic**: `readData` turns the bytes into a typed
+  table with the chart's read settings (guesses, overridden where the person said so),
+  `runSteps` shapes it (each step skipped and reported if its column is gone), and
+  `drawChart` builds an ECharts option, or a table, a big number, or the problems that stop
+  the chart. Numbers and dates are written per the chart's language by core, never by the
+  machine's locale.
+- **ECharts is loaded on demand** in the web app, with the SVG renderer. Because the
+  option object comes from core and ECharts can render SVG without a browser, the API can
+  draw the same chart later (exports in lot 4, published pages in lot 9).
+- **AI chart help** goes through `POST /api/ai/chart` on the person's AI: the browser
+  sends `summarizeTable` (columns, ranges, a few rows), never the file, and fits each
+  answer to the real table before showing it.
+
 ## Security
 
 - **Same-origin writes**: every mutating `/api` request with an `Origin` header other than

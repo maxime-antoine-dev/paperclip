@@ -6,6 +6,7 @@ import { AiConnectionsService } from './ai-connections.service';
 import { AiController } from './ai.controller';
 import { ChatController } from './chat.controller';
 import { AddConnectionHandler } from './commands/add-connection/add-connection.handler';
+import { ChartAiHandler } from './commands/chart-ai/chart-ai.handler';
 import { ClearChatHandler } from './commands/clear-chat/clear-chat.handler';
 import { DecideProposalHandler } from './commands/decide-proposal/decide-proposal.handler';
 import { FormatSourceHandler } from './commands/format-source/format-source.handler';
@@ -22,7 +23,7 @@ import { SecretBox } from './secret-box.service';
   controllers: [AiController, ChatController],
   providers: [
     SecretBox, AiConnectionsService, AiBoardService,
-    AddConnectionHandler, UpdateConnectionHandler, RemoveConnectionHandler, FormatSourceHandler,
+    AddConnectionHandler, UpdateConnectionHandler, RemoveConnectionHandler, FormatSourceHandler, ChartAiHandler,
     SendChatMessageHandler, DecideProposalHandler, ClearChatHandler,
     ListConnectionsHandler, ListModelsHandler, GetChatHandler,
   ],

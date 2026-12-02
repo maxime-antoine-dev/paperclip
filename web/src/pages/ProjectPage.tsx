@@ -17,6 +17,7 @@ import { BoardView } from '../board/Board.tsx';
 import { CapsulePanel, type PanelState } from '../board/CapsulePanel.tsx';
 import { ShareDialog } from '../board/ShareDialog.tsx';
 import { TrashDialog } from '../board/TrashDialog.tsx';
+import { ChartSourcesContext, type ChartSources } from '../charts/ChartThumb.tsx';
 import { INBOX, KINDS, STATUSES, newId, sourceIdsOf, type Capsule, type KindId, type StatusId } from '@paperclip/core/model';
 import { DOCUMENT_ACCEPT } from '@paperclip/core/sources';
 
@@ -87,6 +88,11 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
     for (const s of library.data ?? []) m.set(s.id, s);
     return m;
   }, [projectSources.data, library.data]);
+  // Charts on the cards read their data from your library, or else through the project.
+  const chartSources = useMemo<ChartSources>(() => {
+    const mine = new Set((library.data ?? []).map((s) => s.id));
+    return { sources, via: (id) => (mine.has(id) ? null : { projectId, share }) };
+  }, [sources, library.data, projectId, share]);
 
   useEffect(() => {
     sync.onNotice = (m) => toast(m);
@@ -222,7 +228,7 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
   }
 
   return (
-    <>
+    <ChartSourcesContext.Provider value={chartSources}>
       <AppHeader actions={project.role === 'owner' && (
         <Button size="sm" onClick={() => setDialog('share')}><Share2 size={15} /> <span className="hide-sm">Share</span></Button>
       )}>
@@ -355,7 +361,7 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
           <Button variant="danger-solid" onClick={remove}>{project.role === 'owner' ? 'Delete' : 'Leave'}</Button>
         </div>
       </Dialog>
-    </>
+    </ChartSourcesContext.Provider>
   );
 }
 

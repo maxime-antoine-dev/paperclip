@@ -1,6 +1,6 @@
 // AI (lot 3): your connections to AI providers, the chat in a project and its proposals,
-// formatting a source, and the AI apps connected over MCP. Needs a connection: nothing
-// here works offline, and nothing is kept on the device.
+// formatting a source, chart help (lot 8), and the AI apps connected over MCP. Needs a
+// connection: nothing here works offline, and nothing is kept on the device.
 
 import { useQuery } from '@tanstack/react-query';
 import type { AiProviderId } from '@paperclip/core/ai';
@@ -14,6 +14,7 @@ export type Proposal = Schemas['ProposalDto'];
 export type Chat = Schemas['ChatDto'];
 export type FormattedSource = Schemas['FormattedSourceDto'];
 export type ConnectedApps = Schemas['ConnectedAppsDto'];
+export type ChartIdea = Schemas['ChartIdeaDto'];
 
 export function useAiSettings(enabled = true) {
   return useQuery({ queryKey: keys.aiSettings, enabled, queryFn: () => unwrap(client.GET('/api/ai/connections')) });
@@ -54,6 +55,14 @@ export function useModels(cid: string | null, enabled: boolean) {
 /** Citation fields for a pasted reference or one of your sources. Nothing is saved. */
 export function formatSource(body: { text: string } | { sourceId: string }) {
   return unwrap(client.POST('/api/ai/format-source', { body }));
+}
+
+/**
+ * Charts from your AI (lot 8): "suggest" some for the data, or "change" one as asked in
+ * words. It is sent the summary of the data (core summarizeTable), never the file.
+ */
+export function chartAi(body: Schemas['ChartAiDto']) {
+  return unwrap(client.POST('/api/ai/chart', { body }));
 }
 
 export function useChat(projectId: string, enabled: boolean) {

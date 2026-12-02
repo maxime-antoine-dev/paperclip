@@ -9,11 +9,11 @@
 | 5 | Working together: friends and their source libraries, comments, presence, activity, ownership transfer | Proposed |
 | 6 | Everyday comfort: undo, views, tags, languages | Proposed |
 | 7 | The public server: free, no billing; deployment on the owner's server, quotas and abuse limits, email, terms, admin, CSP, monitoring, backups | Proposed |
-| 8 | Data and charts: graph capsules from CSV or JSON, table steps, a graph maker with kinds that fit the data, columns to roles, colours, interactive charts, AI chart help | Proposed |
+| 8 | Data and charts: graph capsules from CSV or JSON, table steps, a graph maker with kinds that fit the data, columns to roles, colours, interactive charts, AI chart help | **Done**, not yet deployed anywhere |
 | 9 | Publishing online: a public link to a finished piece, with interactive charts, as a snapshot you republish, safe to show strangers | Proposed |
 | 10 | An API and a web app, on CQRS: a NestJS API with commands and queries, TypeORM on SQLite, OpenAPI, and the React app typed from it; a refactor with no change for users | **Done**, not yet deployed anywhere |
 
-Now: lot 8. Then lot 4 and lot 9. Decisions so far are listed
+Now: lot 4. Then lot 9. Decisions so far are listed
 in [docs/brainstorm.md](docs/brainstorm.md#decided).
 
 The scope of each proposed lot is in [docs/brainstorm.md](docs/brainstorm.md).
@@ -52,6 +52,140 @@ follow-up list below, not into the diff.
 
 **Leaves room for:** a ChatGPT connection kind; a job queue in SQLite for long runs (a chat
 answer runs inside its request); MCP tools that later lots add (charts, lot 8).
+
+## Lot 8: the boundary
+
+Fixed before any code was written. Scope that shows up during the lot goes on the
+follow-up list below, not into the diff.
+
+**In:**
+
+- **A dataset is a library source.** Its document is a CSV, TSV or JSON file (JSON and TSV
+  become accepted document types). In the graph maker, upload one, pick one from the
+  library, or paste a table copied from a spreadsheet (saved as the CSV document of a new
+  source of kind *statistics and datasets*). The capsule cites the dataset (`sourceId`), so
+  its caption cites it, and people in the project read the data the way they open a cited
+  document today. The board holds only the chart's settings.
+- **Reading the data** (`core/src/data.ts`, locale-free): the separator, quotes, the header
+  row, the decimal mark and thousands separators, the encoding (UTF-8 or Windows-1252), and
+  each column's type (number, date, category, text), all guessed, shown and correctable.
+  JSON: a list of records, `{columns, rows}`, an object of lists, a list picked inside the
+  file; nested fields flatten to `a.b`.
+- **Table steps** (`core/src/steps.ts`), stored with the chart and re-run every time: hide,
+  rename and retype columns, filter, sort, keep the top N, replace a value, group and
+  summarise, wide to long and back, and a computed column in a small formula language of
+  paperclip's own.
+- **The chart format** (`core/src/charts.ts`): a versioned object on a capsule (`chart`),
+  checked wherever it enters (a change, an import, an AI) and changed by `updateCapsule`, so
+  it syncs, works offline and has history. The kinds the columns allow, with the reason
+  for the others; columns to roles; how rows on one point combine; titles, number format
+  (by language), axis range, log scale, legend, sort; colours per series or per value,
+  highlight, warnings for colours too close or labels hard to read. Bars start at zero.
+- **Drawing**: ECharts, loaded only when a chart is on screen. One function in core turns a
+  chart and its table into ECharts' options, so the server can draw the same chart later.
+  In the capsule panel: tooltips, legend switches, zoom on a time axis, "See the data", and
+  downloads (PNG, SVG, the data as CSV). On the board, a small still picture of the chart,
+  drawn when the card comes into view. Chart colours are tokens (`--chart-*`), light and
+  dark, from a palette made for colour blindness.
+- **The graph maker**: a dialog from the capsule panel of a capsule of kind *Own graph or
+  table* or *Graph or data by others*, with the data, its steps, the kind, the roles, the
+  colours and the settings beside a preview that redraws on every change.
+- **AI chart help**, on the person's AI from lot 3: **Suggest charts** (two or three that
+  suit the data, each with a reason) and **Change it in words** (a before and after to
+  accept), sending the column summary and a sample, never the whole file.
+- **Limits** in `LIMITS`: rows, columns, the chart's size, and points drawn (past them, a
+  chart samples and says so). CSV and JSON documents download with `nosniff`, and labels
+  are escaped in tooltips.
+
+**Leaves room for:** lot 4 (a chart block in redact mode, and charts in Word and PDF
+exports, drawn on the server from the same options); lot 9 (published charts drawn from
+the chart format only); later versions of a dataset (charts match columns by name).
+
+## Lot 8: what was verified
+
+- `npm run check` passes: type-check, lint, 188 tests (57 new), the production build, and
+  the OpenAPI file and web types are current.
+- **Reading data** (`core/test/data.test.ts`, 15 tests): numbers as people write them
+  (thousands separators, decimal commas, currencies, percent, parentheses), dates day or
+  month first into ISO, a French export (semicolons, decimal commas, day-first dates)
+  guessed whole, quotes and line breaks in cells, a tab-separated paste, a header row of
+  years, cells that do not read left empty and counted, the person's settings over the
+  guesses, unique column names, the JSON shapes and a list picked by path, Windows-1252
+  and the BOM, CSV out, and the summary an AI is sent, long text cut short in it.
+- **Steps** (`core/test/steps.test.ts`, 13 tests): each step, wide to long (years read as
+  numbers) and back, a share of the total and a change from the row before, a step whose
+  column is gone skipped and reported while the others run, the formula language's
+  precedence, gaps and errors, and steps refused before they are stored; names that steps
+  make cleaned like a file's (one line, at most 120 characters), a rename or a computed
+  column with no name skipped, and a share of a 20,000-row column computed in one pass.
+- **Charts** (`core/test/charts.test.ts`, 23 tests): `cleanChart` fills defaults, drops
+  what it does not know, refuses an unknown kind, a broken step and a chart over 20 KB;
+  the kinds a table allows and why not; roles guessed (years on x, measures on y, a line
+  per category of long data); numbers and dates per language; colour contrast and
+  colours too close; drawing each kind, with escaped tooltips, highlight greys, sampling
+  past 5,000 points, whole ticks for years, still pictures spanning the data, and fonts
+  safe inside an SVG attribute; dates read in UTC, series coloured as the swatches list
+  them, no log scale on bars, a table chart cut at 500 rows with a note, and a rename
+  taking the roles along.
+- **A chart on a capsule** (`core/test/ops.test.ts`, 4 tests, and one in
+  `importer.test.ts`): stored complete by `addCapsule`; set, changed and removed by
+  `updateCapsule` with a history line, the same settings changing nothing; the same op
+  replaying to the same board; a chart that cannot be stored refused with the board left
+  as it was; an import keeping a valid chart and dropping a broken one with a warning.
+- **Chart help** (`api/test/ai.test.ts`, against a fake provider): suggestions keep only
+  the charts that read, the AI is sent the column summary and rows (not a file); a change
+  keeps the chart's read settings; no usable chart answers `AI_BAD_REQUEST`; a change with
+  nothing asked, or a summary without columns, is refused.
+- **In a browser** (headless Chrome against `npm run dev`, a fresh data folder):
+  - a figure capsule offers **Make a chart**; a French table pasted in becomes a library
+    source of kind *statistics*, read with its guesses shown (semicolons, decimal comma);
+  - ECharts loads only when the first chart is shown, from its own chunk (224 KB gzipped
+    in the production build);
+  - wide to long, then **Line**, picks year on x, the value on y and a line per country;
+    percent, French number format and a highlight show in the preview;
+  - saved, the capsule holds the chart and cites the data, with a history line; the panel
+    draws it interactively; **See the data** shows the 16 rows after the step; PNG, SVG and
+    CSV download as files, the pictures with title and source line, the SVG valid XML;
+  - the card shows a still picture, drawn again after a reload and when the theme
+    changes from light to dark;
+  - a share-link visitor sees the picture and the chart, read through the project, and is
+    offered no editing;
+  - a file of 49,995 rows uploads, reads and draws in about 0.3 s, sampled one point in
+    ten with a note; a change to it redraws in under 0.1 s;
+  - a rename step typed key by key keeps the chart on the renamed column, and removing
+    the step gives the old name back;
+  - the graph maker fits a phone's width without sideways scrolling;
+  - with a local model (Ollama, qwen2.5 14B), **Suggest charts** returned three ideas,
+    which the maker fitted to the table (it left out a broken step and picked columns
+    again, and said so); **Show it** previewed one beside a way back, and **Use this** took
+    it; **Change it** returned a changed chart shown before use.
+- Three bugs the browser found and core now covers with tests: years became the measure
+  of a chart, a year axis showed "2019.5", and a card's picture drew every year at one
+  point. A fourth, an SVG download that was not valid XML (and so no PNG), came from the
+  quotes in the font names.
+- The lot's code review found fourteen more, fixed with tests: dates drawn in the
+  browser's time zone (2016 drawn as 2015 west of Greenwich), a share-of-total formula
+  that took 3 s at 8,000 rows, a table chart with no row limit, a rename that lost the
+  chart's roles at each key typed and could empty a column name, a card's picture that
+  could be dragged off the card, step-made names longer than a file's, long text sent
+  whole to the AI, a log scale and a "rows on one point" setting acting while hidden,
+  automatic colours that did not match the swatches, an AI preview kept after picking
+  other data, new steps offered the file's columns instead of the last step's, and the
+  graph maker fetching a document that is not a table.
+
+## Lot 8: what was not verified
+
+- **Chart help with Claude, OpenAI or OpenRouter.** Only the fake provider and a local
+  14B model were used. The local model's answers often needed fitting, and its changes in
+  words were poor; better models were not tried.
+- **Touch**: zoom and tooltips on a real phone or tablet. Only the phone-width layout was
+  checked, in a desktop browser.
+- **Other browsers**: Chrome only, not Safari or Firefox (the card pictures are SVG data
+  URLs, the PNG is drawn through a canvas).
+- **Screen readers**: the chart has a label and ECharts' description is on, but no screen
+  reader was used. **See the data** is the accessible way to the numbers.
+- **Real files from Excel and statistics offices** beyond the test fixtures (Windows-1252,
+  odd header rows, notes under the table).
 
 ## Lot 3: what was verified
 
@@ -342,6 +476,42 @@ Known gaps. Each one is a decision, not an oversight.
   come with the next lot that touches the settings page.
 - **Two "Sign in" buttons for anonymous viewers of a shared link**, one in the header and
   one in the banner. This is cosmetic, and left for the design pass.
+
+## Follow-ups (out of lot 8)
+
+Known gaps. Each one is a decision, not an oversight.
+
+- **Notes on a chart** (a line at a value, a label on a point, a shaded period). The
+  brainstorm's cut puts them after the graph maker and AI help.
+- **Versions of a dataset** (upload next year's figures and keep last year's). Not in the
+  lot's row; a source holds one document. Charts already match columns by name, so a
+  replaced file keeps the settings whose columns still exist.
+- **Typing a small table by hand.** Pasting a table covers the six numbers from a PDF
+  report; a grid editor is a project of its own.
+- **AI that cleans the table, describes a chart or checks it**, and charts from the chat or
+  an AI app (which would need a tool to read a dataset). Suggesting and changing a chart in
+  the graph maker come first, to see how good the answers are.
+- **The piece's language for numbers.** Projects have no language until lot 6; a chart
+  has its own setting until then.
+- **Charts offline.** A chart's data is fetched when it is shown and kept for the session
+  only, so a chart whose data was not loaded since the page opened does not draw offline.
+  Keeping datasets on the device needs a size budget first.
+- **Downloads in the light theme.** A picture downloads in the theme on screen, so a
+  download made in the dark theme is dark. Choosing the theme of a download is a small
+  setting, left until someone asks.
+- **A chart straight from the board.** **Make a chart** is on a capsule of a figure kind,
+  or one citing a table; a new capsule is made first. A board-level button can come with
+  lot 4's blocks.
+- **Changing the cited source of a capsule with a chart** in the capsule form breaks the
+  chart (it then says the cited source is not a table). The form does not warn yet.
+- **Excel files, maps, joining two datasets, live data from a URL** (from the
+  brainstorm): a large library for `.xlsx`, shapes with their own licences, twice the
+  work for the steps, and a server fetching addresses people choose. Each only if asked.
+- **Two y axes**: left out on purpose; they make almost any two lines look related.
+- **Steps after a rename keep the old name.** Renaming a column takes the chart's roles to
+  the new name, but a later step that names the column (a filter, a group) is not changed
+  and is then skipped, saying the column is gone. Renaming through the steps below it is
+  a rewrite of the step list, worth it only if people rename mid-list.
 
 ## Follow-ups (out of lot 3)
 

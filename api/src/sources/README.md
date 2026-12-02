@@ -72,7 +72,7 @@ A document is stored on disk at `DATA_DIR/sources/<owner id>/<source id>`.
   that the identical file (same SHA-256), comes back instead of a copy. Without it, every
   add makes a new source. ([`commands/add-source/add-source.handler.ts`](commands/add-source/add-source.handler.ts))
 - **Documents.** Only core's `DOCUMENT_TYPES` (PDF, images, Word, OpenDocument, RTF, EPUB,
-  text, Markdown, CSV, spreadsheets, audio), by declared type, or by extension when the
+  text, Markdown, CSV, TSV and JSON, spreadsheets, audio), by declared type, or by extension when the
   browser only says `octet-stream`. HTML and SVG are refused: they can carry scripts. Over
   `MAX_DOCUMENT_MB` (30), a document is refused before its body is read. A download
   carries the file's hash as `ETag` (`private, no-cache`, 304 when current), and PDFs,
@@ -85,10 +85,14 @@ A document is stored on disk at `DATA_DIR/sources/<owner id>/<source id>`.
   run one after the other (a queue in memory: one API process owns `DATA_DIR`). Deleting a source removes
   the row, then the document. Path segments must match `^[\w-]+$`.
 - **Deleting a source** leaves the capsules that cited it with a dangling `sourceId`.
+- **A dataset is a source** (lot 8): a CSV, TSV or JSON document, usually of kind
+  `statistics`. A chart on a capsule reads the source the capsule cites, in the browser,
+  through these same download routes. Nothing here parses the file.
 
 ## Lot notes
 
 - The whole module is lot 2. Capsules saved before lot 2 have no `sourceId` or `locator`.
+- Lot 8 added TSV and JSON to the document types; nothing else changed here.
 - `visibility` (**Hide from friends**) is stored now and read by no route until lot 5.
   `kindUnsure` marks weak guesses for lot 3's AI to settle.
 - The web app uses every route: the library page, the source picker in the capsule form,

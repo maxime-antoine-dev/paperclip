@@ -2,17 +2,21 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
-import { ImagePlus, X } from 'lucide-react';
+import { ChartColumn, ImagePlus, X } from 'lucide-react';
 import { KINDS, STATUSES, newId, type Board, type Capsule, type CapsuleFields } from '@paperclip/core/model';
 import type { Op } from '@paperclip/core/ops';
 import { client, unwrap, formBody, errorText } from '../server/client.ts';
 import { imageUrl } from '../lib/sync.ts';
 import { when } from '../lib/format.ts';
-import { Button, Field, IconButton, KindBadge, StatusSwatch, useToast } from '../components/ui.tsx';
+import { Button, Field, IconButton, KindBadge, Spinner, StatusSwatch, useToast } from '../components/ui.tsx';
 import type { LibrarySource } from '@paperclip/core/sources';
 import { documentUrl, type AnySource } from '../server/library.ts';
 import { DocumentLink, SourceKindTag, SourceLine, isImageFile } from '../library/SourceBits.tsx';
 import { SourcePicker } from '../library/SourcePicker.tsx';
+import type { Chart } from '@paperclip/core/charts';
+import { ChartFigure, sourceCaption, sourceLabel } from '../charts/ChartView.tsx';
+import { GraphMaker } from '../charts/GraphMaker.tsx';
+import { isDataSource, useDocumentBytes, usePrepared, type Via } from '../charts/dataset.ts';
 
 export type PanelState = null | { mode: 'view' | 'edit'; id: string } | { mode: 'add'; topic: string };
 
@@ -62,9 +66,13 @@ export function CapsulePanel(props: Props) {
   );
 }
 
-function View({ c, board, projectId, share, canEdit, dispatch, setState, sources, library }: Props & { c: Capsule }) {
+function View({ c, board, projectId, share, canEdit, dispatch, setState, sources, library, signedIn }: Props & { c: Capsule }) {
   const toast = useToast();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [making, setMaking] = useState(false);
+  const cited = c.sourceId ? sources.get(c.sourceId) : undefined;
+  const via: Via = library.some((s) => s.id === c.sourceId) ? null : { projectId, share };
+  const canChart = !c.chart && canEdit && (c.type === 'figure' || c.type === 'external' || isDataSource(cited));
   const [uploading, setUploading] = useState(false);
   const kind = KINDS.find((k) => k.id === c.type);
   const status = STATUSES.find((s) => s.id === c.status);
@@ -152,6 +160,19 @@ function View({ c, board, projectId, share, canEdit, dispatch, setState, sources
         ))}
         {c.detail ? <p className="detail">{c.detail}</p> : <p className="panel__meta">No detail yet.</p>}
       </section>
+
+      {c.chart && <CapsuleChart chart={c.chart} source={cited} via={via} canEdit={canEdit} onEdit={() => setMaking(true)} />}
+      {canChart && (
+        <section>
+          <h3>Chart</h3>
+          <p className="panel__meta">Draw it from a table: a CSV, TSV or JSON file, or a table you paste.</p>
+          <div className="row"><Button onClick={() => setMaking(true)}><ChartColumn size={15} /> Make a chart</Button></div>
+        </section>
+      )}
+      {canEdit && making && (
+        <GraphMaker open onClose={() => setMaking(false)} capsule={c} projectId={projectId} share={share} dispatch={dispatch}
+          sources={sources} library={library} signedIn={signedIn} />
+      )}
 
       {c.sourceId && (
         <CitedSource id={c.sourceId} locator={c.locator ?? ''} sources={sources} mine={library.some((s) => s.id === c.sourceId)}
@@ -325,6 +346,31 @@ function Form({ c, state, board, projectId, dispatch, setState, sources, library
 function pick(c: Capsule): CapsuleFields {
   const { title, type, status, detail, source, link, ref, image, next, check, optional, aiRequest } = c;
   return { title, type, status, detail, source, link, ref, image, next, check, optional, aiRequest, sourceId: c.sourceId ?? '', locator: c.locator ?? '' };
+}
+
+/** A capsule's chart, drawn from the source it cites. */
+function CapsuleChart({ chart, source, via, canEdit, onEdit }: { chart: Chart; source: AnySource | undefined; via: Via; canEdit: boolean; onEdit: () => void }) {
+  const bytes = useDocumentBytes(isDataSource(source) ? source : null, via);
+  const prepared = usePrepared(bytes.data, source?.file, chart.read, chart.steps);
+  let body;
+  if (!source) body = <p className="panel__meta">Its data is a source that was deleted, or that is still loading.</p>;
+  else if (!isDataSource(source)) body = <p className="panel__meta">It reads the source the capsule cites, which is not a table.{canEdit ? ' Edit the chart to pick its data.' : ''}</p>;
+  else if (bytes.isError) body = <p className="form-error" role="alert">{errorText(bytes.error)}</p>;
+  else if (!prepared) body = <p className="panel__meta"><Spinner label="Loading the data" /></p>;
+  else if (!prepared.ok) body = <p className="form-error" role="alert">{prepared.error}</p>;
+  else {
+    body = (
+      <ChartFigure chart={chart} table={prepared.table} caption={sourceCaption(chart, sourceLabel(source))}
+        notes={prepared.problems.map((p) => `Step ${p.step + 1} was skipped: ${p.message}`)} />
+    );
+  }
+  return (
+    <section>
+      <h3>Chart</h3>
+      {body}
+      {canEdit && <div className="row"><Button size="sm" onClick={onEdit}>Edit the chart</Button></div>}
+    </section>
+  );
 }
 
 /** The library source a capsule cites, as the people in the project see it. */

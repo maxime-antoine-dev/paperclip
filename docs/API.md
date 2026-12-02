@@ -50,7 +50,7 @@ everything thrown into this shape. An unexpected error is logged on the server a
 |---|---|---|
 | `INVALID_JSON` | 400 | The body is not valid JSON. |
 | `INVALID_REQUEST` | 400 | A field is missing or wrong (the first problem is named), the body is not a JSON object, or the request makes no sense (the owner leaving their own project). |
-| `INVALID_CHANGE` | 400 | A board operation was refused by core (`OpError`): unknown capsule, bad field, a limit reached. |
+| `INVALID_CHANGE` | 400 | A board operation was refused by core (`OpError`): unknown capsule, bad field, a chart that cannot be stored, a limit reached. |
 | `INVALID_SOURCE` | 400 | A source was refused (`SourceError`), or it has neither a title nor a link. |
 | `INVALID_IMPORT` | 400 | An import file or import request was refused (`ImportError`). Nothing was imported. |
 | `SIGN_IN_REQUIRED` | 401 | The route needs an account. |
@@ -74,7 +74,7 @@ everything thrown into this shape. An unexpected error is logged on the server a
 | `RATE_LIMITED` | 429 | Too many invitations sent in the last hour (40 per person). |
 | `AI_RATE_LIMITED` | 429 | The AI provider says the key is over its rate or spending limit. |
 | `SERVER_ERROR` | 500 | Something unexpected went wrong. |
-| `AI_BAD_REQUEST` | 502 | The AI provider refused the request (a model the key cannot use, an answer it declined). |
+| `AI_BAD_REQUEST` | 502 | The AI provider refused the request (a model the key cannot use, an answer it declined), or its answer could not be used (no chart that reads, for `POST /api/ai/chart`). |
 | `AI_UNAVAILABLE` | 502 | The AI provider could not be reached, answered with an error, or did not answer in time. |
 
 Better Auth's own routes (below) answer with Better Auth's error shape,

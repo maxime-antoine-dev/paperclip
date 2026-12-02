@@ -60,3 +60,18 @@ describe('importBoard', () => {
     expect(warnings).toEqual([]);
   });
 });
+
+describe('charts in a board file (lot 8)', () => {
+  it('keeps a chart that reads, and leaves out a broken one with a warning', () => {
+    const file = {
+      topics: [], capsules: [
+        { id: 'c-a', title: 'A', type: 'figure', status: 'new', topic: 'inbox', chart: { kind: 'bar', x: 'c', y: ['v'] } },
+        { id: 'c-b', title: 'B', type: 'figure', status: 'new', topic: 'inbox', chart: { kind: 'radar' } },
+      ],
+    };
+    const r = importBoard(file, me, NOW);
+    expect(r.board.capsules[0].chart).toMatchObject({ kind: 'bar', y: ['v'] });
+    expect(r.board.capsules[1]).not.toHaveProperty('chart');
+    expect(r.warnings.join(' ')).toContain('its chart could not be read');
+  });
+});

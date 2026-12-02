@@ -50,6 +50,16 @@ version or run your own.
   then read your boards, search your library, add sources, create projects and change
   boards, credited by name. Settings lists the connected apps and disconnects them. Needs
   the server on HTTPS.
+- **Charts from your data**: on a capsule, **Make a chart** from a CSV, TSV or JSON file,
+  or a table pasted from a spreadsheet; the file joins your library and the capsule cites
+  it. paperclip shows how it read the file (separator, decimal comma, dates, header) and
+  lets you correct it, then shape the table in steps (filter, sort, group, wide to long, a
+  computed column) without ever changing the file. Pick a kind (each says what it is good
+  for, or why your columns do not allow it), the columns for each role, titles, number
+  format by language, colours (with warnings for colours too close) and a highlight. The
+  chart is interactive in the capsule, a small picture on the card, and downloads as PNG,
+  SVG or CSV. Your AI can suggest charts or change one as you ask; it sees a summary of
+  the data, never the file.
 - **Install**: a Progressive Web App. Use "Install" in the browser, or "Add to Home
   Screen" on iPhone and iPad.
 - **Export**: any project downloads as JSON, with the sources it cites, and imports back.
@@ -168,15 +178,16 @@ One repository with three npm workspaces:
   client acts on are listed in [docs/API.md](docs/API.md).
 - **`web/`**: React, React Router and Vite, installable through `vite-plugin-pwa`. It calls
   the API through a client typed from the OpenAPI file, with TanStack Query outside the
-  board.
-- **`core/`**: the board model, its operations and the source library rules, with no I/O.
-  They run in the API and in the browser. The API holds the truth, and every change to a
+  board. Charts are drawn with [Apache ECharts](https://echarts.apache.org), loaded only
+  when a chart is shown.
+- **`core/`**: the board model, its operations, the source library rules, and reading
+  data and drawing charts, with no I/O. They run in the API and in the browser. The API holds the truth, and every change to a
   board is an operation in a log that clients replay.
 
 ```
 api/    the API: one folder per module (projects, board, sharing, sources, ...)
 web/    the web app: pages, board, components, sync client, styles
-core/   board model, operations, importer, sources (API and browser)
+core/   board model, operations, importer, sources, data and charts (API and browser)
 docs/   architecture, API errors, brainstorm
 ```
 

@@ -2,6 +2,7 @@
 // the original local board app (fields `repo`, `review`, `origin: "you" | "claude"`).
 // Every field is rebuilt and checked: an imported file is untrusted input.
 
+import { cleanChart, type Chart } from './charts.ts';
 import {
   INBOX, LIMITS, ID_RE, KIND_IDS, SOURCE_ID_RE, STATUS_IDS, byOrder, newId,
   type Actor, type Board, type Capsule, type HistoryEntry, type Topic, type TrashedCapsule, type KindId, type StatusId,
@@ -74,6 +75,11 @@ export function importBoard(raw: unknown, importer: Actor, now: string): ImportR
     // server's: the caller maps them to the importer's library with remapSources().
     const sourceId = typeof c.sourceId === 'string' && SOURCE_ID_RE.test(c.sourceId) ? c.sourceId : '';
     const locator = text('locator', c.locator, where);
+    // Charts (lot 8) are checked like any change; one that does not read is dropped, not the capsule.
+    let chart: Chart | null = null;
+    if (c.chart != null) {
+      try { chart = cleanChart(c.chart); } catch (e) { warn(`${where}: its chart could not be read (${e instanceof Error ? e.message : 'unknown'}), so it was left out.`); }
+    }
     return {
       id, title, type, status,
       topic: topicIds.get(c.topic) ?? INBOX,
@@ -89,6 +95,7 @@ export function importBoard(raw: unknown, importer: Actor, now: string): ImportR
       aiRequest: review === 'waiting' || review === 'done' ? review : null,
       ...(sourceId ? { sourceId } : {}),
       ...(locator ? { locator } : {}),
+      ...(chart ? { chart } : {}),
       origin: actor(c.origin),
       createdAt: iso(c.createdAt),
       updatedAt: iso(c.updatedAt),

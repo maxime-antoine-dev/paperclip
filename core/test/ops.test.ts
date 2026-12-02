@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyOp, normalizeOp, OpError, type Op } from '../src/ops.ts';
 import { emptyBoard, INBOX, type Actor, type Board } from '../src/model.ts';
+import type { Chart } from '../src/charts.ts';
 
 const me: Actor = { kind: 'user', id: 'u1', name: 'Me' };
 let clock = 0;
@@ -114,5 +115,38 @@ describe('normalizeOp', () => {
     expect(() => normalizeOp({ op: 'dropTable' })).toThrow(/Unknown change/);
     expect(() => normalizeOp({ op: 'moveCapsule', id: '../x', topic: INBOX })).toThrow(/not valid/);
     expect(() => normalizeOp('x')).toThrow(OpError);
+  });
+});
+
+describe('a chart on a capsule (lot 8)', () => {
+  const chart = (c: Record<string, unknown>) => c as unknown as Chart;
+  const fig = run(emptyBoard(), { op: 'addCapsule', capsule: { id: 'c-fig', title: 'Rates', type: 'figure', chart: chart({ kind: 'bar', x: 'c', y: ['v'] }) } });
+
+  it('is stored complete when a capsule is added with one, and absent otherwise', () => {
+    expect(fig.capsules[0].chart).toMatchObject({ v: 1, kind: 'bar', x: 'c', y: ['v'], combine: 'sum', steps: [] });
+    expect(run(emptyBoard(), add('c-a', 'A')).capsules[0]).not.toHaveProperty('chart');
+  });
+
+  it('is set, changed and removed by updateCapsule, with history; the same settings change nothing', () => {
+    const set = run(fig, { op: 'updateCapsule', id: 'c-fig', patch: { chart: chart({ kind: 'line', x: 'date', y: ['rate'] }) } });
+    const c = set.capsules[0];
+    expect(c.chart).toMatchObject({ v: 1, kind: 'line', y: ['rate'] });
+    expect(c.history.at(-1)!.note).toBe('Edited chart');
+    expect(applyOp(set, { op: 'updateCapsule', id: 'c-fig', patch: { chart: c.chart } }, ctx())).toBe(set);
+    const removed = run(set, { op: 'updateCapsule', id: 'c-fig', patch: { chart: null } });
+    expect(removed.capsules[0]).not.toHaveProperty('chart');
+    expect(removed.capsules[0].history.at(-1)!.note).toBe('Edited chart');
+  });
+
+  it('replays to the same board, so browsers and the API agree', () => {
+    const op: Op = { op: 'updateCapsule', id: 'c-fig', patch: { chart: chart({ kind: 'line', x: 'date', y: ['rate'], steps: [{ do: 'top', n: 5 }] }) } };
+    const at = { at: '2026-12-02T10:00:00.000Z', by: me };
+    expect(applyOp(fig, op, at)).toEqual(applyOp(fig, op, at));
+  });
+
+  it('refuses a chart that cannot be stored, and leaves the board as it was', () => {
+    expect(() => run(fig, { op: 'updateCapsule', id: 'c-fig', patch: { chart: chart({ kind: 'radar' }) } })).toThrow(/The chart:/);
+    expect(() => run(fig, { op: 'updateCapsule', id: 'c-fig', patch: { chart: chart({ kind: 'bar', steps: [{ do: 'drop' }] }) } })).toThrow(OpError);
+    expect(fig.capsules[0].chart?.kind).toBe('bar');
   });
 });

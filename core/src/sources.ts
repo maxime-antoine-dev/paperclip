@@ -424,6 +424,8 @@ export const DOCUMENT_TYPES: Record<string, { label: string; ext: string[]; inli
   'text/plain': { label: 'Text file', ext: ['txt'], inline: false },
   'text/markdown': { label: 'Markdown file', ext: ['md', 'markdown'], inline: false },
   'text/csv': { label: 'CSV table', ext: ['csv'], inline: false },
+  'text/tab-separated-values': { label: 'TSV table', ext: ['tsv', 'tab'], inline: false },
+  'application/json': { label: 'JSON data', ext: ['json'], inline: false },
   'application/vnd.ms-excel': { label: 'Excel sheet', ext: ['xls'], inline: false },
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': { label: 'Excel sheet', ext: ['xlsx'], inline: false },
   'application/vnd.oasis.opendocument.spreadsheet': { label: 'OpenDocument sheet', ext: ['ods'], inline: false },

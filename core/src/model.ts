@@ -2,6 +2,8 @@
 // material each: a quote, an event, a study, a figure, an idea...). Shared by the browser
 // and the server, which apply every change with the same code (see ops.ts).
 
+import type { Chart } from './charts.ts';
+
 export const KINDS = [
   { id: 'event', label: 'Event', group: 'material' },
   { id: 'quote', label: 'Quote', group: 'material' },
@@ -56,6 +58,12 @@ export type CapsuleFields = {
   sourceId?: string;
   /** Where in that source: a page, a chapter, a timestamp. Absent before lot 2. */
   locator?: string;
+  /**
+   * A chart drawn from the dataset the capsule cites (lot 8): its settings, never a picture
+   * (see charts.ts). Absent on capsules without one, which includes every capsule saved
+   * before lot 8.
+   */
+  chart?: Chart;
 };
 
 export type Capsule = CapsuleFields & {

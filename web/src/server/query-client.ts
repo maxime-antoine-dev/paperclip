@@ -35,6 +35,8 @@ export const keys = {
   aiSettings: ['ai-settings'] as const,
   aiModels: (connection: string) => ['ai-models', connection] as const,
   chat: (projectId: string) => ['chat', projectId] as const,
+  /** The document of a source, as bytes, for a chart (lot 8). Keyed by its version. */
+  dataset: (sourceId: string, version: string) => ['dataset', sourceId, version] as const,
   /** The AI apps connected to your account over MCP. */
   apps: ['apps'] as const,
 };
