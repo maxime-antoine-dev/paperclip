@@ -71,7 +71,10 @@ All in [`auth.ts`](auth.ts) unless named.
   hour per address), sign-in links, password resets and confirmation emails (5 every 15
   minutes), and, once the server sends real email, at most 3 emails an hour to one email
   address per client address asking and 20 in all (`MailLimits`,
-  [`mail-limits.ts`](mail-limits.ts)), all in memory.
+  [`mail-limits.ts`](mail-limits.ts)), all in memory. Since lot 12, AI apps registering
+  themselves (`/oauth2/register`) are held to 30 an hour per address, on top of the OAuth
+  provider's 5 a minute, which a script could keep up all day; an app known by its
+  metadata document (cimd) does not register.
 - `APP_URL` is the only trusted origin, on top of the same-origin check in
   [common](../common/README.md).
 - Better Auth has its own connection to the database file, with foreign keys on, closed

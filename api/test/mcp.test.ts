@@ -143,3 +143,43 @@ describe('MCP connector', () => {
     expect(again.status).toBe(400);
   });
 });
+
+describe('MCP connector on a server with terms (lot 12)', () => {
+  /** Registers an app and walks Ann through sign-in and consent: answers the app's token. */
+  async function tokenFor(t: Awaited<ReturnType<typeof setup>>, cookie: string): Promise<string> {
+    const reg = await t.request('/api/auth/oauth2/register', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ client_name: 'Test AI', redirect_uris: [REDIRECT], token_endpoint_auth_method: 'none', grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'] }),
+    });
+    const clientId = ((await reg.json()) as { client_id: string }).client_id;
+    const verifier = crypto.randomBytes(32).toString('base64url');
+    const q = new URLSearchParams({
+      response_type: 'code', client_id: clientId, redirect_uri: REDIRECT, scope: 'openid profile email offline_access', state: 's1',
+      code_challenge: crypto.createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256', resource: RESOURCE,
+    });
+    const asked = await t.request(`/api/auth/oauth2/authorize?${q}`, { redirect: 'manual', headers: { cookie } });
+    const consent = new URL(asked.headers.get('location') ?? ((await asked.json()) as { url: string }).url, APP);
+    const agreed = await t.call('POST', '/api/auth/oauth2/consent', { cookie, body: { accept: true, oauth_query: consent.search.slice(1) } });
+    const tok = await t.request('/api/auth/oauth2/token', {
+      method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ grant_type: 'authorization_code', code: new URL(agreed.json.url).searchParams.get('code')!, redirect_uri: REDIRECT, client_id: clientId, code_verifier: verifier, resource: RESOURCE }),
+    });
+    return ((await tok.json()) as { access_token: string }).access_token;
+  }
+
+  it('refuses the app until the person accepted the current terms', async () => {
+    const t = await setup({ OPERATOR_NAME: 'Jo Example', OPERATOR_EMAIL: 'jo@example.com' });
+    const ann = (await t.signUp('ann@example.com', 'Ann')).cookie;
+    const token = await tokenFor(t, ann);
+    const call = () => t.request('/api/mcp', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } } }),
+    });
+    const refused = await call();
+    expect(refused.status).toBe(403);
+    expect(((await refused.json()) as { error: { message: string } }).error.message).toMatch(/Accept the terms of use/);
+    expect((await t.call('POST', '/api/me/terms', { cookie: ann, body: { version: '2026-12' } })).status).toBe(200);
+    expect((await call()).status).toBe(200);
+  });
+});

@@ -30,7 +30,8 @@ export class CopyFriendSourceHandler implements ICommandHandler<CopyFriendSource
     if (dup) return { source: sourceOf((await this.library.get(dup.id))!), reused: true };
     const owner = (await this.dataSource.query<{ name: string; email: string }[]>('select name, email from "user" where id = ?', [row.ownerId]))[0];
     const from = owner?.name || owner?.email.split('@')[0] || 'a friend';
-    const source = await this.dataSource.transaction((m) => this.library.create(m, user.id, fields, null, this.library.newId(), from));
+    const source = await this.library.withRoom(user.id, fields, () =>
+      this.dataSource.transaction((m) => this.library.create(m, user.id, fields, null, this.library.newId(), from)));
     return { source, reused: false };
   }
 }

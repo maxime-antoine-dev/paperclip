@@ -555,8 +555,9 @@ function SaveState({ snap }: { snap: SyncSnapshot }) {
   if (snap.save === 'offline') {
     return <span className="sync-state sync-state--offline" title={t('Changes are kept on this device and sent when the connection is back.')}><CloudOff size={14} /> <span className="hide-sm">{t('Offline')}{snap.pending ? ` · ${t('{n} waiting', { n: snap.pending })}` : ''}</span></span>;
   }
+  // Before "saving": changes held back by the server (lot 12) wait with the error showing.
+  if (snap.save === 'error') return <span className="sync-state sync-state--error"><TriangleAlert size={14} /> {t('Not saved')}{snap.pending ? ` · ${t('{n} waiting', { n: snap.pending })}` : ''}</span>;
   if (snap.save === 'saving' || snap.pending) return <span className="sync-state"><Spinner label={t('Saving')} /> <span className="hide-sm">{t('Saving…')}</span></span>;
-  if (snap.save === 'error') return <span className="sync-state sync-state--error"><TriangleAlert size={14} /> {t('Not saved')}</span>;
   return (
     <span className="sync-state sync-state--saved" title={snap.savedAt ? t('Saved {when}', { when: when(snap.savedAt) }) : t('Everything is saved')}>
       <Cloud size={14} /> <span className="hide-sm">{t('Saved')}</span>

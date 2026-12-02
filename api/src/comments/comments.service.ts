@@ -4,6 +4,8 @@ import { DataSource } from 'typeorm';
 import type { Board } from '@paperclip/core/model';
 import { ApiError } from '../common/api-error';
 import type { ProjectEntity } from '../projects/entities/project.entity';
+import { QuotaService } from '../quota/quota.service';
+import { WriteBudget } from '../quota/write-budget.service';
 import type { CommentList, CommentView } from './comments.types';
 import { CommentEntity } from './entities/comment.entity';
 import { CommentsChangedEvent } from './events/comments-changed.event';
@@ -22,7 +24,18 @@ export class CommentsService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly events: EventBus,
+    private readonly quota: QuotaService,
+    private readonly budget: WriteBudget,
   ) {}
+
+  /**
+   * Lot 12: a comment counts for the project's owner, so `write` is refused well over their
+   * quota, and counted against its writer's hour of writing if it succeeds.
+   */
+  async withRoom<T>(project: ProjectEntity, userId: string, body: string, write: () => Promise<T>): Promise<T> {
+    await this.quota.assertRoom(project.ownerId, project.ownerId === userId ? 'yours' : 'project');
+    return this.budget.within(userId, Buffer.byteLength(body), write);
+  }
 
   async list(projectId: string): Promise<CommentList> {
     const rows = await this.dataSource.query<Row[]>(

@@ -4,6 +4,7 @@ import { ApiOkResponse, ApiOperation, ApiProduces, ApiTags } from '@nestjs/swagg
 import type { Response } from 'express';
 import { type FileDownload, sendFile } from '../common/file-download';
 import { Viewer } from '../common/session/session.decorators';
+import { WithoutTerms } from '../common/session/without-terms.decorator';
 import type { Viewer as ViewerType } from '../common/session/session-user';
 import { GetPublishedFileQuery } from './queries/get-published-file/get-published-file.query';
 import { GetPublishedPageQuery } from './queries/get-published-page/get-published-page.query';
@@ -14,6 +15,8 @@ import { GetPublishedPageQuery } from './queries/get-published-page/get-publishe
  */
 @ApiTags('Publishing')
 @Controller('a')
+// Anyone may open it, so also someone who has not accepted the terms yet (lot 12).
+@WithoutTerms()
 export class ReaderController {
   constructor(private readonly queries: QueryBus) {}
 

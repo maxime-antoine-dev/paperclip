@@ -11,8 +11,12 @@ are Better Auth's routes ([auth](../auth/README.md)).
 |---|---|---|---|
 | `GET` | `/api/me` | signed in | `GetMeQuery` |
 | `GET` | `/api/me/storage` | signed in | `GetStorageQuery` (lot 7) |
+| `POST` | `/api/me/storage/purge` | signed in | projects' `PurgeDeletedProjectsCommand` for your deleted projects (lot 12) |
 | `POST` | `/api/me/terms` | signed in | `AcceptTermsCommand` (lot 7) |
 | `GET` | `/api/me/export` | signed in | `ExportAccountQuery` |
+
+Every route here is open before the terms are accepted (`@WithoutTerms()`): reading,
+accepting, exporting and freeing what is yours; see "The terms" below.
 
 ## Commands
 
@@ -31,8 +35,29 @@ are Better Auth's routes ([auth](../auth/README.md)).
 - `GetMeQuery`: the session's user, with `admin` (moderation's `isAdmin`) and
   `termsAccepted` (true when the server asks for no terms, or a `terms_acceptance` row has
   the current version).
+- `HasAcceptedTermsQuery` (lot 12): the same answer for an account id, for the MCP route,
+  which runs outside Nest's guards.
 - `GetStorageQuery` (lot 7): what the account stores, from [quota](../quota/README.md),
-  and its quota.
+  and its quota. Since lot 12 it says how much of it deleted projects hold
+  (`use.deleted`, `use.deletedProjects`).
+
+## The terms (lot 12)
+
+On a server with terms (`OPERATOR_NAME` or `TERMS_URL`), the API enforces them, not only
+the web app's `TermsGate`. `TermsGuard` ([`terms.guard.ts`](terms.guard.ts)), a global
+guard, answers 403 `TERMS_NOT_ACCEPTED` to a signed-in account that has not accepted the
+current version, on every route not marked `@WithoutTerms()`
+([`../common/session/without-terms.decorator.ts`](../common/session/without-terms.decorator.ts)).
+Open before accepting: what the terms screen needs and what reads or removes your own data
+(`/api/me` and its storage, terms, export and purge; the connected AI apps, to see and cut
+them off), `GET /api/config`, the health checks, published pages and reports. Better Auth's routes
+(signing out, deleting the account) are outside Nest and stay open. Visitors who are not
+signed in are left to each route's own rule. AI apps over MCP are refused by
+[mcp.route.ts](../mcp/mcp.route.ts) with the same check.
+
+`TermsService` ([`terms.service.ts`](terms.service.ts)) keeps a yes in memory (the version
+only changes with the settings, at a restart, and an acceptance is never taken back) and
+reads a no again every time, so accepting takes effect at once.
 
 - `ExportAccountQuery`: one JSON file, sent as a download named
   `paperclip-export-<date>.json`. It holds the user, the projects the account owns (not

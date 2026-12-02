@@ -22,6 +22,7 @@ export class DeleteSourceHandler implements ICommandHandler<DeleteSourceCommand,
     // project_source rows go with it (foreign key cascade).
     await this.dataSource.transaction((m) => m.delete(SourceEntity, { id: row.id }));
     await this.documents.remove(row.ownerId, row.id);
+    this.library.freed(row.ownerId);
     this.events.publish(new CitedSourcesChangedEvent(citing));
   }
 }

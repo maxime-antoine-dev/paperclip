@@ -45,6 +45,9 @@ Each publishes `CommentsChangedEvent`; [live-events](../live-events/README.md) s
   visitor on an edit link is a viewer, so commenting always needs an account.
 - **A body** is trimmed, not empty, and at most 4,000 characters (`COMMENT_MAX`). It is
   Markdown, shown with the same renderer as capsule text (no HTML).
+- **It counts** (lot 12): in the project owner's storage, so adding or editing one is
+  refused (413 `QUOTA_EXCEEDED`) once they are more than 110% over their quota, and
+  against its writer's hour of writing (429 `WRITE_LIMIT`, see [quota](../quota/README.md)).
 - **A capsule deleted for good** (emptied from the trash) leaves its comments in the table,
   shown only in the activity, under "Untitled". They go with the project.
 - Comments appear in the project's activity ([activity](../activity/README.md)).

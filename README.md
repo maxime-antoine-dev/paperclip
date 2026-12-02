@@ -194,7 +194,8 @@ Every setting is optional. See [.env.example](.env.example) for details.
 | `PUBLISHING` | on | `off` stops project owners publishing their piece at a public address (`<APP_URL>/a/...`), for anyone with the link or publicly. Publishing for friends, who must sign in to read, works either way. |
 | `TRUST_PROXY` | `false` | Read the visitor's address from `X-Forwarded-For` (only behind a proxy). Docker Compose sets it, since the API sits behind the `web` container. |
 | `REAL_IP_FROM` | `127.0.0.1/32` | Docker only, on the `web` service: the address of your HTTPS proxy, whose `X-Forwarded-For` nginx trusts. |
-| `QUOTA_MB` | `1000` | Storage per account, in MB: images, documents, boards and published pieces. `0` for no limit. |
+| `QUOTA_MB` | `1000` | Storage per account, in MB: images, the source library, boards with their history, comments and AI chats, and published pieces; deleted projects until they are purged. Past 110% of it, changes are refused too. `0` for no limit. |
+| `WRITE_MB_PER_HOUR` | `20` | What one account may write in an hour, in MB: board changes, comments, AI chat questions and source entries (lot 12). Past it the API answers 429 and the app tries again later. `0` for no limit. |
 | `MAX_USERS` | none | Stop sign-ups once the server has this many accounts. Invited people still get in. |
 | `ADMIN_EMAILS` | none | Comma-separated addresses that see the admin page and get reports by email, once confirmed (without SMTP, by signing in once with a sign-in link from the log). |
 | `OPERATOR_NAME`, `OPERATOR_EMAIL` | none | Who runs the server, for the terms and privacy policy. Setting `OPERATOR_NAME` turns on the built-in terms, which everyone accepts before going on. |

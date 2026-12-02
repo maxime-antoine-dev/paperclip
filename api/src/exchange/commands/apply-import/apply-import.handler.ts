@@ -12,6 +12,7 @@ import { BoardChangedEvent } from '../../../board/events/board-changed.event';
 import { ProjectAccessService } from '../../../projects/project-access.service';
 import { ProjectsService, projectTitle } from '../../../projects/projects.service';
 import { QuotaService } from '../../../quota/quota.service';
+import { WriteBudget } from '../../../quota/write-budget.service';
 import { SourceLibraryService } from '../../../sources/source-library.service';
 import { readImportRequest } from '../../import-request';
 import { ApplyImportCommand } from './apply-import.command';
@@ -26,6 +27,7 @@ export class ApplyImportHandler implements ICommandHandler<ApplyImportCommand, I
     private readonly library: SourceLibraryService,
     private readonly events: EventBus,
     private readonly quota: QuotaService,
+    private readonly budget: WriteBudget,
   ) {}
 
   async execute({ user, viewer, body }: ApplyImportCommand): Promise<ImportResult> {
@@ -34,10 +36,15 @@ export class ApplyImportHandler implements ICommandHandler<ApplyImportCommand, I
     const { target } = req;
     const project = target.kind === 'project' ? (await this.access.check(target.projectId, viewer, 'editor')).project : null;
     const newTitle = target.kind === 'new-project' ? projectTitle(target.title) : '';
-    // A new project is something new to store, about the size of what is imported; an import
-    // into a board is an edit.
-    if (target.kind === 'new-project') await this.quota.check(user.id, Buffer.byteLength(JSON.stringify(req)), 'yours');
-    const result = await this.dataSource.transaction(async (m): Promise<ImportResult & { version: number }> => {
+    // Lot 12: sources go to your library and capsules to the board, both refused well over
+    // the quota, and the import counts against your hour of writing.
+    await this.quota.assertRoom(user.id, 'yours');
+    if (project && project.ownerId !== user.id) await this.quota.assertRoom(project.ownerId, 'project');
+    const counted = target.kind === 'new-project' ? await this.quota.read(user.id) : null;
+    const result = await this.budget.within(user.id, Buffer.byteLength(JSON.stringify(req)), () => this.dataSource.transaction(async (m): Promise<ImportResult & { version: number }> => {
+      // A new project is something new to store, about the size of what is imported; an
+      // import into a board is an edit, refused only well over the quota (above).
+      if (counted) await this.quota.check(m, counted, Buffer.byteLength(JSON.stringify(req)), 'yours');
       const ids = new Map<string, string>();
       let sourcesAdded = 0;
       let sourcesReused = 0;
@@ -89,7 +96,7 @@ export class ApplyImportHandler implements ICommandHandler<ApplyImportCommand, I
       const at = nowIso();
       for (const op of ops) board = applyOp(board, normalizeOp(op), { at, by: actor });
       return { ...done, ...added, projectId: (await this.projects.create(m, user.id, newTitle, board)).id };
-    });
+    }));
     if (project && result.version !== project.version) this.events.publish(new BoardChangedEvent(project.id, result.version));
     const { version: _v, ...out } = result;
     return out;

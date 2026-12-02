@@ -3,6 +3,7 @@ import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { OK, OkDto } from '../common/dto/ok.dto';
 import { CurrentUser } from '../common/session/session.decorators';
+import { WithoutTerms } from '../common/session/without-terms.decorator';
 import type { SessionUser } from '../common/session/session-user';
 import { DisconnectAppCommand } from './commands/disconnect-app/disconnect-app.command';
 import { ConnectedAppsDto } from './dto/apps.dto';
@@ -12,6 +13,8 @@ import { ListAppsQuery } from './queries/list-apps/list-apps.query';
 /** The AI apps connected to your account over MCP (lot 3). The connector itself is /api/mcp. */
 @ApiTags('AI')
 @Controller('apps')
+// Seeing and cutting off the apps that act for you stays open before accepting new terms (lot 12).
+@WithoutTerms()
 export class AppsController {
   constructor(
     private readonly commands: CommandBus,

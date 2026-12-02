@@ -95,9 +95,19 @@ describe('the storage quota', () => {
     expect((await t.call('GET', '/api/me/storage', { cookie: bob })).json.use.images).toBeGreaterThan(600 * 1024);
     expect((await upload(t, ann, await project(t, ann, 'Fresh'), 500)).status).toBe(201);
 
-    // A deleted project no longer counts.
+    // Lot 12: a deleted project counts until it is removed for good, which its owner can do now.
     expect((await t.call('DELETE', `/api/projects/${pid}`, { cookie: bob })).status).toBe(200);
-    expect((await t.call('GET', '/api/me/storage', { cookie: bob })).json.use.images).toBe(0);
+    const kept = (await t.call('GET', '/api/me/storage', { cookie: bob })).json.use;
+    expect(kept.images).toBeGreaterThan(600 * 1024);
+    expect(kept).toMatchObject({ deletedProjects: 1 });
+    expect(kept.deleted).toBeGreaterThan(600 * 1024);
+    expect(fs.existsSync(path.join(t.config.dataDir, 'uploads', pid))).toBe(true);
+    // Only your own deleted projects: Ann's purge leaves Bob's alone.
+    expect((await t.call('POST', '/api/me/storage/purge', { cookie: ann })).json).toEqual({ projects: 0 });
+    expect((await t.call('POST', '/api/me/storage/purge', { cookie: bob })).json).toEqual({ projects: 1 });
+    expect((await t.call('GET', '/api/me/storage', { cookie: bob })).json.use).toMatchObject({ images: 0, deleted: 0, deletedProjects: 0 });
+    expect(t.sql('select count(*) from project where id = ?', pid)).toBe(0);
+    expect(fs.existsSync(path.join(t.config.dataDir, 'uploads', pid))).toBe(false);
   });
 
   it('counts an import into a new project, and frees a piece\'s storage when it is unpublished', async () => {
@@ -134,6 +144,115 @@ describe('the storage quota', () => {
     const ann = (await t.signUp('ann@example.com')).cookie;
     expect((await t.call('GET', '/api/me/storage', { cookie: ann })).json.quota).toBeNull();
     expect((await t.call('GET', '/api/config')).json.quota).toBeNull();
+  });
+});
+
+describe('abuse limits (lot 12)', () => {
+  /** A batch of board changes carrying about `kb` kilobytes of text. */
+  const ops = (n: number, kb: number) => Array.from({ length: kb / 10 }, (_, i) => ({
+    id: `o${n}-${i}`, op: { op: 'addCapsule', capsule: { id: `c-${n}-${i}`, title: `Note ${i}`, topic: 'inbox', detail: 'x'.repeat(10_000) } },
+  }));
+
+  it('holds an account to its hour of writing, across the board, comments and sources', async () => {
+    // About 100 KB an hour: the first batch takes about 101 KB of it.
+    const t = await setup({ WRITE_MB_PER_HOUR: '0.1' });
+    const ann = (await t.signUp('ann@example.com', 'Ann')).cookie;
+    const bob = (await t.signUp('bob@example.com', 'Bob')).cookie;
+    const pid = await project(t, ann, 'Notes');
+    const first = await t.call('POST', `/api/projects/${pid}/ops`, { cookie: ann, body: { since: 0, ops: ops(1, 100) } });
+    expect(first.status).toBe(200);
+    const over = await t.call('POST', `/api/projects/${pid}/ops`, { cookie: ann, body: { since: 0, ops: ops(2, 60) } });
+    expect(over.status).toBe(429);
+    expect(over.json.code).toBe('WRITE_LIMIT');
+    expect(Number(over.res.headers.get('retry-after'))).toBeGreaterThan(3000);
+    // Nothing of the refused batch was written.
+    expect(t.sql("select count(*) from op_log where op like '%c-2-%'")).toBe(0);
+    // The same hour covers comments and sources.
+    const comment = await t.call('POST', `/api/projects/${pid}/comments`, { cookie: ann, body: { capsuleId: 'c-1-0', body: 'y'.repeat(4000) } });
+    expect(comment.json.code).toBe('WRITE_LIMIT');
+    const source = await t.call('POST', '/api/sources', { cookie: ann, body: { source: { title: 'A book', note: 'z'.repeat(10_000) } } });
+    expect(source.json.code).toBe('WRITE_LIMIT');
+    // Small writes still fit in what is left, and someone else has their own hour.
+    expect((await t.call('POST', `/api/projects/${pid}/comments`, { cookie: ann, body: { capsuleId: 'c-1-0', body: 'Fine.' } })).status).toBe(201);
+    const theirs = await project(t, bob, 'Theirs');
+    expect((await t.call('POST', `/api/projects/${theirs}/ops`, { cookie: bob, body: { since: 0, ops: ops(3, 60) } })).status).toBe(200);
+  });
+
+  it('refuses changes well over the quota until space is freed, deleted projects included', async () => {
+    const t = await setup({ QUOTA_MB: '1' });
+    const ann = (await t.signUp('ann@example.com', 'Ann')).cookie;
+    const bob = (await t.signUp('bob@example.com', 'Bob')).cookie;
+    const annId = (await t.call('GET', '/api/me', { cookie: ann })).json.user.id;
+    const mine = await project(t, ann, 'Mine');
+    expect((await upload(t, ann, mine, 600)).status).toBe(201);
+    // Bob hands Ann a project with a large image: a transfer is not refused, so Ann ends up
+    // well over her quota (1.2 MB of 1 MB).
+    const given = await project(t, bob, 'Given');
+    expect((await upload(t, bob, given, 600)).status).toBe(201);
+    const invite = await t.call('POST', `/api/projects/${given}/invites`, { cookie: bob, body: { email: 'ann@example.com', role: 'editor' } });
+    await t.call('POST', `/api/invites/${invite.json.inviteLink.split('/invite/')[1]}/accept`, { cookie: ann });
+    expect((await t.call('POST', `/api/projects/${given}/transfer`, { cookie: bob, body: { userId: annId } })).status).toBe(200);
+
+    const change = { since: 0, ops: [{ id: 'o1', op: { op: 'addTopic', topic: { id: 't-more', title: 'More' } } }] };
+    const refused = await t.call('POST', `/api/projects/${mine}/ops`, { cookie: ann, body: change });
+    expect(refused.status).toBe(413);
+    expect(refused.json.code).toBe('QUOTA_EXCEEDED');
+    expect(refused.json.error).toMatch(/changes are not saved.*deleted projects for good/);
+    expect((await t.call('POST', '/api/sources', { cookie: ann, body: { source: { title: 'A book' } } })).json.code).toBe('QUOTA_EXCEEDED');
+    // Bob, now an editor of Ann's project, is told whose storage is full.
+    const asBob = await t.call('POST', `/api/projects/${given}/ops`, { cookie: bob, body: change });
+    expect(asBob.json.error).toMatch(/owner of this project/);
+
+    // Deleting a project does not free its space; removing it for good does, at once.
+    expect((await t.call('DELETE', `/api/projects/${given}`, { cookie: ann })).status).toBe(200);
+    expect((await t.call('POST', `/api/projects/${mine}/ops`, { cookie: ann, body: change })).json.code).toBe('QUOTA_EXCEEDED');
+    expect((await t.call('POST', '/api/me/storage/purge', { cookie: ann })).json).toEqual({ projects: 1 });
+    expect((await t.call('POST', `/api/projects/${mine}/ops`, { cookie: ann, body: change })).status).toBe(200);
+  });
+
+  it('counts comments and AI chats for the project\'s owner, and source entries for the library\'s', async () => {
+    const t = await setup({ QUOTA_MB: '1' });
+    const ann = (await t.signUp('ann@example.com', 'Ann')).cookie;
+    const pid = await project(t, ann, 'Notes');
+    await t.call('POST', `/api/projects/${pid}/ops`, { cookie: ann, body: { since: 0, ops: [
+      { id: 'o1', op: { op: 'addCapsule', capsule: { id: 'c-1', title: 'One', topic: 'inbox' } } },
+    ] } });
+    const before = (await t.call('GET', '/api/me/storage', { cookie: ann })).json.use;
+    expect((await t.call('POST', `/api/projects/${pid}/comments`, { cookie: ann, body: { capsuleId: 'c-1', body: 'c'.repeat(3000) } })).status).toBe(201);
+    expect((await t.call('POST', '/api/sources', { cookie: ann, body: { source: { title: 'A book', note: 'n'.repeat(5000) } } })).status).toBe(201);
+    const after = (await t.call('GET', '/api/me/storage', { cookie: ann })).json.use;
+    expect(after.boards - before.boards).toBe(3000);
+    expect(after.documents - before.documents).toBeGreaterThanOrEqual(5000);
+  });
+
+  it('lets one of two uploads sent at once through when only one fits', async () => {
+    const t = await setup({ QUOTA_MB: '1' });
+    const ann = (await t.signUp('ann@example.com', 'Ann')).cookie;
+    const pid = await project(t, ann, 'Pictures');
+    const both = await Promise.all([upload(t, ann, pid, 600), upload(t, ann, pid, 600)]);
+    expect(both.map((r) => r.status).sort()).toEqual([201, 413]);
+    expect(t.sql('select count(*) from upload')).toBe(1);
+  });
+
+  it('refuses an account that has not accepted the terms, except to read and accept them', async () => {
+    const t = await setup({ OPERATOR_NAME: 'Jo Example', OPERATOR_EMAIL: 'jo@example.com' });
+    const ann = (await t.signUp('ann@example.com')).cookie;
+    const refused = await t.call('GET', '/api/projects', { cookie: ann });
+    expect(refused.status).toBe(403);
+    expect(refused.json.code).toBe('TERMS_NOT_ACCEPTED');
+    expect((await t.call('POST', '/api/projects', { cookie: ann, body: { title: 'Early' } })).json.code).toBe('TERMS_NOT_ACCEPTED');
+    // What the terms screen needs, and the way out with one's data, stay open.
+    expect((await t.call('GET', '/api/me', { cookie: ann })).json.user.termsAccepted).toBe(false);
+    expect((await t.call('GET', '/api/config', { cookie: ann })).status).toBe(200);
+    expect((await t.call('GET', '/api/me/export', { cookie: ann })).status).toBe(200);
+    expect((await t.call('GET', '/api/me/storage', { cookie: ann })).status).toBe(200);
+    expect((await t.call('POST', '/api/me/storage/purge', { cookie: ann })).status).toBe(200);
+    expect((await t.call('GET', '/api/apps', { cookie: ann })).status).toBe(200);
+    expect((await t.call('GET', '/api/health', { cookie: ann })).status).toBe(200);
+    // Someone signed out is left to each route's own rule.
+    expect((await t.call('GET', '/api/projects')).json.code).toBe('SIGN_IN_REQUIRED');
+    expect((await t.call('POST', '/api/me/terms', { cookie: ann, body: { version: '2026-12' } })).status).toBe(200);
+    expect((await t.call('GET', '/api/projects', { cookie: ann })).status).toBe(200);
   });
 });
 

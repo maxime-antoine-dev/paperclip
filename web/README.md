@@ -21,7 +21,7 @@ board has its own sync engine. The board's rules come from [core](../core/README
 | [`components/`](src/components) | Small building blocks (`ui.tsx`), the header, the kind and status icons, and `TermsGate` (lot 7), which asks a signed-in person to accept the server's terms before any page that needs an account. |
 | [`legal/`](src/legal) | The built-in terms of use and privacy policy (lot 7), in English and French, as whole texts with the server's details filled in. A starting point for an operator, not legal advice. |
 | [`lib/`](src/lib) | The sync engine (`sync.ts`, with undo and redo), the interface's language (`i18n.ts`, lot 6), the session (`session.tsx`), device storage that never throws (`storage.ts`), the service worker and install prompt, the theme, date and size formatting. |
-| [`server/`](src/server) | The typed API client (`client.ts`), the query client and its keys (`query-client.ts`), the generated `schema.d.ts`, and shared queries and calls: `projects.ts` (the project list, a board for a dialog) `library.ts` (your library, a project's sources, and every change to a source) and `ai.ts` (AI connections, the chat and its stream, connected apps, chart help) and `writing.ts` (prompts, and drafts and checks of the piece) and `publishing.ts` (whether the piece is published, publishing and unpublishing) and, for lot 5, `friends.ts` (friends, requests, friends' sources and articles), `comments.ts` and `activity.ts`, and, for lot 7, `account.ts` (storage, accepting the terms) and `admin.ts` (the admin page, and reporting a page). |
+| [`server/`](src/server) | The typed API client (`client.ts`), the query client and its keys (`query-client.ts`), the generated `schema.d.ts`, and shared queries and calls: `projects.ts` (the project list, a board for a dialog) `library.ts` (your library, a project's sources, and every change to a source) and `ai.ts` (AI connections, the chat and its stream, connected apps, chart help) and `writing.ts` (prompts, and drafts and checks of the piece) and `publishing.ts` (whether the piece is published, publishing and unpublishing) and, for lot 5, `friends.ts` (friends, requests, friends' sources and articles), `comments.ts` and `activity.ts`, and, for lot 7, `account.ts` (storage, removing deleted projects for good, accepting the terms) and `admin.ts` (the admin page, and reporting a page). |
 | [`i18n/`](src/i18n) | The French interface (lot 6): `fr.ts` merges one dictionary per part of the app (`fr/common.ts` for the labels core defines). |
 | [`styles/`](src/styles) | `tokens.css`, then `base`, `ui`, `app`, `board`, `library`, `ai`, `charts` and `write`. |
 | [`public/`](src/public) | Icons, served at the site root. |
@@ -226,7 +226,12 @@ second copy of the text exists.
   cards.
 - Offline, it retries with a backoff from 2 to 60 seconds. A 403 or 404 on sending drops
   the queue and reloads. A 503 `DATABASE_BUSY` (lot 7) keeps the batch and tries again
-  the same way: nothing was written.
+  the same way: nothing was written. Lot 12: a 429 `WRITE_LIMIT`, a 413 `QUOTA_EXCEEDED`
+  or a 403 `TERMS_NOT_ACCEPTED` keeps the queue too, says why once (until a batch goes
+  through), shows the save state as an error, and tries again after the server's
+  `Retry-After`, or a minute. Any call refused with `TERMS_NOT_ACCEPTED` makes the session
+  read `GET /api/me` again (`onTermsNeeded` in `server/client.ts`), so the terms show; the
+  queue is in `localStorage` and goes once they are accepted.
 - Undo and redo (lot 6): `dispatch` keeps, for each change, the changes that undo it
   (core's `inverseOf`, from the board just before and after); changes made in the same task
   are one step. `undo()` dispatches them, and their own inverses become the redo step; a

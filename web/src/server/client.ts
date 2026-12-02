@@ -12,11 +12,37 @@ export type Schemas = components['schemas'];
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string | null;
-  constructor(status: number, message: string, code: string | null = null) {
+  /** Seconds the server asks to wait before trying again (`Retry-After`), or null (lot 12). */
+  readonly retryAfter: number | null;
+  constructor(status: number, message: string, code: string | null = null, retryAfter: number | null = null) {
     super(message);
     this.status = status;
     this.code = code;
+    this.retryAfter = retryAfter;
   }
+}
+
+/**
+ * Called when the server refuses because the current terms are not accepted (lot 12): the
+ * session reads `me` again, so the terms show before anything else.
+ */
+const termsNeeded = new Set<() => void>();
+export function onTermsNeeded(listener: () => void): () => void {
+  termsNeeded.add(listener);
+  return () => termsNeeded.delete(listener);
+}
+
+/** The error of a response that is not ok, from its `{ error, code }` body. */
+export function apiErrorOf(res: Response, body: { error?: string; code?: string } | null): ApiError {
+  const code = body?.code ?? null;
+  if (code === 'TERMS_NOT_ACCEPTED') for (const listener of termsNeeded) listener();
+  return new ApiError(res.status, body?.error || t('The server answered {status}.', { status: res.status }), code, retryAfterOf(res));
+}
+
+/** `Retry-After` in seconds; the date form is not sent by this API. */
+function retryAfterOf(res: Response): number | null {
+  const n = Number(res.headers.get('retry-after'));
+  return Number.isFinite(n) && n > 0 ? n : null;
 }
 
 /** The server could not be reached (offline, or the server is down). */
@@ -37,8 +63,7 @@ export async function unwrap<T>(request: Promise<Result<T>>): Promise<T> {
     throw new NetworkError(t('No connection to the server.'));
   }
   if (!r.response.ok) {
-    const body = (r.error ?? null) as { error?: string; code?: string } | null;
-    throw new ApiError(r.response.status, body?.error || t('The server answered {status}.', { status: r.response.status }), body?.code ?? null);
+    throw apiErrorOf(r.response, (r.error ?? null) as { error?: string; code?: string } | null);
   }
   return r.data as T;
 }

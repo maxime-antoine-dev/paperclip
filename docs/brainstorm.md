@@ -15,7 +15,7 @@ from the product owner, the others from the first brainstorm.
 ## How the lots depend on each other
 
 Build order: 10 in the middle of 2, then the rest of 2, then 3, then 8, then 4, then 9, then 5, then 6,
-then 7, then 11 (all done). "Leaves room for"
+then 7, then 11, then 12 (all done). "Leaves room for"
 means the lot must not close the door on a later one. It does not mean building it.
 
 | Lot | Needs | Leaves room for |
@@ -30,6 +30,7 @@ means the lot must not close the door on a later one. It does not mean building 
 | 6 Everyday comfort | 4 for the piece's language, 9 for the published page's words | More interface languages: one dictionary file each, checked by the same test. Undo across tabs: inverses are plain operations, computed by core. A read-only public board: the list and table views render without editing. |
 | 7 Public server | 9 for the pages it lets readers report, 5 for quotas that follow `owner_id` | More than one server: quotas, reports, suspensions and terms are rows, and the in-memory limits all go through one `RateLimiter`. An error-reporting service: every error goes through one logger. Emailing friend requests: the per-address mail limit is there. Per-account AI limits, should the server ever pay for AI. |
 | 11 Design pass | 1 to 10 | Tailwind: the tokens carry its names, so its theme file can replace `tokens.css`. Lot 13: one `SidePanel`, one `Menu`, one `Mark` to fix for the keyboard and screen readers. |
+| 12 Abuse limits | 7 | A shared limiter with more than one server: the budget and the cached usages are one service each. Paid storage, should it ever come: the quota reads one number per account. Lot 22's per-account fetch limits: `WriteBudget` is the shape of one. |
 
 ## Lot 1: Foundation (done)
 
@@ -242,16 +243,19 @@ The follow-up lists in STATUS.md, sorted into lots on 2026-12-02. Lots 12 and 13
 before deploying on the owner's server; the others do not block it. Each item's reason is
 in its follow-up list.
 
-### Lot 12: Abuse limits (before deploying)
+### Lot 12: Abuse limits (done)
 
-- A limit on the bytes an account writes per hour (board ops, comments, sources, the
-  chat), and writes refused when the owner is well over the quota: today the op log and
-  comments grow without a check, and the quota is checked only when something new is
-  stored. `ProjectSync` retries a 429 and never drops an op.
-- Deleted projects count until the purge, with a "free this space now" for their owner.
-- Better Auth's rules for the MCP connector's authorize and register endpoints.
-- The terms enforced by the API (a 403 code) and not only by the web app, MCP included.
-- The quota and `MAX_USERS` checks made race-free in SQL.
+Everything an account writes now counts and is bounded: an hourly write budget per account
+(`WRITE_MB_PER_HOUR`, 429 `WRITE_LIMIT` with `Retry-After`), comments, AI chats and source
+entries in the quota, changes refused past 110% of it, deleted projects counted until they
+are removed for good (by the purge, or by their owner from Settings), an hourly limit on AI
+apps registering themselves, the terms enforced by the API and the MCP route (403
+`TERMS_NOT_ACCEPTED`), and the quota checked inside the transaction that stores. The board
+keeps changes refused for these reasons and sends them again. What was verified is in
+[STATUS.md](../STATUS.md).
+
+Left out, with reasons: `MAX_USERS` made race-free (Better Auth inserts the user after our
+hook), limits shared between processes, and per-account limits on server fetches (lot 22).
 
 ### Lot 13: Accessibility (before deploying)
 
@@ -520,6 +524,22 @@ server's messages in the interface's language.
     marks; "to check" is burnt orange with a flag.
   - **The follow-ups become lots 12 to 24**: abuse limits (12) and accessibility (13) before
     deploying; lighter builds (14) and TypeORM 1 (15) do not block it; 16 to 24 after.
+- **2026-12-03, abuse limits (lot 12)**:
+  - **Text counts in the quota**: comments and AI chats for the project's owner, source
+    entries for the library's. Lot 7 left them out as small; with nothing else bounding
+    them, they were what a script would fill.
+  - **Changes to what exists are refused past 110% of the quota**, not at 100%: someone at
+    their limit keeps writing while they free space, and the margin covers the minute-old
+    usage the check reads.
+  - **Deleted projects count until they are removed for good**, and their owner can
+    remove them now from Settings: before, deleting freed the space at once, so the quota
+    could be filled again and again until the purge.
+  - **A write budget of 20 MB an hour per account**, in memory: far above what a person
+    types, it bounds how fast a script reaches the quota.
+  - **The terms hold on every route but those needed to read and accept them**, export
+    one's data, and the pages anyone may open; a yes is cached, a no read again.
+  - **`MAX_USERS` stays counted, then created**: Better Auth inserts the user itself, and
+    going a few accounts over a cap is not abuse.
 
 ## Open decisions
 

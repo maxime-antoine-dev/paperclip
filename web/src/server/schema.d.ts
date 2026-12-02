@@ -550,6 +550,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/storage/purge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove your deleted projects for good now
+         * @description They count in your storage until the purge removes them (lot 12); this frees their space at once. It cannot be undone.
+         */
+        post: operations["AccountsController_purgeDeleted"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/terms": {
         parameters: {
             query?: never;
@@ -1551,7 +1571,7 @@ export interface components {
              * @description A stable code for clients to branch on.
              * @enum {string}
              */
-            code: "INVALID_JSON" | "INVALID_REQUEST" | "INVALID_CHANGE" | "INVALID_SOURCE" | "INVALID_IMPORT" | "INVALID_PROMPT" | "SIGN_IN_REQUIRED" | "CROSS_SITE" | "READ_ONLY" | "OWNER_ONLY" | "NOT_AUTHOR" | "PUBLISHING_OFF" | "WRONG_ACCOUNT" | "PAGE_REMOVED" | "ADMIN_ONLY" | "EMAIL_NOT_VERIFIED" | "NOT_FOUND" | "PROJECT_NOT_FOUND" | "ALREADY_MEMBER" | "AI_NOT_CONNECTED" | "AI_KEY_UNREADABLE" | "AI_BUSY" | "PROPOSAL_CLOSED" | "PUBLISHING_BUSY" | "INVITE_CLOSED" | "TOO_LARGE" | "BOARD_FULL" | "QUOTA_EXCEEDED" | "UNSUPPORTED_FILE" | "AI_KEY_REFUSED" | "RATE_LIMITED" | "AI_RATE_LIMITED" | "SERVER_ERROR" | "AI_BAD_REQUEST" | "AI_UNAVAILABLE" | "DATABASE_BUSY" | "NOT_READY";
+            code: "INVALID_JSON" | "INVALID_REQUEST" | "INVALID_CHANGE" | "INVALID_SOURCE" | "INVALID_IMPORT" | "INVALID_PROMPT" | "SIGN_IN_REQUIRED" | "CROSS_SITE" | "READ_ONLY" | "OWNER_ONLY" | "NOT_AUTHOR" | "PUBLISHING_OFF" | "WRONG_ACCOUNT" | "PAGE_REMOVED" | "ADMIN_ONLY" | "EMAIL_NOT_VERIFIED" | "TERMS_NOT_ACCEPTED" | "NOT_FOUND" | "PROJECT_NOT_FOUND" | "ALREADY_MEMBER" | "AI_NOT_CONNECTED" | "AI_KEY_UNREADABLE" | "AI_BUSY" | "PROPOSAL_CLOSED" | "PUBLISHING_BUSY" | "INVITE_CLOSED" | "TOO_LARGE" | "BOARD_FULL" | "QUOTA_EXCEEDED" | "UNSUPPORTED_FILE" | "AI_KEY_REFUSED" | "RATE_LIMITED" | "AI_RATE_LIMITED" | "WRITE_LIMIT" | "SERVER_ERROR" | "AI_BAD_REQUEST" | "AI_UNAVAILABLE" | "DATABASE_BUSY" | "NOT_READY";
             /** @description A sentence for people. Clients show it, and never branch on it. */
             error: string;
         };
@@ -2008,6 +2028,10 @@ export interface components {
             /** @description Cells: text, a number or null. */
             rows: unknown[][];
         };
+        PurgedDto: {
+            /** @description How many deleted projects were removed for good. */
+            projects: number;
+        };
         ReadyDto: {
             /** @description Bytes free on the disk that holds DATA_DIR. */
             diskFree: number | null;
@@ -2246,9 +2270,13 @@ export interface components {
             use: components["schemas"]["StorageUseDto"];
         };
         StorageUseDto: {
-            /** @description Boards and their history, in bytes. */
+            /** @description Boards, their history, comments and AI chats, in bytes. */
             boards: number;
-            /** @description Documents of the source library, in bytes. */
+            /** @description The part of the total held by deleted projects, until they are purged (lot 12). */
+            deleted: number;
+            /** @description How many deleted projects wait for the purge. */
+            deletedProjects: number;
+            /** @description The source library: its documents and its entries, in bytes. */
             documents: number;
             /** @description Capsule images, in bytes. */
             images: number;
@@ -3100,6 +3128,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StorageDto"];
+                };
+            };
+        };
+    };
+    AccountsController_purgeDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurgedDto"];
                 };
             };
         };

@@ -35,6 +35,7 @@ OPERATOR_EMAIL=you@example.org       # shown in the terms, and where people writ
 ADMIN_EMAILS=you@example.org         # sees the admin page, gets reports by email
 
 QUOTA_MB=1000                        # per account; 0 for none
+WRITE_MB_PER_HOUR=20                 # what one account may write in an hour; 0 for none
 MAX_USERS=500                        # stop sign-ups there; invited people still get in
 REAL_IP_FROM=172.16.0.0/12           # see section 3
 LOG_FORMAT=json                      # if a log collector reads the logs
@@ -221,6 +222,12 @@ first. A restored server signs everyone in again only when it has the same `AUTH
   lets it sign in; restore its pages one by one if they were fine.
 - **A full server**: the admin page shows the storage by kind, the disk, and each
   account's share of its quota. Raise `QUOTA_MB` or the disk, or lower `MAX_USERS`.
+  Everything an account writes counts in its quota, deleted projects included until the
+  purge; once an account stores more than 110% of it, its changes are refused until it
+  frees space (it can remove its deleted projects for good in Settings).
+- **An account writing a lot, fast**: past `WRITE_MB_PER_HOUR`, its writes wait for the
+  hour to pass (the app keeps them and sends them again). Someone who really writes that
+  much is rare; a script is the usual reason, and **Suspend** is the answer.
 - **Someone asks for their data or its deletion**: everyone can export everything and
   delete their account in Settings. Point them there; you can do it for them only by
   signing in as them, which you should not.
@@ -229,7 +236,9 @@ first. A restored server signs everyone in again only when it has the same `AUTH
 
 These are on the follow-up list in [STATUS.md](../STATUS.md), with their reasons:
 
-- Rate limits live in the API's memory: a restart resets them.
+- Rate limits and the hourly write budget live in the API's memory: a restart resets them.
+- `MAX_USERS` is counted, then the account created: sign-ups at the same moment can take
+  the server a few accounts over it.
 - One API process and one SQLite file: no second server, no Postgres.
 - No external error reporting (Sentry and the like): the logs are the record.
 - Friend requests are not emailed: people see them when they open paperclip.

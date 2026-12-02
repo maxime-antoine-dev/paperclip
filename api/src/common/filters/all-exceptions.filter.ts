@@ -56,6 +56,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       return;
     }
     if (body.code === 'DATABASE_BUSY') res.setHeader('Retry-After', '1');
+    else if (exception instanceof ApiError && exception.retryAfter) res.setHeader('Retry-After', String(Math.ceil(exception.retryAfter)));
     res.status(status).json(body);
   }
 }

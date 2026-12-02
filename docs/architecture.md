@@ -390,7 +390,8 @@ What a server open to strangers needs, each piece in the module that owns it:
 
 - **Storage quota** ([quota](../api/src/quota/README.md)): counted from what an account
   owns (images, documents, boards with their history, published pieces), checked before
-  anything new is stored and never on edits. No running total: a few `sum()` queries.
+  anything new is stored. No running total: a few `sum()` queries. Lot 12 added text,
+  deleted projects and a refusal of edits well over it (below).
 - **Who gets in** ([auth](../api/src/auth/README.md)): `MAX_USERS`, tighter Better Auth
   rate limits on sign-up and emails, and per-address mail limits (3 an hour per visitor
   asking, 20 in all), so the server cannot be used to flood someone's inbox or keep them
@@ -401,7 +402,14 @@ What a server open to strangers needs, each piece in the module that owns it:
 - **Terms**: only when the operator names themselves (`OPERATOR_NAME`) or gives their own
   pages (`TERMS_URL`), so a private install asks nothing. The built-in texts are in the
   web app (`web/src/legal/`); acceptance is a row per version (`terms_acceptance`), and the
-  web app's `TermsGate` asks again when the version changes.
+  web app's `TermsGate` asks again when the version changes. Since lot 12 the API enforces
+  them too: a global guard answers 403 `TERMS_NOT_ACCEPTED` on every route not marked
+  `@WithoutTerms()`, and the MCP route checks the same.
+- **Abuse limits** (lot 12): everything an account writes counts in its quota (text
+  included, deleted projects until the purge), changes are refused past 110% of it, and an
+  hourly write budget per account bounds how fast it gets there
+  ([quota](../api/src/quota/README.md)). The quota is checked inside the transaction that
+  stores, so stores at the same moment cannot both pass.
 - **Operations**, outside the API process: `npm run backup` (SQLite's online backup and the
   files, unchanged files hard-linked to the previous backup), `npm run restore`, and
   `npm run purge` (deleted projects after `PURGE_AFTER_DAYS`, orphan folders). The

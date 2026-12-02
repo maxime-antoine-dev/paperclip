@@ -1,6 +1,7 @@
 import { Controller, Get } from '@nestjs/common';
 import { QueryBus } from '@nestjs/cqrs';
 import { ApiOkResponse, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
+import { WithoutTerms } from '../common/session/without-terms.decorator';
 import { GetServerConfigQuery } from './queries/get-server-config/get-server-config.query';
 import type { ServerConfig } from './queries/get-server-config/get-server-config.handler';
 
@@ -37,6 +38,8 @@ class ServerConfigDto {
  */
 @ApiTags('Server')
 @Controller('config')
+// Anyone may open it, so also someone who has not accepted the terms yet (lot 12).
+@WithoutTerms()
 export class AuthController {
   constructor(private readonly queries: QueryBus) {}
 

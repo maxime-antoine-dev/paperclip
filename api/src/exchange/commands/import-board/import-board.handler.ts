@@ -30,8 +30,9 @@ export class ImportBoardHandler implements ICommandHandler<ImportBoardCommand, P
     const name = projectTitle((typeof title === 'string' ? title.trim() : '') || imported.title || 'Imported board');
     const isObj = typeof file === 'object' && file !== null && !Array.isArray(file);
     const fileSources = isObj && Array.isArray((file as { sources?: unknown }).sources) ? (file as { sources: unknown[] }).sources : [];
-    await this.quota.check(user.id, Buffer.byteLength(JSON.stringify(board)), 'yours');
+    const counted = await this.quota.read(user.id);
     const project = await this.dataSource.transaction(async (m) => {
+      await this.quota.check(m, counted, Buffer.byteLength(JSON.stringify(board)), 'yours');
       remapSources(board, await this.library.importFromBoardFile(m, user.id, fileSources, warnings), warnings);
       return this.projects.create(m, user.id, name, board);
     });

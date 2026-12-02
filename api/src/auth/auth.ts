@@ -71,7 +71,11 @@ export function authOptions(
     secret: config.secret,
     trustedOrigins: [config.appUrl],
     // Per visitor address, in memory. Better Auth's own limits (3 sign-ins in 10 s) stay;
-    // these add hourly ones on what creates accounts or sends mail (lot 7).
+    // these add hourly ones on what creates accounts or sends mail (lot 7), and on AI apps
+    // registering themselves (lot 12): the OAuth provider allows 5 a minute, which a script
+    // could keep up all day, one row each. An app's servers register once per person who
+    // adds it, so the hour leaves room for several; apps known by a metadata document
+    // (cimd) do not register at all.
     rateLimit: {
       enabled: !config.testing,
       customRules: {
@@ -79,6 +83,7 @@ export function authOptions(
         '/sign-in/magic-link': { window: 900, max: 5 },
         '/request-password-reset': { window: 900, max: 5 },
         '/send-verification-email': { window: 900, max: 5 },
+        '/oauth2/register': { window: 3600, max: 30 },
       },
     },
     // With real email delivery, a password account must confirm its address before it can sign

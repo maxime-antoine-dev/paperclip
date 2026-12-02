@@ -7,6 +7,8 @@ import { ApiError } from '../../../common/api-error';
 import { nowIso } from '../../../common/ids';
 import { actorOf } from '../../../common/session/session-user';
 import { ProjectAccessService } from '../../../projects/project-access.service';
+import { QuotaService } from '../../../quota/quota.service';
+import { WriteBudget } from '../../../quota/write-budget.service';
 import { AiBoardService } from '../../ai-board.service';
 import { aiError, AiConnectionsService } from '../../ai-connections.service';
 import { messageView, proposalView, type ChatEvent } from '../../chat-views';
@@ -66,6 +68,8 @@ export class SendChatMessageHandler implements ICommandHandler<SendChatMessageCo
     private readonly access: ProjectAccessService,
     private readonly connections: AiConnectionsService,
     private readonly boards: AiBoardService,
+    private readonly quota: QuotaService,
+    private readonly budget: WriteBudget,
   ) {}
 
   async execute({ user, projectId, body, signal }: SendChatMessageCommand): Promise<AsyncIterable<ChatEvent>> {
@@ -74,8 +78,12 @@ export class SendChatMessageHandler implements ICommandHandler<SendChatMessageCo
     if (text.length > MAX_QUESTION) throw new ApiError('INVALID_REQUEST', `A question is at most ${MAX_QUESTION} characters.`);
     // Members only: someone holding a share link has no chat of their own on this project.
     const { project, role } = await this.access.check(projectId, { user, shareToken: null }, 'viewer');
+    // Lot 12: a chat counts for the project's owner (the question and the answer), so it is
+    // refused well over their quota; the question counts against the asker's hour.
+    await this.quota.assertRoom(project.ownerId, project.ownerId === user.id ? 'yours' : 'project');
     const lock = `${project.id}/${user.id}`;
     if (running.has(lock)) throw new ApiError('AI_BUSY', 'The AI is still answering your last question.');
+    const giveBack = this.budget.spend(user.id, Buffer.byteLength(text));
     // Taken before anything is awaited, so a second request sent at once is refused.
     running.add(lock);
 
@@ -139,6 +147,8 @@ export class SendChatMessageHandler implements ICommandHandler<SendChatMessageCo
       return queue;
     } catch (e) {
       running.delete(lock);
+      // Failed before the question was saved: it does not count.
+      giveBack();
       throw e;
     }
   }

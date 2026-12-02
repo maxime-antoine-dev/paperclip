@@ -41,8 +41,10 @@ that take a file, and this module has none.
   op log, uploads, publication, by cascade), their images and their published files. Then
   it sweeps folders of images or published pages whose row is gone, leaving any changed in
   the last hour (a first publish writes its files before its row). Answers
-  `{ projects, folders }`. No route: `npm run purge` ([`../purge.ts`](../purge.ts))
-  dispatches it, from cron (docs/deploy.md).
+  `{ projects, folders }`. `npm run purge` ([`../purge.ts`](../purge.ts)) dispatches it,
+  from cron (docs/deploy.md). With an `ownerId` and 0 days (lot 12), accounts'
+  `POST /api/me/storage/purge` dispatches it for one owner's deleted projects, without the
+  sweep.
 
 ## Queries
 
@@ -85,9 +87,12 @@ that take a file, and this module has none.
   ([`projects.service.ts`](projects.service.ts))
 - `addMember` inserts or updates a member. An update keeps the date the person joined.
 - **Deleting is soft, then the purge.** The row, its log and its images stay for
-  `PURGE_AFTER_DAYS`, so an operator can bring a project back by hand, and are not counted
-  in the quota. `npm run purge` then removes them: one project per transaction, the rows
-  first (a guarded `delete ... where deleted_at <= ?`), the files after, outside it.
+  `PURGE_AFTER_DAYS`, so an operator can bring a project back by hand, and count in the
+  owner's quota until then (lot 12). `npm run purge` then removes them: one project per
+  transaction, the rows first (a guarded `delete ... where deleted_at <= ?`), the files
+  after, outside it. Their owner can remove theirs now, from Settings (accounts'
+  `POST /api/me/storage/purge`): the same command with `ownerId`, guarded on it too, and
+  without the sweep of orphan folders, which stays the operator's.
   ([`commands/purge-deleted-projects/purge-deleted-projects.handler.ts`](commands/purge-deleted-projects/purge-deleted-projects.handler.ts))
 
 ## Lot notes

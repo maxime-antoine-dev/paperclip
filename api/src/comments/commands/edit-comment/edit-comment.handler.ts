@@ -22,7 +22,8 @@ export class EditCommentHandler implements ICommandHandler<EditCommentCommand, C
     if (comment.authorId !== user!.id) throw new ApiError('NOT_AUTHOR', 'Only its author can change a comment.');
     const body = this.comments.body(cmd.body);
     if (body !== comment.body) {
-      await this.dataSource.transaction((m) => m.update(CommentEntity, { id: comment.id }, { body, editedAt: nowIso() }));
+      await this.comments.withRoom(project, user!.id, body, () =>
+        this.dataSource.transaction((m) => m.update(CommentEntity, { id: comment.id }, { body, editedAt: nowIso() })));
       this.comments.changed(project.id);
     }
     return this.comments.list(project.id);

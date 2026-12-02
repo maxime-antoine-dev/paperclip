@@ -13,17 +13,129 @@
 | 9 | Publishing online: a public link to a finished piece, with interactive charts, as a snapshot you republish, safe to show strangers | **Done**, not yet deployed anywhere |
 | 10 | An API and a web app, on CQRS: a NestJS API with commands and queries, TypeORM on SQLite, OpenAPI, and the React app typed from it; a refactor with no change for users | **Done**, not yet deployed anywhere |
 | 11 | The design pass: the design system's tokens, fonts and components, and the board, capsule panel, Write mode and library redrawn from its screens, in light and dark, on a phone too | **Done**, not yet deployed anywhere |
-| 12 | Abuse limits: a write rate per account, deleted projects in the quota, the MCP connector's sign-up rules, terms enforced by the API, race-free quota and sign-up caps | Proposed, before deploying |
+| 12 | Abuse limits: a write rate per account, text and deleted projects in the quota, writes refused well over it, the MCP connector's registration limit, terms enforced by the API, a race-free quota | **Done**, not yet deployed anywhere |
 | 13 | Accessibility: an audit with axe, the keyboard and a screen reader, keyboard moves, focus and live regions | Proposed, before deploying |
 | 14 | Lighter builds: routes loaded on demand, a smaller precache and API image | Proposed |
 | 15 | TypeORM 1 and an `npm audit` pass | Proposed |
 
-Lots 1 to 11 are done. Before deploying on the owner's server come lots 12 (abuse limits)
-and 13 (accessibility), from the follow-up lists below; lots 14 and 15 do not block it, and
+Lots 1 to 12 are done. Before deploying on the owner's server comes lot 13
+(accessibility), from the follow-up lists below; lots 14 and 15 do not block it, and
 lots 16 to 24 come after it (all in [docs/brainstorm.md](docs/brainstorm.md)). Decisions so far are listed in
 [docs/brainstorm.md](docs/brainstorm.md#decided).
 
 The scope of each proposed lot is in [docs/brainstorm.md](docs/brainstorm.md).
+
+## Lot 12: the boundary
+
+Abuse limits, from lot 7's follow-ups, so that a public server's disk is bounded by its
+quotas and nothing an account writes escapes them. In:
+
+- **A write budget per account** (`WRITE_MB_PER_HOUR`, 20 by default, `0` for none): the
+  bytes of board changes, comments, AI chat messages and source entries an account sends
+  in the last hour. Past it, 429 `WRITE_LIMIT` with a `Retry-After`. In memory, like the
+  other rate limits.
+- **Text counts in the quota**: comments and AI chats (messages and proposals) count for
+  the project's owner, with the boards; source entries count for the library's owner, with
+  the documents. They were left out by lot 7 as small; with nothing else bounding them,
+  they are what a script would fill.
+- **Writes refused well over the quota**: when the owner stores more than 110% of their
+  quota, board changes, comments, AI chat and source entries answer 413
+  `QUOTA_EXCEEDED`, saying how to free space. The 10% lets someone at their limit keep
+  writing while they tidy up. The usage is cached a minute per owner.
+- **Deleted projects count until they are purged**, and their owner can **remove them for
+  good now** from Settings (`POST /api/me/storage/purge`): the storage card says how much
+  deleted projects hold.
+- **The MCP connector's registration** (`/oauth2/register`) gets an hourly limit per
+  address on top of the OAuth provider's per-minute ones, so a script cannot fill the
+  table of apps.
+- **The terms enforced by the API**: on a server with terms, an account that has not
+  accepted the current version gets 403 `TERMS_NOT_ACCEPTED` everywhere but the routes
+  needed to read and accept them, export its data or delete the account; AI apps over MCP
+  are refused too.
+- **The quota checked inside the transaction that stores**, which runs alone, so two
+  uploads at once cannot both pass.
+- **The web app keeps changes it could not send** for these reasons: `ProjectSync` keeps
+  the batch on 429, 413 `QUOTA_EXCEEDED` and 403 `TERMS_NOT_ACCEPTED`, says why, and tries
+  again later instead of dropping it.
+
+## Follow-ups (out of lot 12)
+
+- **`MAX_USERS` is still counted, then the account created.** Better Auth inserts the user
+  itself after our hook; closing the race in SQL would mean a trigger that knows the
+  invitations and `ALLOWED_EMAILS`. The sign-up limit per address (10 an hour) bounds a
+  burst, and going a few accounts over a cap is not abuse.
+- **Rate limits and the write budget live in the API's memory**: they start again when it
+  restarts and would not be shared by a second process. One process is what paperclip
+  runs (lot 7's follow-up stands).
+- **Limits per account on what the server fetches** (source metadata, client documents):
+  lot 22, the safe fetch for links.
+- **The terms screen offers only "I accept" and "Sign out"** (found during the lot):
+  someone who refuses new terms cannot reach Settings to export their data or delete
+  their account from the web app, though the API lets them. The screen needs those two
+  buttons; it is web work on a screen lot 13 audits anyway.
+- **AI apps that registered and were never used stay in the table of apps** (found during
+  the lot): the hourly limit bounds how fast they come; removing unused ones after a while
+  is a cleanup job for the purge, when the table is seen to grow.
+- **A chat answer and its proposals are not counted in the write budget** (found during the
+  lot): the AI writes them, at the speed of the person's own key, and they count in the
+  quota. Only the question is counted.
+
+## Lot 12: what was verified
+
+- `npm run check` passes: type-check, lint, 316 tests, the build, and the OpenAPI file and
+  web types current (`api/openapi.json is current`).
+- End-to-end tests (`api/test/public-server.test.ts`, "abuse limits (lot 12)"), each on
+  its own server:
+  - With `WRITE_MB_PER_HOUR=0.1`, a 100 KB batch passes, the next 60 KB batch answers 429
+    `WRITE_LIMIT` with a `Retry-After` over 3,000 s and writes nothing; a 4,000-character
+    comment and a large source are refused the same way, a five-character comment still
+    fits, and another account has its own hour.
+  - With `QUOTA_MB=1`, an account handed a project with a large image (1.2 MB of 1 MB) has
+    its board changes and new sources refused with 413 `QUOTA_EXCEEDED`, an editor of its
+    project is told the owner's storage is full, deleting the project frees nothing, and
+    `POST /api/me/storage/purge` frees it at once: the next change passes.
+  - A 3,000-character comment adds 3,000 bytes to `boards`, a source with a 5,000-character
+    note at least 5,000 to `documents`.
+  - Two 600 KB uploads sent at once under a 1 MB quota: one 201, one 413, one row.
+  - On a server with terms, an account that has not accepted them gets 403
+    `TERMS_NOT_ACCEPTED` on the projects; `/api/me`, its storage, export and purge,
+    `/api/apps`, `/api/config` and the health check answer; accepting opens the rest.
+  - The lot 7 quota test now checks that a deleted project still counts (`deleted`,
+    `deletedProjects`), that one owner's purge leaves another's alone, and that the
+    project's row and image folder are gone after it.
+- `api/test/mcp.test.ts`: an AI app connected by an account that has not accepted the
+  terms gets 403 with a JSON-RPC error saying to accept them; after accepting, 200.
+- `api/src/quota/write-budget.spec.ts`: the sliding hour and its `Retry-After`, a write
+  larger than the budget, a failed write not counted, no budget with `0`.
+- In Chrome, against the dev server (scratchpad scripts, not committed):
+  - Settings shows "1 project you deleted still holds 167 B…" with **Remove them now**;
+    the confirmation removes it, the toast says so and the line goes. Looked at on a
+    desktop and a phone width.
+  - A board change answered 429 `WRITE_LIMIT` (`Retry-After: 3`, injected in the browser)
+    stays on screen, the toast says "Not saved yet, kept on this device: …", the header
+    shows "Not saved · 1 waiting", and the change reaches the server 3 s later.
+- The review (`/code-review medium`) found seven problems, all fixed: the budget counted
+  writes that failed (a batch retried after a busy database counted each time); the full
+  count held the database's turn inside the storing transaction (now only images,
+  documents' files and published pieces are summed there, the text parts just before); a
+  usage cached before a commit; a publish over the quota wrote its files before being
+  refused; a cached usage written back after it was dropped; buckets that left the hour
+  up to a minute early; and freeing one's data or cutting off an AI app blocked by new
+  terms.
+
+## Lot 12: what was not verified
+
+- **The registration limit on `/oauth2/register`**: rate limits are off in the tests
+  (`PAPERCLIP_TESTING`), as for lot 7's. The rule is in Better Auth's `customRules`, which
+  take precedence over the OAuth provider's, per its source.
+- **The cost of the counts on a large account**: no account with a long history was
+  measured. The storing transaction now sums only a few small tables; `assertRoom` reads
+  the full count at most once a minute per owner, outside any transaction.
+- **The terms screen appearing in a tab left open when the terms change**: the session
+  refetches `/api/me` on `TERMS_NOT_ACCEPTED` (read, not run in a browser).
+- **One flaky run**: in the first full run of the lot, the existing AI test "answers one
+  question at a time" got 409 twice instead of 200 and 409; it passed in the eight full
+  runs after. Not explained.
 
 ## Lot 11: the boundary
 

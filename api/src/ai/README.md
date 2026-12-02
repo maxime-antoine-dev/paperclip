@@ -108,6 +108,10 @@ board text, the changes in plain words and the actors are in
   with op ids `<proposal id>:<i>`; if that fails, the proposal is pending again.
 - **Who did what.** Accepted changes are credited to `aiActor(provider, model)` in the
   board's history; `op_log.user_id` stays the person who accepted.
+- **A chat counts** (lot 12): its messages and proposals in the project owner's storage, so
+  a question is refused (413 `QUOTA_EXCEEDED`) once they are more than 110% over their
+  quota, and the question against the asker's hour of writing (429 `WRITE_LIMIT`, see
+  [quota](../quota/README.md)).
 - **One answer at a time** per person and project (`AI_BUSY`), held in memory: one API
   process. The lock is taken before anything is awaited. Closing the request stops the AI.
   A Claude step whose tool input fails to parse is tried again only if none of its text

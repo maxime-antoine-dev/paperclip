@@ -19,9 +19,9 @@ export class AddCommentHandler implements ICommandHandler<AddCommentCommand, Com
     const { project, user } = await this.access.check(cmd.projectId, cmd.viewer, 'editor');
     const body = this.comments.body(cmd.body);
     const capsuleId = this.comments.capsule(project, cmd.capsuleId);
-    await this.dataSource.transaction((m) => m.insert(CommentEntity, {
+    await this.comments.withRoom(project, user!.id, body, () => this.dataSource.transaction((m) => m.insert(CommentEntity, {
       id: serverId('cm'), projectId: project.id, capsuleId, authorId: user!.id, body, createdAt: nowIso(), editedAt: null, resolvedAt: null, resolvedBy: null,
-    }));
+    })));
     this.comments.changed(project.id);
     return this.comments.list(project.id);
   }

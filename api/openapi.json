@@ -1044,6 +1044,7 @@
               "PAGE_REMOVED",
               "ADMIN_ONLY",
               "EMAIL_NOT_VERIFIED",
+              "TERMS_NOT_ACCEPTED",
               "NOT_FOUND",
               "PROJECT_NOT_FOUND",
               "ALREADY_MEMBER",
@@ -1060,6 +1061,7 @@
               "AI_KEY_REFUSED",
               "RATE_LIMITED",
               "AI_RATE_LIMITED",
+              "WRITE_LIMIT",
               "SERVER_ERROR",
               "AI_BAD_REQUEST",
               "AI_UNAVAILABLE",
@@ -2802,6 +2804,18 @@
         ],
         "type": "object"
       },
+      "PurgedDto": {
+        "properties": {
+          "projects": {
+            "description": "How many deleted projects were removed for good.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "projects"
+        ],
+        "type": "object"
+      },
       "ReadyDto": {
         "properties": {
           "diskFree": {
@@ -3676,11 +3690,19 @@
       "StorageUseDto": {
         "properties": {
           "boards": {
-            "description": "Boards and their history, in bytes.",
+            "description": "Boards, their history, comments and AI chats, in bytes.",
+            "type": "number"
+          },
+          "deleted": {
+            "description": "The part of the total held by deleted projects, until they are purged (lot 12).",
+            "type": "number"
+          },
+          "deletedProjects": {
+            "description": "How many deleted projects wait for the purge.",
             "type": "number"
           },
           "documents": {
-            "description": "Documents of the source library, in bytes.",
+            "description": "The source library: its documents and its entries, in bytes.",
             "type": "number"
           },
           "images": {
@@ -3700,7 +3722,9 @@
           "documents",
           "boards",
           "publications",
-          "total"
+          "total",
+          "deleted",
+          "deletedProjects"
         ],
         "type": "object"
       },
@@ -5051,6 +5075,29 @@
           }
         },
         "summary": "What your account stores, against its quota",
+        "tags": [
+          "Account"
+        ]
+      }
+    },
+    "/api/me/storage/purge": {
+      "post": {
+        "description": "They count in your storage until the purge removes them (lot 12); this frees their space at once. It cannot be undone.",
+        "operationId": "AccountsController_purgeDeleted",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurgedDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Remove your deleted projects for good now",
         "tags": [
           "Account"
         ]

@@ -1,10 +1,9 @@
 import { Inject } from '@nestjs/common';
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import { DataSource } from 'typeorm';
 import type { SessionUser } from '../../../common/session/session-user';
 import { CONFIG, type Config } from '../../../config/config';
 import { isAdmin } from '../../../moderation/admin.guard';
-import { TermsAcceptanceEntity } from '../../entities/terms-acceptance.entity';
+import { TermsService } from '../../terms.service';
 import { GetMeQuery } from './get-me.query';
 
 export type Me = SessionUser & {
@@ -18,12 +17,11 @@ export type Me = SessionUser & {
 export class GetMeHandler implements IQueryHandler<GetMeQuery, { user: Me }> {
   constructor(
     @Inject(CONFIG) private readonly config: Config,
-    private readonly dataSource: DataSource,
+    private readonly terms: TermsService,
   ) {}
 
   async execute({ user }: GetMeQuery): Promise<{ user: Me }> {
-    const terms = this.config.terms;
-    const termsAccepted = !terms || (await this.dataSource.manager.existsBy(TermsAcceptanceEntity, { userId: user.id, version: terms.version }));
+    const termsAccepted = await this.terms.hasAccepted(user.id);
     return { user: { ...user, admin: isAdmin(this.config, user), termsAccepted } };
   }
 }

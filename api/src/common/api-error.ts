@@ -19,6 +19,7 @@ export const ERROR_CODES = {
   PAGE_REMOVED: 403,
   ADMIN_ONLY: 403,
   EMAIL_NOT_VERIFIED: 403,
+  TERMS_NOT_ACCEPTED: 403,
   NOT_FOUND: 404,
   PROJECT_NOT_FOUND: 404,
   ALREADY_MEMBER: 409,
@@ -35,6 +36,7 @@ export const ERROR_CODES = {
   AI_KEY_REFUSED: 422,
   RATE_LIMITED: 429,
   AI_RATE_LIMITED: 429,
+  WRITE_LIMIT: 429,
   SERVER_ERROR: 500,
   AI_BAD_REQUEST: 502,
   AI_UNAVAILABLE: 502,
@@ -49,6 +51,8 @@ export class ApiError extends Error {
   constructor(
     readonly code: ErrorCode,
     message: string,
+    /** Seconds after which trying again can work, sent as `Retry-After` (lot 12). */
+    readonly retryAfter?: number,
   ) {
     super(message);
     this.status = ERROR_CODES[code];

@@ -20,6 +20,7 @@ export class RemoveSourceFileHandler implements ICommandHandler<RemoveSourceFile
     const row = ownSource(await this.library.get(sourceId), user);
     const source = await this.documents.detach(row.ownerId, row.id, () =>
       this.dataSource.transaction((m) => this.library.setFile(m, row.id, null)));
+    this.library.freed(row.ownerId);
     this.events.publish(new CitedSourcesChangedEvent(await this.library.projectsCiting(row.id)));
     return { source };
   }

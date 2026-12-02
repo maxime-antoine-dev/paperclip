@@ -68,6 +68,11 @@ All in [`board.service.ts`](board.service.ts) unless named.
 - **Size.** If the board after the batch is over `LIMITS.boardBytes` (5 MB), the batch is
   rolled back with 413 `BOARD_FULL`. A request carries 1 to 100 changes, each with an id
   of 1 to 80 characters ([`dto/ops.dto.ts`](dto/ops.dto.ts)).
+- **Abuse limits** (lot 12). Before the transaction, `ApplyOpsCommand` refuses with 413
+  `QUOTA_EXCEEDED` when the project's owner stores more than 110% of their quota, then
+  counts the batch against the writer's hour: 429 `WRITE_LIMIT` with `Retry-After` past
+  `WRITE_MB_PER_HOUR` ([quota](../quota/README.md)). Nothing of a refused batch is
+  written; the web app keeps it and sends it again later.
 - **One write per batch.** When the version moved, `state`, `version`, `summary` and
   `updated_at` are written once, and `project_source` is brought in step with the board.
 - **Reset.** A `since` that is missing, not a whole number, ahead of the board, or more

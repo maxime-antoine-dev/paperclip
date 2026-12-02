@@ -5,6 +5,8 @@ import {
   type FriendSource, type LibrarySource, type ProjectSource, type Source, type SourceFields,
 } from '@paperclip/core/sources';
 import { nowIso, serverId } from '../common/ids';
+import { QuotaService } from '../quota/quota.service';
+import { WriteBudget } from '../quota/write-budget.service';
 import { SourceEntity } from './entities/source.entity';
 
 /** A document as stored: what the source row records about its file. */
@@ -38,7 +40,25 @@ const fileColumns = (file: StoredFile | null): Partial<SourceEntity> => ({
  */
 @Injectable()
 export class SourceLibraryService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly quota: QuotaService,
+    private readonly budget: WriteBudget,
+  ) {}
+
+  /**
+   * Lot 12: a source entry counts for the library's owner, so `write` is refused well over
+   * their quota, and counted against their hour of writing if it succeeds.
+   */
+  async withRoom<T>(userId: string, fields: unknown, write: () => Promise<T>): Promise<T> {
+    await this.quota.assertRoom(userId, 'yours');
+    return this.budget.within(userId, Buffer.byteLength(JSON.stringify(fields)), write);
+  }
+
+  /** After a source or a document is removed: the owner's writes pass at once if that was enough. */
+  freed(userId: string): void {
+    this.quota.forget(userId);
+  }
 
   newId = () => serverId('src');
 

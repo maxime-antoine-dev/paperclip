@@ -47,6 +47,11 @@ export type Config = {
   publishing: boolean;
   /** Bytes each account may store (lot 7, QUOTA_MB, 1,000 by default); null: no quota (QUOTA_MB=0). */
   quotaBytes: number | null;
+  /**
+   * Bytes of board changes, comments, AI chat and source entries an account may send in an
+   * hour (lot 12, WRITE_MB_PER_HOUR, 20 by default); null: no budget (WRITE_MB_PER_HOUR=0).
+   */
+  writeBytesPerHour: number | null;
   /** Accounts the server takes before open sign-up closes (lot 7, MAX_USERS); null: no limit. */
   maxUsers: number | null;
   /** Addresses that see the admin page (lot 7, ADMIN_EMAILS), lower case. */
@@ -157,6 +162,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     mcpUrl: mcpUrlOf(appUrl, env),
     publishing: env.PUBLISHING !== 'off',
     quotaBytes: env.QUOTA_MB === '0' ? null : (Number(env.QUOTA_MB) || 1000) * 1024 * 1024,
+    writeBytesPerHour: env.WRITE_MB_PER_HOUR === '0' ? null : (Number(env.WRITE_MB_PER_HOUR) > 0 ? Number(env.WRITE_MB_PER_HOUR) : 20) * 1024 * 1024,
     maxUsers: Number(env.MAX_USERS) > 0 ? Math.floor(Number(env.MAX_USERS)) : null,
     adminEmails: list(env.ADMIN_EMAILS),
     terms: termsOf(env),

@@ -42,16 +42,21 @@ export class AddSourceHandler implements ICommandHandler<AddSourceCommand, { sou
       const dup = byKeys ? await this.library.get(byKeys.id) : up ? await this.library.byFileHash(user.id, up.hash) : null;
       if (dup) return { source: sourceOf(dup), reused: true };
     }
-    if (up) await this.quota.check(user.id, up.size, 'yours');
-    const sid = this.library.newId();
-    // The file first, outside the transaction: a transaction awaits the database and nothing else.
-    if (up) await this.documents.save(user.id, sid, up);
-    try {
-      const source = await this.dataSource.transaction((m) => this.library.create(m, user.id, fields, up, sid));
-      return { source, reused: false };
-    } catch (e) {
-      if (up) await this.documents.remove(user.id, sid);
-      throw e;
-    }
+    return this.library.withRoom(user.id, fields, async () => {
+      const sid = this.library.newId();
+      const counted = up ? await this.quota.read(user.id) : null;
+      // The file first, outside the transaction: a transaction awaits the database and nothing else.
+      if (up) await this.documents.save(user.id, sid, up);
+      try {
+        const source = await this.dataSource.transaction(async (m) => {
+          if (up && counted) await this.quota.check(m, counted, up.size, 'yours');
+          return this.library.create(m, user.id, fields, up, sid);
+        });
+        return { source, reused: false };
+      } catch (e) {
+        if (up) await this.documents.remove(user.id, sid);
+        throw e;
+      }
+    });
   }
 }

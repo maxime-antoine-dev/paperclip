@@ -8,11 +8,13 @@ import { errorText, NetworkError } from '../server/client.ts';
 import { removeProject, useProjects, type ProjectListItem } from '../server/projects.ts';
 import { ago } from '../lib/format.ts';
 import { t, tn } from '../lib/i18n.ts';
+import { useSession } from '../lib/session.tsx';
 import { STATUSES } from '@paperclip/core/model';
 import { NewProjectDialog } from './NewProjectDialog.tsx';
 
 export function ProjectsPage() {
   const toast = useToast();
+  const { config } = useSession();
   const [creating, setCreating] = useState<null | 'new' | 'import'>(null);
   const [confirm, setConfirm] = useState<ProjectListItem | null>(null);
 
@@ -72,6 +74,9 @@ export function ProjectsPage() {
                 ? t('“{title}” will disappear for you and for everyone you shared it with. Export it first if you want a copy.', { title: confirm.title })
                 : t('“{title}” will leave your list. The owner can invite you again.', { title: confirm.title })}
             </p>
+            {confirm.role === 'owner' && config?.quota && (
+              <p className="muted">{t('It counts in your storage until it is removed for good, after {days} days or from Settings.', { days: config.purgeAfterDays })}</p>
+            )}
             <div className="row row--end">
               <Button onClick={() => setConfirm(null)}>{t('Cancel')}</Button>
               <Button variant="danger-solid" disabled={removal.isPending} onClick={() => remove(confirm)}>{confirm.role === 'owner' ? t('Delete') : t('Leave')}</Button>

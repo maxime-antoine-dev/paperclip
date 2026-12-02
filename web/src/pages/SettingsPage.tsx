@@ -1,15 +1,17 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
+import { useMutation } from '@tanstack/react-query';
 import { Download, Monitor, Moon, Sun } from 'lucide-react';
 import { AppHeader } from '../components/AppHeader.tsx';
-import { Button, Field, useToast } from '../components/ui.tsx';
+import { Button, Dialog, Field, useToast } from '../components/ui.tsx';
 import { authClient, authError, useSession } from '../lib/session.tsx';
 import { getTheme, setTheme, type ThemeChoice } from '../lib/theme.ts';
-import { LANGS, lang, langChosen, setLang, t, type Lang } from '../lib/i18n.ts';
+import { LANGS, lang, langChosen, setLang, t, tn, type Lang } from '../lib/i18n.ts';
 import { isAppleDevice, isStandalone, promptInstall, useCanInstall } from '../lib/pwa.ts';
 import { clearAll } from '../lib/storage.ts';
 import { AiConnectionsCard, ConnectedAppsCard } from '../ai/AiSettings.tsx';
-import { useStorage } from '../server/account.ts';
+import { purgeDeletedProjects, useStorage } from '../server/account.ts';
+import { errorText } from '../server/client.ts';
 import { bytes } from '../lib/format.ts';
 import { legalLinks } from './LegalPage.tsx';
 
@@ -153,9 +155,23 @@ export function SettingsPage() {
   );
 }
 
-/** What your account stores, against the server's quota (lot 7). */
+/**
+ * What your account stores, against the server's quota (lot 7), and the deleted projects
+ * that still count until they are removed for good (lot 12).
+ */
 function StorageUse() {
   const q = useStorage();
+  const { config } = useSession();
+  const toast = useToast();
+  const [confirm, setConfirm] = useState(false);
+  const purge = useMutation({
+    mutationFn: purgeDeletedProjects,
+    onSuccess: (n) => {
+      setConfirm(false);
+      toast(tn(n, '{n} deleted project was removed for good.', '{n} deleted projects were removed for good.'));
+    },
+    onError: (e: unknown) => toast(errorText(e)),
+  });
   if (!q.data) return null;
   const { use, quota } = q.data;
   const share = quota ? Math.min(100, (100 * use.total) / quota) : null;
@@ -169,9 +185,24 @@ function StorageUse() {
           <span style={{ width: `${share}%` }} />
         </span>
       )}
-      <p className="muted">{t('Images {images} · documents {documents} · boards and their history {boards} · published pieces {published}. Projects you deleted are not counted.', {
+      <p className="muted">{t('Images {images} · source library {documents} · boards, their history, comments and AI chats {boards} · published pieces {published}.', {
         images: bytes(use.images), documents: bytes(use.documents), boards: bytes(use.boards), published: bytes(use.publications),
       })}</p>
+      {use.deletedProjects > 0 && (
+        <div className="row">
+          <p className="grow">{tn(use.deletedProjects, '{n} project you deleted still holds {size}, until it is removed for good after {days} days.', '{n} projects you deleted still hold {size}, until they are removed for good after {days} days.', {
+            size: bytes(use.deleted), days: config?.purgeAfterDays ?? 30,
+          })}</p>
+          <Button size="sm" variant="danger" onClick={() => setConfirm(true)}>{t('Remove them now')}</Button>
+        </div>
+      )}
+      <Dialog open={confirm} onClose={() => setConfirm(false)} title={t('Remove your deleted projects for good?')}>
+        <p>{t('Their boards, images, comments and published pages are removed from the server. This cannot be undone.')}</p>
+        <div className="row row--end">
+          <Button onClick={() => setConfirm(false)}>{t('Cancel')}</Button>
+          <Button variant="danger-solid" disabled={purge.isPending} onClick={() => purge.mutate()}>{t('Remove for good')}</Button>
+        </div>
+      </Dialog>
     </div>
   );
 }

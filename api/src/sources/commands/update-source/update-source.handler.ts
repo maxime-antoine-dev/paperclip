@@ -24,7 +24,7 @@ export class UpdateSourceHandler implements ICommandHandler<UpdateSourceCommand,
     const { id: _id, file: _file, createdAt: _c, updatedAt: _u, ...current } = sourceOf(row);
     const next: SourceFields = { ...current, ...patch };
     if (!next.title && !next.url) throw new ApiError('INVALID_SOURCE', 'A source needs a title or a link.');
-    const source = await this.dataSource.transaction((m) => this.library.update(m, row.id, next));
+    const source = await this.library.withRoom(user.id, patch, () => this.dataSource.transaction((m) => this.library.update(m, row.id, next)));
     this.events.publish(new CitedSourcesChangedEvent(await this.library.projectsCiting(row.id)));
     return { source };
   }

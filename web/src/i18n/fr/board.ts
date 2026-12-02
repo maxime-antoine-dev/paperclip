@@ -196,6 +196,7 @@ export const board: Readonly<Record<string, string>> = {
   'Cannot redo: {reason}': 'Impossible de rétablir : {reason}',
   'Your changes were not saved: {reason}': 'Vos modifications n’ont pas été enregistrées : {reason}',
   'Not saved: {reason}': 'Non enregistré : {reason}',
+  'Not saved yet, kept on this device: {reason}': 'Pas encore enregistré, gardé sur cet appareil : {reason}',
   // Lot 11: the design pass.
   'Drop files or links here.': 'Déposez des fichiers ou des liens ici.',
   'They become sources and capsules.': 'Ils deviennent des sources et des capsules.',

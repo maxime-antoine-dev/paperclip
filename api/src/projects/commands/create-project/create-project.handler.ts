@@ -26,8 +26,11 @@ export class CreateProjectHandler implements ICommandHandler<CreateProjectComman
     // it reads as English. The web app always sends one.
     if (!isPieceLang(lang)) delete (writing as Partial<Writing>).language;
     const board = emptyBoard(presetTopics(preset.id, writing.language), writing);
-    await this.quota.check(user.id, Buffer.byteLength(JSON.stringify(board)), 'yours');
-    const project = await this.dataSource.transaction((m) => this.projects.create(m, user.id, name, board));
+    const counted = await this.quota.read(user.id);
+    const project = await this.dataSource.transaction(async (m) => {
+      await this.quota.check(m, counted, Buffer.byteLength(JSON.stringify(board)), 'yours');
+      return this.projects.create(m, user.id, name, board);
+    });
     return { project: { id: project.id, title: project.title }, warnings: [] };
   }
 }

@@ -4,7 +4,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { createAuthClient } from 'better-auth/react';
 import { magicLinkClient } from 'better-auth/client/plugins';
-import { client, unwrap, ApiError, NetworkError, type Schemas } from '../server/client.ts';
+import { client, onTermsNeeded, unwrap, ApiError, NetworkError, type Schemas } from '../server/client.ts';
 import { queryClient } from '../server/query-client.ts';
 import { clearAll, load, save } from './storage.ts';
 import { t } from './i18n.ts';
@@ -61,7 +61,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     unwrap(client.GET('/api/config')).then((c) => { setConfig(c); save(CONFIG_KEY, c); }).catch(() => {});
     const back = () => refresh();
     window.addEventListener('online', back);
-    return () => window.removeEventListener('online', back);
+    // Lot 12: terms that changed while the app was open show as soon as the server says so.
+    const stop = onTermsNeeded(() => void refresh());
+    return () => {
+      window.removeEventListener('online', back);
+      stop();
+    };
   }, [refresh]);
 
   const signOut = useCallback(async () => {

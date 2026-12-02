@@ -56,9 +56,16 @@ whether MCP is on or off. This module reads and deletes rows of `oauthConsent`,
   Only the authorization code and refresh grants exist: every token stands for a person.
 - **Disconnecting takes effect at once.** Each request checks that the person still has
   the app connected; `DisconnectAppCommand` also deletes its refresh tokens.
+- **The terms hold here too** (lot 12). On a server with terms, a request from an account
+  that has not accepted the current version answers 403 with a JSON-RPC error saying where
+  to accept them (accounts' `HasAcceptedTermsQuery`).
+- **Changes count like the person's own.** `change_board` goes through board's
+  `ApplyOpsCommand`, so the hourly write budget and the quota apply (lot 12, see
+  [quota](../quota/README.md)).
 - **Anyone may register an app** (dynamic registration, or a client metadata document
   fetched only from public addresses), but no app gets a token without the person's
   consent, given signed in on `/consent`, which names the app and where it sends them back.
+  Registrations are limited per address (lot 12, see [auth](../auth/README.md)).
 - **The app is credited.** Its changes go in the board's history as
   `appActor(clientId, name)`, with the person as `op_log.user_id`.
 - **The app asks its person, not paperclip.** `change_board` applies at once, unlike a chat

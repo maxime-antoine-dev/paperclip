@@ -30,6 +30,16 @@ change always shows up in a pull request.
 - **A busy database** (lot 7): a write that waited too long for SQLite's lock answers 503
   `DATABASE_BUSY` with `Retry-After: 1`. Nothing was written; the web app tries again by
   itself (the board keeps the change pending, other requests retry up to three times).
+- **Abuse limits** (lot 12): what an account writes (board changes, comments, AI chat
+  questions, source entries) counts against an hour (`WRITE_MB_PER_HOUR`): past it, 429
+  `WRITE_LIMIT` with `Retry-After` in seconds. The same writes are refused with 413
+  `QUOTA_EXCEEDED` once the owner of what they change stores more than 110% of their
+  quota. The board keeps refused changes pending and sends them again later.
+- **The terms** (lot 12): on a server with terms, a signed-in account that has not
+  accepted the current version gets 403 `TERMS_NOT_ACCEPTED` on every route but the
+  `/api/me` routes (who you are, storage, terms, export, purge), `/api/apps` (connected AI
+  apps), `GET /api/config`, the health checks, published pages and reports. AI apps over
+  MCP are refused too.
 - **Bodies** are JSON objects, up to 10 MB. Image and document uploads are
   `multipart/form-data` with the file in a `file` field. Uploads over the size limit are
   refused from their `Content-Length`, before the body is read.
@@ -80,6 +90,7 @@ everything thrown into this shape. An unexpected error is logged on the server a
 | `WRONG_ACCOUNT` | 403 | The invitation was sent to another email address than the one you are signed in with. |
 | `PAGE_REMOVED` | 403 | The operator removed this piece's published page after a report (lot 7). It cannot be published again until they restore it. |
 | `ADMIN_ONLY` | 403 | The admin routes are for the addresses in `ADMIN_EMAILS`, once confirmed (lot 7): by the confirmation email, or by signing in once with a sign-in link. |
+| `TERMS_NOT_ACCEPTED` | 403 | The server asks everyone to accept its terms, and this account has not accepted the current version (lot 12). Accept them (`POST /api/me/terms`) and try again. |
 | `EMAIL_NOT_VERIFIED` | 403 | Accepting an invitation, or sending a friend request (lot 5), needs a confirmed email address (only when the server sends email). |
 | `NOT_FOUND` | 404 | No such route, image, document, source, invitation, link, friend request, comment or capsule, or no such person among the members of your projects. |
 | `PROJECT_NOT_FOUND` | 404 | The project does not exist, was deleted, or you have no access to it. |
@@ -92,11 +103,12 @@ everything thrown into this shape. An unexpected error is logged on the server a
 | `INVITE_CLOSED` | 410 | The invitation was accepted, revoked or has expired. |
 | `TOO_LARGE` | 413 | The body, image or document is over its limit (`MAX_UPLOAD_MB`, `MAX_DOCUMENT_MB`). |
 | `BOARD_FULL` | 413 | The board reached its size limit (5 MB). |
-| `QUOTA_EXCEEDED` | 413 | Storing this would take the account over its storage quota (`QUOTA_MB`, lot 7). In someone else's project, the quota is the owner's. |
+| `QUOTA_EXCEEDED` | 413 | Storing this would take the account over its storage quota (`QUOTA_MB`, lot 7), or, for a change to what exists (board changes, comments, AI chat, source entries), the account already stores more than 110% of it (lot 12). In someone else's project, the quota is the owner's. Deleted projects count until they are removed for good. |
 | `UNSUPPORTED_FILE` | 415 | Not an image type the board accepts (PNG, JPEG, GIF, WebP, AVIF; never SVG). |
 | `AI_KEY_REFUSED` | 422 | The AI provider refused the API key (when connecting it, or later). |
 | `RATE_LIMITED` | 429 | Too many invitations sent in the last hour (40 per person), 100 friend requests waiting for an answer (lot 5), or more than 5 reports in an hour from one address (lot 7). |
 | `AI_RATE_LIMITED` | 429 | The AI provider says the key is over its rate or spending limit. |
+| `WRITE_LIMIT` | 429 | The account wrote more than `WRITE_MB_PER_HOUR` in the last hour (lot 12): board changes, comments, AI chat questions and source entries. `Retry-After` says in how many seconds enough of the hour has gone by. |
 | `SERVER_ERROR` | 500 | Something unexpected went wrong. |
 | `AI_BAD_REQUEST` | 502 | The AI provider refused the request (a model the key cannot use, an answer it declined), or its answer could not be used (no chart that reads, for `POST /api/ai/chart`; no text for any of the blocks asked, for `POST /api/projects/:id/write`). |
 | `AI_UNAVAILABLE` | 502 | The AI provider could not be reached, answered with an error, or did not answer in time. |
@@ -194,7 +206,8 @@ one API process (which is all paperclip runs).
 |---|---|---|
 | `GET /api/config` | anyone | Adds `quota` (bytes per account, or null), `terms` (null, or `{ version, operator, email, termsUrl, privacyUrl }`), `sourceUrl` and `purgeAfterDays`. |
 | `GET /api/me` | signed in | Adds `admin` (sees the admin page) and `termsAccepted` (accepted the current terms, or the server asks for none). |
-| `GET /api/me/storage` | signed in | `{ use: { images, documents, boards, publications, total }, quota }`, in bytes. |
+| `GET /api/me/storage` | signed in | `{ use: { images, documents, boards, publications, total, deleted, deletedProjects }, quota }`, in bytes. `documents` is the source library (documents and entries); `boards` holds their history, comments and AI chats; `deleted` is the part of `total` held by `deletedProjects` deleted projects, until they are removed for good (lot 12). |
+| `POST /api/me/storage/purge` | signed in | Removes your deleted projects for good now, with their images, comments and published pages (lot 12). Answers `{ projects }`, how many. Cannot be undone. |
 | `POST /api/me/terms` | signed in | `{ "version": "..." }` records that you accepted the server's terms. Only the current version is accepted (`INVALID_REQUEST` otherwise). |
 | `POST /api/reports` | anyone | `{ "page", "reason", "details", "email" }` reports a published page to the operator. `page` is its address or id; `reason` is one of `REPORT_REASONS` (`core/src/moderation.ts`); `details` is needed for `other`. 5 an hour per address (`RATE_LIMITED`). Only a page that is up, and that you may read, can be reported (`NOT_FOUND` otherwise, as for no page). Answers 201. |
 | `GET /api/health/ready` | anyone | `{ ok, diskFree }` when the database answers and the disk has room; 503 `NOT_READY` otherwise. For uptime checks; `/api/health` stays the plain "is the process up". |

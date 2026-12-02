@@ -129,7 +129,11 @@ export class PublishHandler implements ICommandHandler<PublishCommand, Publicati
       // The new version replaces the old one in the owner's storage.
       const filesSize = [...files.values()].reduce((n, b) => n + b.length, 0);
       const before = existing ? Buffer.byteLength(existing.snapshot ?? '') + existing.filesSize : 0;
-      await this.quota.check(user.id, Buffer.byteLength(snapshot) + filesSize - before, 'yours');
+      const adding = Buffer.byteLength(snapshot) + filesSize - before;
+      // Refused before the files are written when it is plain it will not fit; checked
+      // again inside the transaction, which a publish at the same moment cannot slip past.
+      const counted = await this.quota.read(user.id);
+      await this.quota.check(this.dataSource.manager, counted, adding, 'yours');
 
       await this.files.write(id, version, files);
       const at = nowIso();
@@ -147,6 +151,8 @@ export class PublishHandler implements ICommandHandler<PublishCommand, Publicati
           if (!still || still.deletedAt) throw new ApiError('PROJECT_NOT_FOUND', 'This project does not exist, or you do not have access to it.');
           // A transfer committed while the charts were sent: the piece is no longer yours to publish.
           if (still.ownerId !== user.id) throw new ApiError('OWNER_ONLY', 'Only the owner can do this.');
+          // The files written above are removed below if this refuses.
+          await this.quota.check(m, counted, adding, 'yours');
           if (existing) {
             // Removed by the operator while this was prepared.
             if ((await m.findOneBy(PublicationEntity, { id }))?.removedAt) throw removed();

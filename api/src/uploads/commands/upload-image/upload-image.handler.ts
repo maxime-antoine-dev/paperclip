@@ -30,13 +30,14 @@ export class UploadImageHandler implements ICommandHandler<UploadImageCommand, U
     if (file.size > this.config.maxUploadBytes) {
       throw new ApiError('TOO_LARGE', `Images are limited to ${Math.round(this.config.maxUploadBytes / 1048576)} MB.`);
     }
-    // An image counts for the project's owner, whoever adds it.
-    await this.quota.check(project.ownerId, file.size, project.ownerId === user!.id ? 'yours' : 'project');
     const name = (file.originalname || 'image').replace(/[^\w.\- ]+/g, '_').slice(0, 200);
     const id = serverId('f');
-    await this.dataSource.transaction((m) =>
-      m.insert(UploadEntity, { id, projectId: project.id, userId: user!.id, name, mime: file.mimetype, size: file.size, createdAt: nowIso() }),
-    );
+    // An image counts for the project's owner, whoever adds it.
+    const counted = await this.quota.read(project.ownerId);
+    await this.dataSource.transaction(async (m) => {
+      await this.quota.check(m, counted, file.size, project.ownerId === user!.id ? 'yours' : 'project');
+      await m.insert(UploadEntity, { id, projectId: project.id, userId: user!.id, name, mime: file.mimetype, size: file.size, createdAt: nowIso() });
+    });
     const dir = path.join(this.config.dataDir, 'uploads', project.id);
     await fsp.mkdir(dir, { recursive: true });
     await fsp.writeFile(path.join(dir, id), file.buffer);

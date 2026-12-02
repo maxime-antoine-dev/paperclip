@@ -3,6 +3,7 @@ import { QueryBus } from '@nestjs/cqrs';
 import { ApiOkResponse, ApiOperation, ApiProperty, ApiServiceUnavailableResponse, ApiTags } from '@nestjs/swagger';
 import { ErrorDto } from '../common/dto/error.dto';
 import { OK, OkDto } from '../common/dto/ok.dto';
+import { WithoutTerms } from '../common/session/without-terms.decorator';
 import { CheckReadyQuery } from './queries/check-ready/check-ready.query';
 import type { Ready } from './queries/check-ready/check-ready.handler';
 
@@ -14,6 +15,8 @@ class ReadyDto {
 /** For load balancers, the Docker health check and uptime checks. */
 @ApiTags('Server')
 @Controller('health')
+// Anyone may open it, so also someone who has not accepted the terms yet (lot 12).
+@WithoutTerms()
 export class HealthController {
   constructor(private readonly queries: QueryBus) {}
 

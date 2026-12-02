@@ -67,6 +67,8 @@ export function describeOp(op: Op, board: Board): string {
 }
 
 const BATCH = 50;
+/** Refusals that hold the changes back instead of dropping them (lot 12). */
+const HELD: ReadonlySet<string> = new Set(['WRITE_LIMIT', 'QUOTA_EXCEEDED', 'TERMS_NOT_ACCEPTED']);
 
 export class ProjectSync {
   readonly projectId: string;
@@ -96,6 +98,8 @@ export class ProjectSync {
   private es: EventSource | null = null;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private retryDelay = 2000;
+  /** The code that holds the changes back (lot 12), said once until a batch goes through. */
+  private heldBy: string | null = null;
   private stopped = false;
   /** Called with a sentence when a change is refused or cannot be saved. */
   onNotice: (message: string) => void = () => {};
@@ -360,6 +364,15 @@ export class ProjectSync {
             this.scheduleRetry();
             return;
           }
+          // Lot 12: refused for now, not for good: over the hour's writing, the owner's storage
+          // full, or terms to accept. The changes stay, and go again when the server says.
+          if (e instanceof ApiError && HELD.has(e.code ?? '')) {
+            if (this.heldBy !== e.code) this.onNotice(t('Not saved yet, kept on this device: {reason}', { reason: e.message }));
+            this.heldBy = e.code;
+            this.emit({ save: 'error' });
+            this.scheduleRetry((e.retryAfter ?? 60) * 1000);
+            return;
+          }
           if (e instanceof ApiError && (e.status === 403 || e.status === 404)) {
             this.pending = [];
             this.onNotice(t('Your changes were not saved: {reason}', { reason: e.message }));
@@ -379,19 +392,21 @@ export class ProjectSync {
         const entries = entriesOf(r);
         if (r.reset || !entries || !this.applyEntries(entries)) await this.reload();
         this.retryDelay = 2000;
+        this.heldBy = null;
         this.persist();
         this.recompute();
       }
       if (this.snap.save !== 'offline') this.emit({ save: 'saved', savedAt: new Date().toISOString() });
   }
 
-  private scheduleRetry() {
+  /** Tries again after the backoff, or after `delay` when the server said how long. */
+  private scheduleRetry(delay?: number) {
     if (this.retryTimer) return;
     this.retryTimer = setTimeout(() => {
       this.retryTimer = null;
       this.flush();
-    }, this.retryDelay);
-    this.retryDelay = Math.min(this.retryDelay * 2, 60_000);
+    }, delay ?? this.retryDelay);
+    if (delay === undefined) this.retryDelay = Math.min(this.retryDelay * 2, 60_000);
   }
 
   /** Fetches changes made elsewhere. */

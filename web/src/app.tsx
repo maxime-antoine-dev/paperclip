@@ -89,8 +89,9 @@ const router = createBrowserRouter([
       { path: '/signup', element: <AuthPage mode="signup" /> },
       { path: '/reset-password', element: <ResetPasswordPage /> },
       { path: '/p/:projectId', element: <RequireAuth><ProjectRoute /></RequireAuth> },
-      { path: '/s/:token', element: <SharedLinkPage /> },
-      { path: '/invite/:token', element: <InvitePage /> },
+      // Open to visitors who are signed out; someone signed in accepts the terms first (lot 12).
+      { path: '/s/:token', element: <TermsGate><SharedLinkPage /></TermsGate> },
+      { path: '/invite/:token', element: <TermsGate><InvitePage /></TermsGate> },
       { path: '/settings', element: <RequireAuth><SettingsPage /></RequireAuth> },
       { path: '/library', element: <RequireAuth><LibraryPage /></RequireAuth> },
       { path: '/friends', element: <RequireAuth><FriendsPage /></RequireAuth> },
