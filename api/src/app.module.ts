@@ -1,0 +1,47 @@
+import { type DynamicModule, Module } from '@nestjs/common';
+import { CqrsModule } from '@nestjs/cqrs';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { AccountsModule } from './accounts/accounts.module';
+import { AuthModule } from './auth/auth.module';
+import { BoardModule } from './board/board.module';
+import { ConfigModule } from './config/config.module';
+import type { Config } from './config/config';
+import { dataSourceOptions } from './database/database';
+import { installTransactionSerializer } from './database/transaction-serializer';
+import { ExchangeModule } from './exchange/exchange.module';
+import { HealthModule } from './health/health.module';
+import { LiveEventsModule } from './live-events/live-events.module';
+import { MailModule } from './mail/mail.module';
+import { ProjectsModule } from './projects/projects.module';
+import { SharingModule } from './sharing/sharing.module';
+import { SourcesModule } from './sources/sources.module';
+import { UploadsModule } from './uploads/uploads.module';
+
+installTransactionSerializer();
+
+/** The whole API. Built from a Config, so the tests can start several apps with different settings. */
+@Module({})
+export class AppModule {
+  static forRoot(config: Config): DynamicModule {
+    return {
+      module: AppModule,
+      imports: [
+        ConfigModule.forRoot(config),
+        CqrsModule.forRoot(),
+        // No retries: a database that does not open is a configuration error, said at once.
+        TypeOrmModule.forRoot({ ...dataSourceOptions(config), retryAttempts: 0 }),
+        MailModule,
+        LiveEventsModule,
+        HealthModule,
+        AuthModule,
+        AccountsModule,
+        ProjectsModule,
+        BoardModule,
+        SharingModule,
+        UploadsModule,
+        SourcesModule,
+        ExchangeModule,
+      ],
+    };
+  }
+}

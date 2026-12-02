@@ -1,0 +1,30 @@
+import { Controller, Get } from '@nestjs/common';
+import { QueryBus } from '@nestjs/cqrs';
+import { ApiOkResponse, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
+import { GetServerConfigQuery } from './queries/get-server-config/get-server-config.query';
+import type { ServerConfig } from './queries/get-server-config/get-server-config.handler';
+
+class ServerConfigDto {
+  @ApiProperty() version!: string;
+  @ApiProperty({ enum: ['open', 'invite-only'] }) signup!: string;
+  @ApiProperty({ enum: ['smtp', 'console'], description: 'console: emails are printed in the server terminal.' }) emailDelivery!: string;
+  @ApiProperty({ description: 'Password accounts must confirm their email before signing in.' }) emailVerification!: boolean;
+  @ApiProperty({ enum: ['github', 'google'], isArray: true }) providers!: string[];
+}
+
+/**
+ * Better Auth's own routes (/api/auth/*: sign-up, sign-in, sign-out, sign-in links, OAuth,
+ * delete-user) are not Nest routes and not in this file; see docs/API.md.
+ */
+@ApiTags('Server')
+@Controller('config')
+export class AuthController {
+  constructor(private readonly queries: QueryBus) {}
+
+  @ApiOperation({ summary: 'How this server signs people in' })
+  @ApiOkResponse({ type: ServerConfigDto })
+  @Get()
+  config(): Promise<ServerConfig> {
+    return this.queries.execute(new GetServerConfigQuery());
+  }
+}

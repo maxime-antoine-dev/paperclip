@@ -1,0 +1,42 @@
+// The one error type the API throws on purpose. Every error response is
+// `{ "error": "<a sentence for people>", "code": "<a stable code for clients>" }`, and the
+// codes are listed in docs/API.md. Clients branch on `code`, never on the sentence.
+
+export const ERROR_CODES = {
+  INVALID_JSON: 400,
+  INVALID_REQUEST: 400,
+  INVALID_CHANGE: 400,
+  INVALID_SOURCE: 400,
+  INVALID_IMPORT: 400,
+  SIGN_IN_REQUIRED: 401,
+  CROSS_SITE: 403,
+  READ_ONLY: 403,
+  OWNER_ONLY: 403,
+  WRONG_ACCOUNT: 403,
+  EMAIL_NOT_VERIFIED: 403,
+  NOT_FOUND: 404,
+  PROJECT_NOT_FOUND: 404,
+  ALREADY_MEMBER: 409,
+  INVITE_CLOSED: 410,
+  TOO_LARGE: 413,
+  BOARD_FULL: 413,
+  UNSUPPORTED_FILE: 415,
+  RATE_LIMITED: 429,
+  SERVER_ERROR: 500,
+} as const;
+
+export type ErrorCode = keyof typeof ERROR_CODES;
+
+export class ApiError extends Error {
+  readonly status: number;
+  constructor(
+    readonly code: ErrorCode,
+    message: string,
+  ) {
+    super(message);
+    this.status = ERROR_CODES[code];
+  }
+}
+
+/** The body of every error response. */
+export type ErrorBody = { error: string; code: ErrorCode };

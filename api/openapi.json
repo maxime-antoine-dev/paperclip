@@ -1,0 +1,2956 @@
+{
+  "components": {
+    "schemas": {
+      "AcceptedDto": {
+        "properties": {
+          "projectId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "projectId"
+        ],
+        "type": "object"
+      },
+      "AddSourceDto": {
+        "properties": {
+          "file": {
+            "description": "In a form only: the document.",
+            "format": "binary",
+            "type": "string"
+          },
+          "reuse": {
+            "description": "Return a source you already have (same DOI, ISBN, link or identical file) instead of a copy. In a form: \"true\".",
+            "type": "object"
+          },
+          "source": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SourceFieldsDto"
+              }
+            ],
+            "description": "As JSON: the fields. As a form: the fields as JSON text, next to the `file` field."
+          }
+        },
+        "type": "object"
+      },
+      "AddedSourceDto": {
+        "properties": {
+          "reused": {
+            "description": "True when an existing source was returned instead of a new one (status 200 rather than 201).",
+            "type": "boolean"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceDto"
+          }
+        },
+        "required": [
+          "source",
+          "reused"
+        ],
+        "type": "object"
+      },
+      "AppliedOpsDto": {
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/LoggedOpDto"
+            },
+            "type": "array"
+          },
+          "reset": {
+            "description": "True when the client is too far behind and must reload the board.",
+            "type": "boolean"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/OpResultDto"
+            },
+            "type": "array"
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "version",
+          "results"
+        ],
+        "type": "object"
+      },
+      "ApplyImportDto": {
+        "properties": {
+          "capsules": {
+            "items": {
+              "$ref": "#/components/schemas/ImportCapsuleItemDto"
+            },
+            "type": "array"
+          },
+          "markToCheck": {
+            "description": "Mark everything imported \"to check\".",
+            "type": "boolean"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ImportSourceItemDto"
+            },
+            "type": "array"
+          },
+          "target": {
+            "$ref": "#/components/schemas/ImportTargetDto"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/ImportTopicItemDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "target"
+        ],
+        "type": "object"
+      },
+      "ApplyOpsDto": {
+        "properties": {
+          "ops": {
+            "items": {
+              "$ref": "#/components/schemas/OpEnvelopeDto"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "since": {
+            "description": "The version the client has. Its missing changes come back in `entries`.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "ops"
+        ],
+        "type": "object"
+      },
+      "CitingProjectDto": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "type": "object"
+      },
+      "CreateInviteDto": {
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "role": {
+            "default": "editor",
+            "enum": [
+              "editor",
+              "viewer"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "type": "object"
+      },
+      "CreateProjectDto": {
+        "properties": {
+          "import": {
+            "additionalProperties": true,
+            "description": "A board file to import instead of a template: a paperclip export (version 1 or 2) or an original board.json.",
+            "type": "object"
+          },
+          "template": {
+            "description": "A template id from core (article, essay...). The first template when unknown.",
+            "type": "string"
+          },
+          "title": {
+            "description": "Required unless importing a board file, whose title is used when this is empty.",
+            "maxLength": 160,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "DocumentFormDto": {
+        "properties": {
+          "file": {
+            "format": "binary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "type": "object"
+      },
+      "ErrorDto": {
+        "properties": {
+          "code": {
+            "description": "A stable code for clients to branch on.",
+            "enum": [
+              "INVALID_JSON",
+              "INVALID_REQUEST",
+              "INVALID_CHANGE",
+              "INVALID_SOURCE",
+              "INVALID_IMPORT",
+              "SIGN_IN_REQUIRED",
+              "CROSS_SITE",
+              "READ_ONLY",
+              "OWNER_ONLY",
+              "WRONG_ACCOUNT",
+              "EMAIL_NOT_VERIFIED",
+              "NOT_FOUND",
+              "PROJECT_NOT_FOUND",
+              "ALREADY_MEMBER",
+              "INVITE_CLOSED",
+              "TOO_LARGE",
+              "BOARD_FULL",
+              "UNSUPPORTED_FILE",
+              "RATE_LIMITED",
+              "SERVER_ERROR"
+            ],
+            "type": "string"
+          },
+          "error": {
+            "description": "A sentence for people. Clients show it, and never branch on it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "error",
+          "code"
+        ],
+        "type": "object"
+      },
+      "ImageFormDto": {
+        "properties": {
+          "file": {
+            "description": "PNG, JPEG, GIF, WebP or AVIF.",
+            "format": "binary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "type": "object"
+      },
+      "ImportCapsuleItemDto": {
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "locator": {
+            "type": "string"
+          },
+          "source": {
+            "description": "The key of a source in this request.",
+            "nullable": true,
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "topic": {
+            "description": "The key of a topic in this request.",
+            "nullable": true,
+            "type": "string"
+          },
+          "type": {
+            "description": "A capsule kind id from core.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "type"
+        ],
+        "type": "object"
+      },
+      "ImportResultDto": {
+        "properties": {
+          "capsulesAdded": {
+            "type": "number"
+          },
+          "projectId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "sourcesAdded": {
+            "type": "number"
+          },
+          "sourcesReused": {
+            "type": "number"
+          },
+          "topicsAdded": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "sourcesAdded",
+          "sourcesReused",
+          "topicsAdded",
+          "capsulesAdded",
+          "projectId"
+        ],
+        "type": "object"
+      },
+      "ImportSourceItemDto": {
+        "properties": {
+          "fields": {
+            "additionalProperties": true,
+            "description": "The source fields (core SourceFields).",
+            "type": "object"
+          },
+          "key": {
+            "description": "Ties capsules to this source within the request.",
+            "type": "string"
+          },
+          "use": {
+            "description": "The id of a source already in your library, to use instead of a new one.",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "type": "object"
+      },
+      "ImportTargetDto": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "library",
+              "project",
+              "new-project"
+            ],
+            "type": "string"
+          },
+          "projectId": {
+            "description": "kind \"project\"",
+            "type": "string"
+          },
+          "title": {
+            "description": "kind \"new-project\"",
+            "type": "string"
+          },
+          "topicId": {
+            "description": "kind \"project\": where capsules without a topic of their own go",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
+      "ImportTopicItemDto": {
+        "properties": {
+          "blurb": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title"
+        ],
+        "type": "object"
+      },
+      "InviteDto": {
+        "properties": {
+          "createdAt": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "editor",
+              "viewer"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "role",
+          "createdAt",
+          "expiresAt"
+        ],
+        "type": "object"
+      },
+      "InviteInfoDto": {
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "invitedBy": {
+            "nullable": true,
+            "type": "string"
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectRefDto"
+          },
+          "role": {
+            "enum": [
+              "editor",
+              "viewer"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "accepted",
+              "revoked",
+              "expired"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "role",
+          "status",
+          "project",
+          "invitedBy"
+        ],
+        "type": "object"
+      },
+      "JoinedDto": {
+        "properties": {
+          "projectId": {
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "owner",
+              "editor",
+              "viewer"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "projectId",
+          "role"
+        ],
+        "type": "object"
+      },
+      "LibraryDto": {
+        "properties": {
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/LibrarySourceDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "sources"
+        ],
+        "type": "object"
+      },
+      "LibrarySourceDto": {
+        "properties": {
+          "accessed": {
+            "type": "string"
+          },
+          "authors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "check": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "doi": {
+            "type": "string"
+          },
+          "file": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SourceFileDto"
+              }
+            ],
+            "nullable": true,
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          },
+          "isbn": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "article",
+              "news",
+              "book",
+              "chapter",
+              "report",
+              "statistics",
+              "web",
+              "video",
+              "audio",
+              "interview",
+              "official",
+              "social",
+              "image",
+              "thesis",
+              "other"
+            ],
+            "type": "string"
+          },
+          "kindUnsure": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          },
+          "pages": {
+            "type": "string"
+          },
+          "projects": {
+            "description": "Projects you can open whose capsules cite it.",
+            "items": {
+              "$ref": "#/components/schemas/CitingProjectDto"
+            },
+            "type": "array"
+          },
+          "publishedIn": {
+            "type": "string"
+          },
+          "publisher": {
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "visibility": {
+            "enum": [
+              "friends",
+              "private"
+            ],
+            "type": "string"
+          },
+          "year": {
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "kindUnsure",
+          "title",
+          "authors",
+          "year",
+          "publishedIn",
+          "publisher",
+          "doi",
+          "isbn",
+          "url",
+          "accessed",
+          "pages",
+          "tags",
+          "note",
+          "check",
+          "visibility",
+          "file",
+          "createdAt",
+          "updatedAt",
+          "projects"
+        ],
+        "type": "object"
+      },
+      "LinkDto": {
+        "properties": {
+          "createdAt": {
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "editor",
+              "viewer"
+            ],
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "token",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "LoggedOpDto": {
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "by": {
+            "additionalProperties": true,
+            "description": "core Actor",
+            "type": "object"
+          },
+          "op": {
+            "additionalProperties": true,
+            "description": "core Op",
+            "type": "object"
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "version",
+          "op",
+          "by",
+          "at"
+        ],
+        "type": "object"
+      },
+      "MeDto": {
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/SessionUserDto"
+          }
+        },
+        "required": [
+          "user"
+        ],
+        "type": "object"
+      },
+      "MemberDto": {
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "image": {
+            "nullable": true,
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "owner",
+              "editor",
+              "viewer"
+            ],
+            "type": "string"
+          },
+          "since": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "viaLink": {
+            "description": "Joined through the share link: turning the link off removes them.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "userId",
+          "role",
+          "viaLink",
+          "name",
+          "email",
+          "image",
+          "since"
+        ],
+        "type": "object"
+      },
+      "OkDto": {
+        "properties": {
+          "ok": {
+            "example": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "type": "object"
+      },
+      "OpEnvelopeDto": {
+        "properties": {
+          "id": {
+            "description": "Chosen by the client, unique per project: a retry with the same id is not applied twice.",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "op": {
+            "additionalProperties": true,
+            "description": "The change (core Op), checked by core.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "op"
+        ],
+        "type": "object"
+      },
+      "OpResultDto": {
+        "properties": {
+          "error": {
+            "description": "Why the change was refused.",
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "opId": {
+            "type": "string"
+          },
+          "version": {
+            "description": "The version this change made, when it changed the board.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "opId",
+          "ok"
+        ],
+        "type": "object"
+      },
+      "OpsSinceDto": {
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/LoggedOpDto"
+            },
+            "type": "array"
+          },
+          "reset": {
+            "description": "True when the client is too far behind and must reload the board.",
+            "type": "boolean"
+          },
+          "version": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "type": "object"
+      },
+      "OwnerDto": {
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "email"
+        ],
+        "type": "object"
+      },
+      "PersonDto": {
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email"
+        ],
+        "type": "object"
+      },
+      "ProjectCreatedDto": {
+        "properties": {
+          "project": {
+            "$ref": "#/components/schemas/ProjectRefDto"
+          },
+          "warnings": {
+            "description": "What the import changed or skipped. Empty for a template.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "project",
+          "warnings"
+        ],
+        "type": "object"
+      },
+      "ProjectDetailDto": {
+        "properties": {
+          "board": {
+            "additionalProperties": true,
+            "description": "The board (core Board).",
+            "type": "object"
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectHeaderDto"
+          },
+          "version": {
+            "description": "The version of the board: how many changes the log holds.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "project",
+          "board",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ProjectHeaderDto": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "owner": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OwnerDto"
+              }
+            ],
+            "nullable": true,
+            "type": "object"
+          },
+          "role": {
+            "enum": [
+              "owner",
+              "editor",
+              "viewer"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "role",
+          "owner",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "ProjectListDto": {
+        "properties": {
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectListItemDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "projects"
+        ],
+        "type": "object"
+      },
+      "ProjectListItemDto": {
+        "properties": {
+          "createdAt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/PersonDto"
+          },
+          "role": {
+            "enum": [
+              "owner",
+              "editor",
+              "viewer"
+            ],
+            "type": "string"
+          },
+          "summary": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "Counts shown in the list (core Summary).",
+            "type": "object"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "role",
+          "summary",
+          "createdAt",
+          "updatedAt",
+          "owner"
+        ],
+        "type": "object"
+      },
+      "ProjectRefDto": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "type": "object"
+      },
+      "ProjectSourceDto": {
+        "properties": {
+          "accessed": {
+            "type": "string"
+          },
+          "authors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "doi": {
+            "type": "string"
+          },
+          "file": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SourceFileDto"
+              }
+            ],
+            "nullable": true,
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          },
+          "isbn": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "article",
+              "news",
+              "book",
+              "chapter",
+              "report",
+              "statistics",
+              "web",
+              "video",
+              "audio",
+              "interview",
+              "official",
+              "social",
+              "image",
+              "thesis",
+              "other"
+            ],
+            "type": "string"
+          },
+          "kindUnsure": {
+            "type": "boolean"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/SourceOwnerDto"
+          },
+          "pages": {
+            "type": "string"
+          },
+          "publishedIn": {
+            "type": "string"
+          },
+          "publisher": {
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "year": {
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "kindUnsure",
+          "title",
+          "authors",
+          "year",
+          "publishedIn",
+          "publisher",
+          "doi",
+          "isbn",
+          "url",
+          "accessed",
+          "pages",
+          "tags",
+          "file",
+          "createdAt",
+          "updatedAt",
+          "owner"
+        ],
+        "type": "object"
+      },
+      "ProjectSourcesDto": {
+        "properties": {
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectSourceDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "sources"
+        ],
+        "type": "object"
+      },
+      "RenameProjectDto": {
+        "properties": {
+          "title": {
+            "maxLength": 160,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "ServerConfigDto": {
+        "properties": {
+          "emailDelivery": {
+            "description": "console: emails are printed in the server terminal.",
+            "enum": [
+              "smtp",
+              "console"
+            ],
+            "type": "string"
+          },
+          "emailVerification": {
+            "description": "Password accounts must confirm their email before signing in.",
+            "type": "boolean"
+          },
+          "providers": {
+            "items": {
+              "enum": [
+                "github",
+                "google"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "signup": {
+            "enum": [
+              "open",
+              "invite-only"
+            ],
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "signup",
+          "emailDelivery",
+          "emailVerification",
+          "providers"
+        ],
+        "type": "object"
+      },
+      "SessionUserDto": {
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "emailVerified": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "image": {
+            "nullable": true,
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "image",
+          "emailVerified"
+        ],
+        "type": "object"
+      },
+      "SetLinkDto": {
+        "properties": {
+          "role": {
+            "description": "null turns the link off.",
+            "enum": [
+              "editor",
+              "viewer"
+            ],
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "role"
+        ],
+        "type": "object"
+      },
+      "SetRoleDto": {
+        "properties": {
+          "role": {
+            "enum": [
+              "editor",
+              "viewer"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "role"
+        ],
+        "type": "object"
+      },
+      "ShareLinkInfoDto": {
+        "properties": {
+          "memberRole": {
+            "description": "The role of the signed-in person, if already a member.",
+            "enum": [
+              "owner",
+              "editor",
+              "viewer"
+            ],
+            "nullable": true,
+            "type": "string"
+          },
+          "project": {
+            "$ref": "#/components/schemas/ShareLinkProjectDto"
+          },
+          "role": {
+            "enum": [
+              "editor",
+              "viewer"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "project",
+          "role",
+          "memberRole"
+        ],
+        "type": "object"
+      },
+      "ShareLinkProjectDto": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "owner": {
+            "nullable": true,
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "owner"
+        ],
+        "type": "object"
+      },
+      "SharingDto": {
+        "properties": {
+          "invites": {
+            "description": "Pending invitations only.",
+            "items": {
+              "$ref": "#/components/schemas/InviteDto"
+            },
+            "type": "array"
+          },
+          "link": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LinkDto"
+              }
+            ],
+            "nullable": true,
+            "type": "object"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/MemberDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "members",
+          "invites",
+          "link"
+        ],
+        "type": "object"
+      },
+      "SharingWithInviteLinkDto": {
+        "properties": {
+          "inviteLink": {
+            "description": "The invitation link, only when the server has no email delivery.",
+            "nullable": true,
+            "type": "string"
+          },
+          "invites": {
+            "description": "Pending invitations only.",
+            "items": {
+              "$ref": "#/components/schemas/InviteDto"
+            },
+            "type": "array"
+          },
+          "link": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LinkDto"
+              }
+            ],
+            "nullable": true,
+            "type": "object"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/MemberDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "members",
+          "invites",
+          "link",
+          "inviteLink"
+        ],
+        "type": "object"
+      },
+      "SourceDto": {
+        "properties": {
+          "accessed": {
+            "type": "string"
+          },
+          "authors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "check": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "doi": {
+            "type": "string"
+          },
+          "file": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SourceFileDto"
+              }
+            ],
+            "nullable": true,
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          },
+          "isbn": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "article",
+              "news",
+              "book",
+              "chapter",
+              "report",
+              "statistics",
+              "web",
+              "video",
+              "audio",
+              "interview",
+              "official",
+              "social",
+              "image",
+              "thesis",
+              "other"
+            ],
+            "type": "string"
+          },
+          "kindUnsure": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          },
+          "pages": {
+            "type": "string"
+          },
+          "publishedIn": {
+            "type": "string"
+          },
+          "publisher": {
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "visibility": {
+            "enum": [
+              "friends",
+              "private"
+            ],
+            "type": "string"
+          },
+          "year": {
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "kindUnsure",
+          "title",
+          "authors",
+          "year",
+          "publishedIn",
+          "publisher",
+          "doi",
+          "isbn",
+          "url",
+          "accessed",
+          "pages",
+          "tags",
+          "note",
+          "check",
+          "visibility",
+          "file",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "SourceFieldsDto": {
+        "properties": {
+          "accessed": {
+            "description": "The day a web page was read, YYYY-MM-DD.",
+            "type": "string"
+          },
+          "authors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "check": {
+            "description": "What is left to check about this source.",
+            "type": "string"
+          },
+          "doi": {
+            "type": "string"
+          },
+          "isbn": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "article",
+              "news",
+              "book",
+              "chapter",
+              "report",
+              "statistics",
+              "web",
+              "video",
+              "audio",
+              "interview",
+              "official",
+              "social",
+              "image",
+              "thesis",
+              "other"
+            ],
+            "type": "string"
+          },
+          "kindUnsure": {
+            "description": "True when the kind was guessed and nobody confirmed it.",
+            "type": "boolean"
+          },
+          "note": {
+            "description": "The owner's own note. Never shown to others.",
+            "type": "string"
+          },
+          "pages": {
+            "type": "string"
+          },
+          "publishedIn": {
+            "type": "string"
+          },
+          "publisher": {
+            "type": "string"
+          },
+          "tags": {
+            "description": "A list, or one string separated by commas.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "visibility": {
+            "enum": [
+              "friends",
+              "private"
+            ],
+            "type": "string"
+          },
+          "year": {
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "SourceFileDto": {
+        "properties": {
+          "mime": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "size": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "mime",
+          "size"
+        ],
+        "type": "object"
+      },
+      "SourceOwnerDto": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "SourceResultDto": {
+        "properties": {
+          "source": {
+            "$ref": "#/components/schemas/SourceDto"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "type": "object"
+      },
+      "UpdateSourceDto": {
+        "properties": {
+          "accessed": {
+            "description": "The day a web page was read, YYYY-MM-DD.",
+            "type": "string"
+          },
+          "authors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "check": {
+            "description": "What is left to check about this source.",
+            "type": "string"
+          },
+          "doi": {
+            "type": "string"
+          },
+          "isbn": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "article",
+              "news",
+              "book",
+              "chapter",
+              "report",
+              "statistics",
+              "web",
+              "video",
+              "audio",
+              "interview",
+              "official",
+              "social",
+              "image",
+              "thesis",
+              "other"
+            ],
+            "type": "string"
+          },
+          "kindUnsure": {
+            "description": "True when the kind was guessed and nobody confirmed it.",
+            "type": "boolean"
+          },
+          "note": {
+            "description": "The owner's own note. Never shown to others.",
+            "type": "string"
+          },
+          "pages": {
+            "type": "string"
+          },
+          "publishedIn": {
+            "type": "string"
+          },
+          "publisher": {
+            "type": "string"
+          },
+          "source": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SourceFieldsDto"
+              }
+            ],
+            "description": "The same fields, nested. Either form is accepted."
+          },
+          "tags": {
+            "description": "A list, or one string separated by commas.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "visibility": {
+            "enum": [
+              "friends",
+              "private"
+            ],
+            "type": "string"
+          },
+          "year": {
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "UploadedImageDto": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ref": {
+            "description": "What a capsule stores to show it: `file:<id>`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ref",
+          "name"
+        ],
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "cookie": {
+        "in": "cookie",
+        "name": "better-auth.session_token",
+        "type": "apiKey"
+      }
+    }
+  },
+  "info": {
+    "contact": {},
+    "description": "The API of paperclip. Sessions are cookies set by Better Auth under /api/auth (not listed here). Errors are `{ error, code }`, with the codes in docs/API.md. Writes from another origin are refused.",
+    "title": "paperclip API",
+    "version": "0.1.0"
+  },
+  "openapi": "3.0.0",
+  "paths": {
+    "/api/config": {
+      "get": {
+        "operationId": "AuthController_config",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServerConfigDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "How this server signs people in",
+        "tags": [
+          "Server"
+        ]
+      }
+    },
+    "/api/health": {
+      "get": {
+        "operationId": "HealthController_health",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "The API is up",
+        "tags": [
+          "Server"
+        ]
+      }
+    },
+    "/api/import": {
+      "post": {
+        "operationId": "ExchangeController_apply",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyImportDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResultDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Apply an import preview: sources to the library, topics and capsules to a project or a new one",
+        "tags": [
+          "Import and export"
+        ]
+      }
+    },
+    "/api/invites/{token}": {
+      "get": {
+        "operationId": "InvitationsController_invite",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteInfoDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "What an invitation is for, before signing in",
+        "tags": [
+          "Sharing"
+        ]
+      }
+    },
+    "/api/invites/{token}/accept": {
+      "post": {
+        "operationId": "InvitationsController_accept",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptedDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Accept an invitation, signed in as the invited address",
+        "tags": [
+          "Sharing"
+        ]
+      }
+    },
+    "/api/me": {
+      "get": {
+        "operationId": "AccountsController_me",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Who is signed in",
+        "tags": [
+          "Account"
+        ]
+      }
+    },
+    "/api/me/export": {
+      "get": {
+        "operationId": "AccountsController_export",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The export file."
+          }
+        },
+        "summary": "Download everything your account holds, as JSON",
+        "tags": [
+          "Account"
+        ]
+      }
+    },
+    "/api/projects": {
+      "get": {
+        "operationId": "ProjectsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectListDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "The projects you can open, most recently changed first",
+        "tags": [
+          "Projects"
+        ]
+      },
+      "post": {
+        "operationId": "ProjectsController_create",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateProjectDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectCreatedDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Create a project from a template, or from a board file with `import`",
+        "tags": [
+          "Projects"
+        ]
+      }
+    },
+    "/api/projects/{id}": {
+      "delete": {
+        "operationId": "ProjectsController_remove",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Delete a project for everyone (owner)",
+        "tags": [
+          "Projects"
+        ]
+      },
+      "get": {
+        "operationId": "ProjectsController_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectDetailDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "A project with its board and version. A share-link token gives view access",
+        "tags": [
+          "Projects"
+        ]
+      },
+      "patch": {
+        "operationId": "ProjectsController_rename",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameProjectDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Rename a project (editors)",
+        "tags": [
+          "Projects"
+        ]
+      }
+    },
+    "/api/projects/{id}/events": {
+      "get": {
+        "operationId": "LiveEventsController_events",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "An endless event stream."
+          }
+        },
+        "summary": "Live events of a project (text/event-stream): version, meta, access, sources, deleted, ping",
+        "tags": [
+          "Board"
+        ]
+      }
+    },
+    "/api/projects/{id}/export": {
+      "get": {
+        "operationId": "ExchangeController_project",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object"
+                }
+              }
+            },
+            "description": "A paperclip-board file."
+          }
+        },
+        "summary": "Download a project as a board file (format version 2, with the sources it cites)",
+        "tags": [
+          "Import and export"
+        ]
+      }
+    },
+    "/api/projects/{id}/files": {
+      "post": {
+        "operationId": "UploadsController_upload",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ImageFormDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadedImageDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Upload an image (editors)",
+        "tags": [
+          "Uploads"
+        ]
+      }
+    },
+    "/api/projects/{id}/files/{fileId}": {
+      "get": {
+        "operationId": "UploadsController_image",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "fileId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The image."
+          }
+        },
+        "summary": "An image of the project",
+        "tags": [
+          "Uploads"
+        ]
+      }
+    },
+    "/api/projects/{id}/invites": {
+      "post": {
+        "operationId": "SharingController_invite",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInviteDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharingWithInviteLinkDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Invite someone by email (owner). Replaces a pending invitation to the same address",
+        "tags": [
+          "Sharing"
+        ]
+      }
+    },
+    "/api/projects/{id}/invites/{inviteId}": {
+      "delete": {
+        "operationId": "SharingController_revoke",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "inviteId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharingDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Cancel a pending invitation (owner)",
+        "tags": [
+          "Sharing"
+        ]
+      }
+    },
+    "/api/projects/{id}/invites/{inviteId}/resend": {
+      "post": {
+        "operationId": "SharingController_resend",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "inviteId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharingWithInviteLinkDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Send a pending invitation again (owner)",
+        "tags": [
+          "Sharing"
+        ]
+      }
+    },
+    "/api/projects/{id}/leave": {
+      "post": {
+        "operationId": "ProjectsController_leave",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Leave a project shared with you",
+        "tags": [
+          "Projects"
+        ]
+      }
+    },
+    "/api/projects/{id}/link": {
+      "put": {
+        "operationId": "SharingController_link",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetLinkDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharingDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Turn the share link on, change what it allows, or turn it off with null (owner)",
+        "tags": [
+          "Sharing"
+        ]
+      }
+    },
+    "/api/projects/{id}/members/{userId}": {
+      "delete": {
+        "operationId": "SharingController_remove",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharingDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Remove a member (owner)",
+        "tags": [
+          "Sharing"
+        ]
+      },
+      "patch": {
+        "operationId": "SharingController_setRole",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetRoleDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharingDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Change a member's role (owner)",
+        "tags": [
+          "Sharing"
+        ]
+      }
+    },
+    "/api/projects/{id}/ops": {
+      "get": {
+        "operationId": "BoardController_since",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The version the client has.",
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsSinceDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "The changes after a version, or `reset` when the client must reload the board",
+        "tags": [
+          "Board"
+        ]
+      },
+      "post": {
+        "operationId": "BoardController_apply",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyOpsDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppliedOpsDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Apply changes, then get the ones the client missed (editors)",
+        "tags": [
+          "Board"
+        ]
+      }
+    },
+    "/api/projects/{id}/sharing": {
+      "get": {
+        "operationId": "SharingController_sharing",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharingDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Members, pending invitations and the share link (owner)",
+        "tags": [
+          "Sharing"
+        ]
+      }
+    },
+    "/api/projects/{id}/sources": {
+      "get": {
+        "operationId": "ProjectSourcesController_list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSourcesDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "The sources the project's capsules cite, without their owners' notes",
+        "tags": [
+          "Sources"
+        ]
+      }
+    },
+    "/api/projects/{id}/sources/{sid}/file": {
+      "get": {
+        "operationId": "ProjectSourcesController_file",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The document, with an ETag. 304 when the copy the browser has is current."
+          }
+        },
+        "summary": "The document of a source the project cites",
+        "tags": [
+          "Sources"
+        ]
+      }
+    },
+    "/api/share/{token}": {
+      "get": {
+        "operationId": "InvitationsController_shareLink",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareLinkInfoDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "What a share link opens",
+        "tags": [
+          "Sharing"
+        ]
+      }
+    },
+    "/api/share/{token}/join": {
+      "post": {
+        "operationId": "InvitationsController_join",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoinedDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Join a project through its share link",
+        "tags": [
+          "Sharing"
+        ]
+      }
+    },
+    "/api/sources": {
+      "get": {
+        "operationId": "SourcesController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Your library, newest first, with the projects that cite each source",
+        "tags": [
+          "Sources"
+        ]
+      },
+      "post": {
+        "operationId": "SourcesController_add",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddSourceDto"
+              }
+            },
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/AddSourceDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddedSourceDto"
+                }
+              }
+            },
+            "description": "An existing source was reused."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddedSourceDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Add a source: fields as JSON, or a form with a document. 200 instead of 201 when an existing one is reused",
+        "tags": [
+          "Sources"
+        ]
+      }
+    },
+    "/api/sources/export": {
+      "get": {
+        "operationId": "ExchangeController_library",
+        "parameters": [
+          {
+            "description": "Source ids separated by commas. All of the library when empty.",
+            "in": "query",
+            "name": "ids",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object"
+                }
+              }
+            },
+            "description": "A paperclip-library file."
+          }
+        },
+        "summary": "Download your library, or some of it, as a paperclip-library file",
+        "tags": [
+          "Import and export"
+        ]
+      }
+    },
+    "/api/sources/{sid}": {
+      "delete": {
+        "operationId": "SourcesController_remove",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Delete a source and its document. Capsules keep a dangling link",
+        "tags": [
+          "Sources"
+        ]
+      },
+      "patch": {
+        "operationId": "SourcesController_update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSourceDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceResultDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Edit a source of your library",
+        "tags": [
+          "Sources"
+        ]
+      }
+    },
+    "/api/sources/{sid}/file": {
+      "delete": {
+        "operationId": "SourcesController_removeFile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceResultDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Remove the document of a source, keeping the source",
+        "tags": [
+          "Sources"
+        ]
+      },
+      "get": {
+        "operationId": "SourcesController_file",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The document, with an ETag. 304 when the copy the browser has is current."
+          }
+        },
+        "summary": "The document of a source: inline when the browser can show it safely, otherwise a download",
+        "tags": [
+          "Sources"
+        ]
+      },
+      "put": {
+        "operationId": "SourcesController_setFile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentFormDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceResultDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Attach or replace the document of a source",
+        "tags": [
+          "Sources"
+        ]
+      }
+    }
+  },
+  "servers": [],
+  "tags": []
+}

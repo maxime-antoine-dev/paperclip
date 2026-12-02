@@ -1,0 +1,78 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import type { Role, Summary } from '@paperclip/core/model';
+
+const ROLES = ['owner', 'editor', 'viewer'];
+
+export class CreateProjectDto {
+  @ApiPropertyOptional({ description: 'Required unless importing a board file, whose title is used when this is empty.', maxLength: 160 })
+  title?: string;
+
+  @ApiPropertyOptional({ description: 'A template id from core (article, essay...). The first template when unknown.' })
+  template?: string;
+
+  @ApiPropertyOptional({
+    type: 'object',
+    additionalProperties: true,
+    description: 'A board file to import instead of a template: a paperclip export (version 1 or 2) or an original board.json.',
+  })
+  import?: unknown;
+}
+
+export class RenameProjectDto {
+  @ApiProperty({ maxLength: 160 })
+  title!: string;
+}
+
+export class PersonDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty() email!: string;
+}
+
+export class ProjectListItemDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() title!: string;
+  @ApiProperty({ enum: ROLES }) role!: Role;
+  @ApiProperty({ type: 'object', additionalProperties: { type: 'number' }, description: 'Counts shown in the list (core Summary).' })
+  summary!: Summary;
+  @ApiProperty() createdAt!: string;
+  @ApiProperty() updatedAt!: string;
+  @ApiProperty({ type: PersonDto }) owner!: PersonDto;
+}
+
+export class ProjectListDto {
+  @ApiProperty({ type: [ProjectListItemDto] })
+  projects!: ProjectListItemDto[];
+}
+
+export class ProjectRefDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() title!: string;
+}
+
+export class ProjectCreatedDto {
+  @ApiProperty({ type: ProjectRefDto }) project!: ProjectRefDto;
+  @ApiProperty({ type: [String], description: 'What the import changed or skipped. Empty for a template.' })
+  warnings!: string[];
+}
+
+export class OwnerDto {
+  @ApiProperty() name!: string;
+  @ApiProperty() email!: string;
+}
+
+export class ProjectHeaderDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() title!: string;
+  @ApiProperty({ enum: ROLES }) role!: Role;
+  @ApiProperty({ type: OwnerDto, nullable: true }) owner!: OwnerDto | null;
+  @ApiProperty() updatedAt!: string;
+}
+
+export class ProjectDetailDto {
+  @ApiProperty({ type: ProjectHeaderDto }) project!: ProjectHeaderDto;
+  @ApiProperty({ type: 'object', additionalProperties: true, description: 'The board (core Board).' })
+  board!: Record<string, unknown>;
+  @ApiProperty({ description: 'The version of the board: how many changes the log holds.' })
+  version!: number;
+}

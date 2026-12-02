@@ -1,0 +1,48 @@
+{
+  "name": "@paperclip/api",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-or-later",
+  "private": true,
+  "description": "The paperclip API: NestJS with commands and queries, TypeORM on SQLite, Better Auth.",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p . --noEmit && tsc -p test --noEmit",
+    "lint": "eslint src test --max-warnings 0",
+    "start": "node dist/main.js",
+    "db:migrate": "node dist/migrate.js",
+    "openapi:export": "node dist/openapi/export-openapi.js",
+    "openapi:check": "node dist/openapi/export-openapi.js --check"
+  },
+  "dependencies": {
+    "@nestjs/common": "12.5.1",
+    "@nestjs/core": "12.5.1",
+    "@nestjs/cqrs": "12.1.3",
+    "@nestjs/platform-express": "12.5.1",
+    "@nestjs/swagger": "12.1.2",
+    "@nestjs/typeorm": "12.0.3",
+    "@paperclip/core": "*",
+    "better-auth": "1.7.29",
+    "better-sqlite3": "12.11.1",
+    "class-transformer": "0.5.1",
+    "class-validator": "0.15.1",
+    "multer": "2.5.0",
+    "nodemailer": "10.6.2",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "typeorm": "0.3.31"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@swc/core": "1.16.22",
+    "@types/better-sqlite3": "9.6.0",
+    "@types/express": "5.0.6",
+    "@types/multer": "2.3.0",
+    "@types/node": "26.6.11",
+    "@types/nodemailer": "8.0.2",
+    "eslint": "10.15.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.73.0",
+    "unplugin-swc": "2.0.0",
+    "vitest": "5.1.2"
+  }
+}
