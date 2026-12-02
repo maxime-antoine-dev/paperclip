@@ -36,8 +36,8 @@ everywhere.
     what the material is in the piece, and a source's kind says what the document is.
     Both stay.
   - Design the library for lot 5's friends from the start: each source gets a visibility
-    now, so sharing later needs no data change. Friends see your sources by default (see
-    lot 5). Keeping a source private is a proposal, not yet decided.
+    now, so sharing later needs no data change. Every source is shared with your friends
+    by default. A **"Hide from friends"** checkbox keeps one private (see lot 5).
 - **Import from past AI conversations (you)**: paperclip shows a prompt to copy. You paste
   it into an old ChatGPT or Claude conversation, and it answers with a JSON file in
   paperclip's import format. You paste or drop that JSON into paperclip and get a
@@ -174,10 +174,13 @@ capsules: there is no separate document to keep in step with the board.
   - The library is filtered to **your own sources by default**. A switch shows **all**,
     yours plus your friends', or **one friend's** only.
   - **A friend sees your sources, and nothing else of yours**: not your notes, and not
-    your uploaded files. A friend sees one of your projects only when invited to it, the
+    your uploaded files. Sources are shared by default, except the ones where you ticked
+    "Hide from friends". A friend sees one of your projects only when invited to it, the
     same as anyone else.
   - **Sharing your articles (you)**: you can share an article you wrote with your friends.
-    They can read it, and it is always shown as yours, with you as the author.
+    A shared article is the **finished text of the project's redact mode**, read-only, and
+    always shown as yours, with you as the author. It never becomes a source by itself:
+    a friend who wants to cite it adds it to their library by hand, like any other source.
   - A friend's source can be added to your own library, keeping a note of whose it was.
 - Comments and @mentions on capsules and drafts, with a *commenter* role.
 - Presence: see who is on the board and which capsule they have open.
@@ -241,11 +244,11 @@ only costs are disk space and email.
   - **Friends** (lot 5): friendship is mutual, with a request and an accept. Friends see
     your sources only, plus projects they are invited to. You can share your articles with
     friends, always shown as yours.
+  - **Shared articles** (lot 5): only the finished text from redact mode. A friend can cite
+    one only by adding it to their library by hand.
+  - **Source visibility** (lots 2 and 5): sources are shared with friends by default, and
+    a "Hide from friends" checkbox keeps one private.
 
 ## Open decisions
 
 - **Name.** "paperclip" is a working name. Check trademarks and domains before launch.
-- **What a shared article is.** The read-only text of a project's redact view (lot 4),
-  or the whole project shown read-only? Can a friend cite it as a source in their own
-  library?
-- **Private sources.** Can you hide one source from your friends?
