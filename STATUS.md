@@ -239,6 +239,10 @@ Known gaps. Each one is a decision, not an oversight.
   do not reach peer ranges. Move to 13 when TypeORM allows it.
 - **TypeORM 1.x.** A major upgrade with its own migration guide, kept apart from this
   refactor so the two cannot hide each other's bugs.
+- **`npm audit` reports 5 moderate findings**, all in `glob` and `minimatch`: under TypeORM
+  0.3, which paperclip never asks to glob (entities and migrations are listed by hand), and
+  under `workbox-build`, which runs only when the app is built. The fixes are TypeORM 1.x
+  and a major `vite-plugin-pwa` release, each its own step.
 - **openapi-typescript wants TypeScript 5.** The repo uses TypeScript 6 (`@nestjs/swagger`
   accepts 5 or 6, and typescript-eslint loads TypeScript's JavaScript API, which TypeScript
   7 does not have yet), and
