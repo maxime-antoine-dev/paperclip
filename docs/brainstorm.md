@@ -22,6 +22,34 @@ everywhere.
   article, study, web page, interview, dataset) has its citation fields: authors, title,
   year, publisher, DOI or URL, accessed date, pages. Capsules point to a source, with a
   locator such as a page or timestamp, instead of copying text into a free field.
+- **A well-made library, sorted by kind automatically (you)**: sources are grouped by
+  kind, with counts. Candidate kinds are scholarly article, news article, book, book
+  chapter, report, statistics and datasets, web page, video, podcast and audio, interview,
+  official document (law, ruling, standard), social media post, image or artwork, and
+  thesis.
+  - The kind is guessed on entry: a DOI means an article, an ISBN a book, a YouTube link
+    a video, a known statistics site means statistics, and the file type helps too. Once
+    AI is connected (lot 3), it settles the unclear cases. You can always change the kind.
+  - The library also filters by year, by the projects that use a source, and by tag, and
+    it has search.
+  - A source's kind is not a capsule's kind. A capsule's kind (quote, event, figure...) says
+    what the material is in the piece, and a source's kind says what the document is.
+    Both stay.
+  - Design the library for lot 5's friends from the start: each source gets a visibility
+    (private or friends) now, so sharing later needs no data change.
+- **Import from past AI conversations (you)**: paperclip shows a prompt to copy. You paste
+  it into an old ChatGPT or Claude conversation, and it answers with a JSON file in
+  paperclip's import format. You paste or drop that JSON into paperclip and get a
+  **preview**. There you untick what you don't want, fix fields, choose where it goes
+  (library only, or a project and topic) and see duplicates of sources you already have.
+  Then you import.
+  - This needs no AI connected to paperclip, so it works for everyone.
+  - Prompt variants: sources only, sources with capsules, or a whole project structure.
+  - A published, versioned import format, with forgiving parsing: code fences and text
+    around the JSON are ignored, and errors name the item and field.
+  - A chatbot can invent references from memory. The preview should flag sources with no
+    link or identifier, and imported items should arrive marked "to check" by default.
+  - The same preview screen also serves the ordinary JSON imports.
 - **JSON export and import of sources and projects (you)**: export the whole library, a
   selection of sources, or a project with its sources, and import them back on any
   paperclip server. Project export already exists. Add the library, and a format version
@@ -85,26 +113,63 @@ Sources:
 
 ## Lot 4: Writing and drafting
 
-The board is the plan, and this lot turns it into text.
+The board is the plan, and this lot turns it into text. The text stays made of the
+capsules: there is no separate document to keep in step with the board.
 
-- **An editor per topic**: each topic gets a draft beside its capsules, in Markdown or
-  rich text, with a word count and a target length.
-- **Draft a section (you)**: write the draft of one topic from its capsules and sources,
-  with citations kept.
-- **Full draft (you)**: draft the whole piece from the structure, topic by topic, in order.
+- **A "redacted" section on every capsule (you)**: each capsule stores its written text.
+  The piece is the redacted text and images of all capsules, in board order, with topics
+  as headings. That makes traceability structural: every paragraph belongs to a capsule.
+- **Redact mode (you)**: a split view of the project.
+  - **Left**: the capsules in one vertical list, in order, grouped by topic.
+  - **Right**: the running text, one block per capsule. A block is a paragraph, or the
+    image of a picture or figure capsule, so images and paragraphs flow together.
+  - **Both sides are the same data.** Editing text on the right updates that capsule's
+    redacted text. Moving a capsule on the left moves its text and images on the right.
+    Dragging a block on the right moves its capsule.
+  - **Blocks move whole.** The text on the right shows drag handles per block. You cannot
+    move half a block: it is all or nothing.
+- **Block actions on hover (you)**: hovering a block shows its editing options. These
+  include **split in two (you)**, which splits it into two blocks, and therefore two
+  capsules. Further candidates: rewrite with AI, mark written, open the capsule, merge
+  with the next block.
+- **Draft a section (you)**: draft the redacted text of a topic's capsules from their
+  material and sources, with citations kept. Each block arrives as a suggestion to
+  accept, edit or reject.
+- **Full draft (you)**: draft every capsule of the piece from the structure, topic by
+  topic, in order, with the same per-block review.
+- A word count per topic and for the whole piece, with a target length.
 - **Built-in prompts (you)**: a library for outlines, a section draft, an introduction,
   a conclusion, a shorter version, a change of tone, and a check that every claim has a source.
 - **Custom prompts (you)**: write your own prompt with variables such as `{{topic}}`,
   `{{capsules}}`, `{{sources}}`, `{{style}}` and `{{length}}`. Keep it private or share
   it with a project.
 - **Style guide per project**: voice, audience, language and citation style, fed to every prompt.
-- **Versions**: every AI draft is a new version, and you can compare and restore.
-- **Traceability**: each paragraph knows which capsules it uses, and a capsule becomes
-  *written* when a kept paragraph uses it.
-- **Export** to Markdown, Word and PDF, with a bibliography in the chosen style.
+- **Versions**: earlier versions of each block's text, to compare and restore, AI drafts
+  included.
+- **Export** of the redact view to Markdown, Word and PDF, with a bibliography in the
+  chosen style.
+- **Presets, each with its own export mode (you)**: one preset per kind of writing. A
+  preset sets the starting topics, the capsule kinds it leans on, and how the piece is
+  exported. Examples:
+  - **article**: Markdown or Word, with footnotes;
+  - **investigation**: long form, with an annex of sources;
+  - **thesis chapter**: numbered sections, an academic citation style and a bibliography;
+  - **podcast episode**: a script with segments, timings and quotes to read out, plus
+    show notes with links;
+  - **grant proposal**: the required sections, with their word limits checked.
+
+  The starting structures can ship at any time. The export modes need the export above.
+- Two people typing in the same block at once need real co-editing of the text (a
+  CRDT such as Yjs). The current sync keeps the last whole value. Until then, show who
+  is editing a block.
 
 ## Lot 5: Working together
 
+- **Friends and their libraries (you)**: add friends, and browse their source libraries.
+  The library is filtered to **your own sources by default**. A switch shows **all**, yours
+  plus your friends', or **one friend's** only. A friend's source can be added to your
+  library, keeping a note of whose it was. Friends are separate from project members:
+  being friends gives access to libraries, not to projects.
 - Comments and @mentions on capsules and drafts, with a *commenter* role.
 - Presence: see who is on the board and which capsule they have open.
 - An activity feed per project, and email notifications that can be turned off.
@@ -118,32 +183,60 @@ The board is the plan, and this lot turns it into text.
 - More views of the same board: list, table, and a timeline for *event* capsules.
 - Tags, and search across all projects.
 - Bulk edit: select several capsules and change their status or topic at once.
-- Duplicate a project, archive a project, and a gallery of templates (article,
-  investigation, thesis chapter, podcast episode, grant proposal).
+- Duplicate a project, and archive a project. Presets per kind of writing are in lot 4.
 - Interface languages, starting with French.
 - An accessibility pass: keyboard drag and drop, screen reader labels, contrast.
 - A read-only public page for a finished board.
 
-## Lot 7: Hosted service
+## Lot 7: The public server
 
-- A landing page, terms, privacy policy, and a data processing agreement for EU customers.
-- Plans and billing, with quotas on storage and members.
-- An admin page: users, storage, abuse reports.
-- Content-Security-Policy, error reporting, uptime checks, automated off-site backups.
-- More than one server: a shared event bus, Postgres as an option.
-- A desktop app (Tauri) if the installed web app is not enough, for example to keep
+paperclip is free: no plans, no billing. The public server runs on a machine the owner
+already rents for other projects. AI runs on each person's own access, so the server's
+only costs are disk space and email.
+
+- **Deployment**: Docker Compose behind the server's existing reverse proxy, with a
+  deployment guide in the README.
+- **Protecting a shared server**: a storage quota per account, upload limits, limits on
+  sign-ups, and a way to report and remove abuse. Free still needs limits, because the
+  machine also runs other projects.
+- **Email delivery** for invitations and sign-in links: an SMTP provider.
+- **Terms of use and a privacy policy**, since strangers will create accounts. That
+  includes GDPR export (it exists) and deletion (it exists).
+- **An admin page**: users, storage, abuse reports.
+- **Operations**: Content-Security-Policy, error reporting, uptime checks, and automated
+  off-site backups.
+- **A simple landing page** that explains paperclip and links to the code.
+- **More than one server** (a shared event bus, Postgres as an option), only if one
+  machine stops being enough.
+- **A desktop app (Tauri)**, if the installed web app is not enough, for example to keep
   projects as local files.
+
+## Decided
+
+- **2026-12-01**:
+  - The name is paperclip.
+  - Stack: TypeScript and SQLite in one process.
+  - The foundation ships first, as lot 1.
+  - AI comes through people's own keys, Sign in with ChatGPT and an MCP connector.
+- **2026-12-02**:
+  - **Open source under AGPL-3.0-or-later, in a public repository.** Anyone can use,
+    change and self-host it. Anyone who runs a modified copy as an online service must
+    publish their changes.
+  - **Lot order: sources (lot 2), then AI (lot 3).**
+  - **100% free.** No pricing, no billing. The public server runs on the owner's rented
+    server, and the owner provides no AI, so it costs nothing extra.
+  - **Presets per kind of writing, each with its own export mode** (lot 4).
 
 ## Open decisions
 
-- **Licence and visibility.** The repository is private, so nobody else can clone it yet.
-  To let anyone self-host, make it public with a licence. AGPL-3.0 keeps anyone who runs
-  a modified hosted copy obliged to publish their changes. MIT lets anyone do anything,
-  closed forks included.
 - **Name.** "paperclip" is a working name. Check trademarks and domains before launch.
-- **Hosting.** One machine with a persistent disk is enough: a small VPS with Docker, or
-  Fly.io or Railway with a volume. Pick an EU region for EU users.
-- **Pricing.** Self-hosting is free. A hosted free tier with limits, and a paid plan for
-  more storage and members? AI costs nothing for the operator, so plans can stay cheap.
-- **Lot order.** Sources (lot 2) before AI (lot 3) makes the AI more useful, because it
-  has real sources to work with. The other way round gets the AI in front of people sooner.
+- **Splitting a block.** One block is one capsule, so a split makes a second capsule.
+  Which fields does the new one copy: source, kind, status, topic?
+- **Capsules with no text yet in redact mode.** Show an empty placeholder block, so gaps
+  are visible, or hide them, so the text reads cleanly? Perhaps a toggle.
+- **The *written* status.** Should a capsule become *written* by itself once it has
+  redacted text, or stay a manual choice?
+- **What friends see.** Citations and titles only, or also your notes and uploaded files?
+  Sharing someone else's PDF with friends can raise copyright issues, so files are best
+  kept private by default.
+- **Friend model.** Mutual friends (request and accept), or one-way follows?
