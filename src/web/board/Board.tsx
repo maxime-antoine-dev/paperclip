@@ -1,0 +1,264 @@
+// The topics and their capsules, with drag and drop: a mouse drags a capsule from anywhere,
+// a finger drags it by its symbol (so the page still scrolls under a finger).
+
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { ArrowDown, ArrowUp, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react';
+import { byOrder, INBOX, KINDS, STATUSES, type Board, type Capsule, type Topic } from '../../shared/model.ts';
+import type { Op } from '../../shared/ops.ts';
+import { StatusIcon } from '../components/icons.tsx';
+import { Button, IconButton, KindBadge, Menu, MenuItem } from '../components/ui.tsx';
+
+type Target = { topic: string; before: string | null };
+
+type Props = {
+  board: Board;
+  canEdit: boolean;
+  openId: string | null;
+  matches: (c: Capsule) => boolean;
+  onOpen: (id: string) => void;
+  onAdd: (topicId: string) => void;
+  dispatch: (op: Op) => string | null;
+};
+
+export function BoardView({ board, canEdit, openId, matches, onOpen, onAdd, dispatch }: Props) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [target, setTarget] = useState<Target | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const latest = useRef({ board, dispatch, canEdit });
+  latest.current = { board, dispatch, canEdit };
+  const suppressClick = useRef(false);
+
+  useEffect(() => {
+    type Drag = {
+      id: string; el: HTMLElement; pid: number; x0: number; y0: number; x: number; y: number;
+      active: boolean; ghost?: HTMLElement; offX: number; offY: number; raf: number; target: Target | null; overTopic: HTMLElement | null;
+    };
+    let drag: Drag | null = null;
+
+    const updateTarget = (x: number, y: number) => {
+      if (!drag?.ghost) return;
+      drag.ghost.style.transform = `translate(${x - drag.offX}px, ${y - drag.offY}px)`;
+      const under = document.elementFromPoint(x, y);
+      const topicEl = under?.closest<HTMLElement>('[data-topic]') ?? null;
+      if (drag.overTopic && drag.overTopic !== topicEl) drag.overTopic.classList.remove('is-over');
+      drag.overTopic = topicEl;
+      if (!topicEl) { drag.target = null; setTarget(null); return; }
+      topicEl.classList.add('is-over');
+      let before: string | null = null;
+      for (const el of topicEl.querySelectorAll<HTMLElement>('.capsule[data-id]')) {
+        if (el.dataset.id === drag.id) continue;
+        const r = el.getBoundingClientRect();
+        if (y < r.top - 3) { before = el.dataset.id!; break; }
+        if (y <= r.bottom + 3 && x < r.left + r.width / 2) { before = el.dataset.id!; break; }
+      }
+      const t = { topic: topicEl.dataset.topic!, before };
+      if (drag.target?.topic !== t.topic || drag.target?.before !== t.before) { drag.target = t; setTarget(t); }
+    };
+
+    const autoScroll = () => {
+      if (!drag?.active) return;
+      const top = (document.querySelector('.board-toolbar')?.getBoundingClientRect().bottom ?? 0);
+      const edge = 64;
+      let dy = 0;
+      if (drag.y < top + edge) dy = -Math.ceil((top + edge - drag.y) / 5);
+      else if (drag.y > window.innerHeight - edge) dy = Math.ceil((drag.y - (window.innerHeight - edge)) / 5);
+      if (dy) { window.scrollBy(0, dy); updateTarget(drag.x, drag.y); }
+      drag.raf = requestAnimationFrame(autoScroll);
+    };
+
+    const start = (e: PointerEvent) => {
+      if (!drag) return;
+      const r = drag.el.getBoundingClientRect();
+      drag.active = true;
+      drag.offX = e.clientX - r.left;
+      drag.offY = e.clientY - r.top;
+      const ghost = drag.el.cloneNode(true) as HTMLElement;
+      ghost.classList.add('capsule--ghost');
+      ghost.classList.remove('is-dim', 'is-open');
+      ghost.style.width = `${r.width}px`;
+      ghost.removeAttribute('data-id');
+      document.body.append(ghost);
+      drag.ghost = ghost;
+      document.body.classList.add('is-dragging');
+      setDragId(drag.id);
+      try { drag.el.setPointerCapture(e.pointerId); } catch { /* released */ }
+      drag.raf = requestAnimationFrame(autoScroll);
+    };
+
+    const end = (cancel: boolean) => {
+      if (!drag) return;
+      cancelAnimationFrame(drag.raf);
+      drag.ghost?.remove();
+      drag.overTopic?.classList.remove('is-over');
+      document.body.classList.remove('is-dragging');
+      const { id, target: t, active } = drag;
+      drag = null;
+      setDragId(null);
+      setTarget(null);
+      if (!active || cancel || !t) return;
+      latest.current.dispatch({ op: 'moveCapsule', id, topic: t.topic, before: t.before });
+    };
+
+    const onDown = (e: PointerEvent) => {
+      suppressClick.current = false;
+      if (!latest.current.canEdit || e.button !== 0) return;
+      const cap = (e.target as HTMLElement).closest<HTMLElement>('.capsule[data-id]');
+      if (!cap || !rootRef.current?.contains(cap)) return;
+      const handle = (e.target as HTMLElement).closest('.kind');
+      if (e.pointerType !== 'mouse' && !handle) return;
+      drag = { id: cap.dataset.id!, el: cap, pid: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, active: false, offX: 0, offY: 0, raf: 0, target: null, overTopic: null };
+      if (e.pointerType !== 'mouse') { e.preventDefault(); start(e); updateTarget(e.clientX, e.clientY); }
+    };
+    const onMove = (e: PointerEvent) => {
+      if (!drag || e.pointerId !== drag.pid) return;
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+      if (!drag.active) {
+        if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 5) return;
+        start(e);
+      }
+      e.preventDefault();
+      updateTarget(e.clientX, e.clientY);
+    };
+    const onUp = (e: PointerEvent) => {
+      if (!drag || e.pointerId !== drag.pid) return;
+      if (drag.active) suppressClick.current = true;
+      end(false);
+    };
+    const onCancel = (e: PointerEvent) => { if (drag && e.pointerId === drag.pid) end(true); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && drag?.active) end(true); };
+
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('pointermove', onMove, { passive: false });
+    document.addEventListener('pointerup', onUp);
+    document.addEventListener('pointercancel', onCancel);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerup', onUp);
+      document.removeEventListener('pointercancel', onCancel);
+      document.removeEventListener('keydown', onKey);
+      end(true);
+    };
+  }, []);
+
+  const open = (id: string) => {
+    if (suppressClick.current) { suppressClick.current = false; return; }
+    onOpen(id);
+  };
+
+  return (
+    <div className="topics" ref={rootRef}>
+      {board.topics.map((t, i) => (
+        <TopicCard key={t.id} topic={t} index={i} count={board.topics.length}
+          capsules={board.capsules.filter((c) => c.topic === t.id).sort(byOrder)}
+          canEdit={canEdit} openId={openId} dragId={dragId} target={target?.topic === t.id ? target : null}
+          editing={editing === t.id} setEditing={(v) => setEditing(v ? t.id : null)}
+          matches={matches} onOpen={open} onAdd={onAdd} dispatch={dispatch} />
+      ))}
+    </div>
+  );
+}
+
+function TopicCard(props: {
+  topic: Topic; index: number; count: number; capsules: Capsule[]; canEdit: boolean; openId: string | null;
+  dragId: string | null; target: Target | null; editing: boolean; setEditing: (v: boolean) => void;
+  matches: (c: Capsule) => boolean; onOpen: (id: string) => void; onAdd: (topicId: string) => void; dispatch: (op: Op) => string | null;
+}) {
+  const { topic: t, capsules, canEdit, target, editing } = props;
+  const isInbox = t.id === INBOX;
+  const [error, setError] = useState('');
+  const marker = <span className="insert-mark" aria-hidden="true" />;
+
+  function save(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    const err = props.dispatch({ op: 'updateTopic', id: t.id, patch: { title: String(fd.get('title') ?? ''), blurb: String(fd.get('blurb') ?? '') } });
+    if (err) setError(err); else { setError(''); props.setEditing(false); }
+  }
+
+  return (
+    <section className={`topic${isInbox ? ' topic--inbox' : ''}`} data-topic={t.id} aria-label={t.title}>
+      {editing ? (
+        <form className="topic__form" onSubmit={save}>
+          <label className="visually-hidden" htmlFor={`tt-${t.id}`}>Topic name</label>
+          <input id={`tt-${t.id}`} name="title" className="input" defaultValue={t.title} required maxLength={160} autoFocus />
+          <label className="visually-hidden" htmlFor={`tb-${t.id}`}>What this topic covers</label>
+          <textarea id={`tb-${t.id}`} name="blurb" className="input" rows={2} defaultValue={t.blurb} placeholder="What this topic covers (optional)" />
+          {error && <p className="form-error">{error}</p>}
+          <div className="row">
+            <Button type="submit" size="sm" variant="primary">Save</Button>
+            <Button size="sm" onClick={() => props.setEditing(false)}>Cancel</Button>
+          </div>
+        </form>
+      ) : (
+        <div className="topic__head">
+          <h2 className="topic__title">{t.title}</h2>
+          <span className="topic__count">{capsules.length}</span>
+          {canEdit && (
+            <>
+              <IconButton label={`New capsule in ${t.title}`} onClick={() => props.onAdd(t.id)}><Plus size={16} /></IconButton>
+              <Menu label={`Options for ${t.title}`} icon={<MoreHorizontal size={16} />}>
+                {(close) => (
+                  <>
+                    <MenuItem onClick={() => { close(); props.setEditing(true); }}><Pencil size={15} /> Rename</MenuItem>
+                    {!isInbox && <MenuItem disabled={props.index <= 1} onClick={() => { close(); props.dispatch({ op: 'moveTopic', id: t.id, dir: -1 }); }}><ArrowUp size={15} /> Move earlier</MenuItem>}
+                    {!isInbox && <MenuItem disabled={props.index >= props.count - 1} onClick={() => { close(); props.dispatch({ op: 'moveTopic', id: t.id, dir: 1 }); }}><ArrowDown size={15} /> Move later</MenuItem>}
+                    {!isInbox && (
+                      <MenuItem danger disabled={capsules.length > 0} onClick={() => { close(); props.dispatch({ op: 'deleteTopic', id: t.id }); }}>
+                        <Trash2 size={15} /> {capsules.length ? 'Empty it to delete it' : 'Delete topic'}
+                      </MenuItem>
+                    )}
+                  </>
+                )}
+              </Menu>
+            </>
+          )}
+        </div>
+      )}
+      {t.blurb && !editing && <p className="topic__blurb">{t.blurb}</p>}
+      {capsules.length > 0 && (
+        <div className="progress progress--thin" aria-hidden="true">
+          {STATUSES.map((s) => {
+            const n = capsules.filter((c) => c.status === s.id).length;
+            return n ? <span key={s.id} data-status={s.id} style={{ width: `${(100 * n) / capsules.length}%` }} /> : null;
+          })}
+        </div>
+      )}
+      <div className="capsules">
+        {capsules.map((c) => (
+          <CapsuleSlot key={c.id} before={target?.before === c.id ? marker : null}>
+            <CapsuleChip c={c} dim={!props.matches(c)} open={props.openId === c.id} dragging={props.dragId === c.id} onOpen={props.onOpen} />
+          </CapsuleSlot>
+        ))}
+        {target && target.before === null && marker}
+        {!capsules.length && <span className="empty-hint">{isInbox ? 'Nothing to sort.' : canEdit ? 'Drop capsules here.' : 'Empty.'}</span>}
+      </div>
+    </section>
+  );
+}
+
+function CapsuleSlot({ before, children }: { before: ReactNode; children: ReactNode }) {
+  return <>{before}{children}</>;
+}
+
+const KIND_LABEL = Object.fromEntries(KINDS.map((k) => [k.id, k.label]));
+const STATUS_LABEL = Object.fromEntries(STATUSES.map((s) => [s.id, s.label]));
+
+export function CapsuleChip({ c, dim, open, dragging, onOpen }: { c: Capsule; dim?: boolean; open?: boolean; dragging?: boolean; onOpen?: (id: string) => void }) {
+  const flags = [c.check && 'to check', c.aiRequest === 'waiting' && 'waiting for AI', c.optional && 'optional'].filter(Boolean);
+  return (
+    <button type="button" data-id={c.id} data-status={c.status}
+      className={['capsule', c.optional && 'is-optional', dim && 'is-dim', open && 'is-open', dragging && 'is-dragging'].filter(Boolean).join(' ')}
+      aria-label={`${c.title}. ${KIND_LABEL[c.type]}, ${STATUS_LABEL[c.status]}${flags.length ? `, ${flags.join(', ')}` : ''}. Open details.`}
+      onClick={() => onOpen?.(c.id)}>
+      <KindBadge kind={c.type} />
+      <span className="capsule__title">{c.title}</span>
+      <span className="capsule__status"><StatusIcon status={c.status} /></span>
+      {c.check && <span className="mark mark--check capsule__mark" aria-hidden="true">!</span>}
+      {c.aiRequest === 'waiting' && <span className="mark mark--ai capsule__mark capsule__mark--ai" aria-hidden="true" />}
+    </button>
+  );
+}

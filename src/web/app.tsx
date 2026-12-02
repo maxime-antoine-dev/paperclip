@@ -1,0 +1,80 @@
+import { useEffect, type ReactNode } from 'react';
+import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation, useRouteError, Link } from 'react-router';
+import { SessionProvider, useSession } from './lib/session.tsx';
+import { ToastProvider, Spinner, useToast } from './components/ui.tsx';
+import { onAppUpdate } from './lib/sw.ts';
+import { AuthPage } from './pages/AuthPage.tsx';
+import { ResetPasswordPage } from './pages/ResetPasswordPage.tsx';
+import { ProjectsPage } from './pages/ProjectsPage.tsx';
+import { ProjectRoute, SharedLinkPage } from './pages/ProjectPage.tsx';
+import { InvitePage } from './pages/InvitePage.tsx';
+import { SettingsPage } from './pages/SettingsPage.tsx';
+
+function Root() {
+  return (
+    <SessionProvider>
+      <ToastProvider>
+        <UpdateNotice />
+        <Outlet />
+      </ToastProvider>
+    </SessionProvider>
+  );
+}
+
+function UpdateNotice() {
+  const toast = useToast();
+  useEffect(() => onAppUpdate((reload) => toast('A new version of paperclip is ready.', { label: 'Reload', run: reload })), [toast]);
+  return null;
+}
+
+/** Pages that need an account send signed-out visitors to sign in, then back. */
+function RequireAuth({ children }: { children: ReactNode }) {
+  const { status } = useSession();
+  const loc = useLocation();
+  if (status === 'loading') return <div className="center"><Spinner /></div>;
+  if (status === 'signed-out') return <Navigate to={`/signin?next=${encodeURIComponent(loc.pathname + loc.search)}`} replace />;
+  return <>{children}</>;
+}
+
+function NotFound() {
+  return (
+    <div className="center">
+      <h1>Nothing here</h1>
+      <p className="muted">This page does not exist.</p>
+      <Link className="btn" to="/">Go to your projects</Link>
+    </div>
+  );
+}
+
+function ErrorPage() {
+  const err = useRouteError() as Error | undefined;
+  return (
+    <div className="center">
+      <h1>Something went wrong</h1>
+      <p className="muted">{err?.message ?? 'An unexpected error happened.'}</p>
+      <a className="btn" href="/">Reload paperclip</a>
+    </div>
+  );
+}
+
+const router = createBrowserRouter([
+  {
+    element: <Root />,
+    errorElement: <ErrorPage />,
+    children: [
+      { path: '/', element: <RequireAuth><ProjectsPage /></RequireAuth> },
+      { path: '/signin', element: <AuthPage mode="signin" /> },
+      { path: '/signup', element: <AuthPage mode="signup" /> },
+      { path: '/reset-password', element: <ResetPasswordPage /> },
+      { path: '/p/:projectId', element: <RequireAuth><ProjectRoute /></RequireAuth> },
+      { path: '/s/:token', element: <SharedLinkPage /> },
+      { path: '/invite/:token', element: <InvitePage /> },
+      { path: '/settings', element: <RequireAuth><SettingsPage /></RequireAuth> },
+      { path: '*', element: <NotFound /> },
+    ],
+  },
+]);
+
+export function App() {
+  return <RouterProvider router={router} />;
+}

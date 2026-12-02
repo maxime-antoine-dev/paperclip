@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest';
+import { applyOp, normalizeOp, OpError, type Op } from '../src/shared/ops.ts';
+import { emptyBoard, INBOX, type Actor, type Board } from '../src/shared/model.ts';
+
+const me: Actor = { kind: 'user', id: 'u1', name: 'Me' };
+let clock = 0;
+const ctx = () => ({ at: new Date(Date.UTC(2026, 11, 2, 10, 0, clock++)).toISOString(), by: me });
+const run = (b: Board, ...ops: Op[]) => ops.reduce((acc, op) => applyOp(acc, op, ctx()), b);
+const titles = (b: Board, topic: string) => b.capsules.filter((c) => c.topic === topic).sort((a, c) => a.order - c.order).map((c) => c.title);
+
+const add = (id: string, title: string, topic = INBOX, before: string | null = null): Op =>
+  ({ op: 'addCapsule', capsule: { id, title, topic, before } });
+
+describe('applyOp', () => {
+  it('adds capsules in order and records who added them', () => {
+    const b = run(emptyBoard(), add('c-a', 'A'), add('c-b', 'B'), add('c-c', 'C', INBOX, 'c-a'));
+    expect(titles(b, INBOX)).toEqual(['C', 'A', 'B']);
+    expect(b.capsules[0].origin).toEqual(me);
+    expect(b.capsules[0].history.at(-1)?.note).toBe('Added');
+  });
+
+  it('never modifies the board it is given', () => {
+    const b0 = run(emptyBoard(), add('c-a', 'A'));
+    const snapshot = JSON.stringify(b0);
+    run(b0, { op: 'updateCapsule', id: 'c-a', patch: { title: 'A2' } }, { op: 'deleteCapsule', id: 'c-a' });
+    expect(JSON.stringify(b0)).toBe(snapshot);
+  });
+
+  it('returns the same board when a change does nothing', () => {
+    const b0 = run(emptyBoard(), add('c-a', 'A'), add('c-b', 'B'));
+    expect(applyOp(b0, { op: 'updateCapsule', id: 'c-a', patch: { title: 'A' } }, ctx())).toBe(b0);
+    expect(applyOp(b0, { op: 'moveCapsule', id: 'c-a', topic: INBOX, before: 'c-b' }, ctx())).toBe(b0);
+    expect(applyOp(b0, { op: 'moveCapsule', id: 'c-b', topic: INBOX, before: null }, ctx())).toBe(b0);
+  });
+
+  it('moves capsules between topics and logs the move', () => {
+    let b = emptyBoard([{ id: 'hook', title: 'Hook' }]);
+    b = run(b, add('c-a', 'A'), add('c-b', 'B'), { op: 'moveCapsule', id: 'c-b', topic: 'hook', before: null });
+    expect(titles(b, 'hook')).toEqual(['B']);
+    expect(b.capsules.find((c) => c.id === 'c-b')?.history.at(-1)?.note).toBe('Moved to “Hook”');
+    b = run(b, { op: 'moveCapsule', id: 'c-a', topic: 'hook', before: 'c-b' });
+    expect(titles(b, 'hook')).toEqual(['A', 'B']);
+  });
+
+  it('describes edits in the history', () => {
+    const b = run(emptyBoard(), add('c-a', 'A'), { op: 'updateCapsule', id: 'c-a', patch: { status: 'ready', detail: 'x', source: 'y' } });
+    expect(b.capsules[0].history.at(-1)?.note).toBe('Status: Ready · Edited detail, source');
+  });
+
+  it('moves deleted capsules to the trash and restores them', () => {
+    let b = run(emptyBoard([{ id: 'hook', title: 'Hook' }]), add('c-a', 'A', 'hook'), { op: 'deleteCapsule', id: 'c-a' });
+    expect(b.capsules).toHaveLength(0);
+    expect(b.trash[0]).toMatchObject({ id: 'c-a', deletedBy: me });
+    b = run(b, { op: 'deleteTopic', id: 'hook' }, { op: 'restoreCapsule', id: 'c-a' });
+    expect(b.capsules[0]).toMatchObject({ id: 'c-a', topic: INBOX });
+    expect(b.capsules[0]).not.toHaveProperty('deletedAt');
+  });
+
+  it('refuses invalid changes with a message the person can act on', () => {
+    const b = run(emptyBoard([{ id: 'hook', title: 'Hook' }]), add('c-a', 'A', 'hook'));
+    const bad: [Op, RegExp][] = [
+      [add('c-b', '   '), /needs a title/],
+      [add('c-a', 'dup'), /already exists/],
+      [{ op: 'updateCapsule', id: 'c-a', patch: { type: 'nope' as never } }, /Unknown kind/],
+      [{ op: 'updateCapsule', id: 'c-a', patch: { title: 'x'.repeat(161) } }, /too long/],
+      [{ op: 'deleteTopic', id: 'hook' }, /Move or delete its capsules first/],
+      [{ op: 'deleteTopic', id: INBOX }, /cannot be deleted/],
+      [{ op: 'updateCapsule', id: 'c-zz', patch: { title: 'x' } }, /no longer exists/],
+    ];
+    for (const [op, msg] of bad) expect(() => applyOp(b, op, ctx())).toThrow(msg);
+    try { applyOp(b, bad[0][0], ctx()); } catch (e) { expect(e).toBeInstanceOf(OpError); }
+  });
+
+  it('keeps the Unsorted area first when topics move', () => {
+    let b = emptyBoard([{ id: 't-a', title: 'A' }, { id: 't-b', title: 'B' }]);
+    expect(applyOp(b, { op: 'moveTopic', id: 't-a', dir: -1 }, ctx())).toBe(b);
+    b = run(b, { op: 'moveTopic', id: 't-a', dir: 1 });
+    expect(b.topics.map((t) => t.id)).toEqual([INBOX, 't-b', 't-a']);
+  });
+
+  it('is deterministic: replaying the same log gives the same board', () => {
+    const log: { op: Op; at: string }[] = [];
+    const ops: Op[] = [add('c-a', 'A'), add('c-b', 'B'), add('c-c', 'C'),
+      { op: 'addTopic', topic: { id: 't-x', title: 'X' } },
+      { op: 'moveCapsule', id: 'c-c', topic: 't-x', before: null },
+      { op: 'updateCapsule', id: 'c-a', patch: { status: 'written' } },
+      { op: 'deleteCapsule', id: 'c-b' }];
+    let b1 = emptyBoard();
+    for (const op of ops) { const c = ctx(); log.push({ op, at: c.at }); b1 = applyOp(b1, op, c); }
+    const b2 = log.reduce((b, e) => applyOp(b, e.op, { at: e.at, by: me }), emptyBoard());
+    expect(b2).toEqual(b1);
+  });
+});
+
+describe('normalizeOp', () => {
+  it('fills in missing ids so the logged change is complete', () => {
+    const op = normalizeOp({ op: 'addCapsule', capsule: { title: 'A' } });
+    expect(op.op === 'addCapsule' && op.capsule.id).toMatch(/^c-/);
+  });
+  it('rejects unknown and malformed changes', () => {
+    expect(() => normalizeOp({ op: 'dropTable' })).toThrow(/Unknown change/);
+    expect(() => normalizeOp({ op: 'moveCapsule', id: '../x', topic: INBOX })).toThrow(/not valid/);
+    expect(() => normalizeOp('x')).toThrow(OpError);
+  });
+});

@@ -1,0 +1,23 @@
+# docker compose up -d   →   http://localhost:8787
+# Settings go in a .env file next to this one (see .env.example). All are optional.
+services:
+  paperclip:
+    build: .
+    image: paperclip
+    ports:
+      - "${PORT:-8787}:8787"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_URL: ${APP_URL:-http://localhost:${PORT:-8787}}
+      # Fixed inside the container, whatever .env says: PORT in .env only picks the host port.
+      PORT: "8787"
+      HOST: 0.0.0.0
+      DATA_DIR: /data
+    volumes:
+      - paperclip-data:/data
+    restart: unless-stopped
+
+volumes:
+  paperclip-data:

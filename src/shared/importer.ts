@@ -1,0 +1,110 @@
+// Turns a board file into a valid Board. Accepts paperclip's own export and the board.json of
+// the original local board app (fields `repo`, `review`, `origin: "you" | "claude"`).
+// Every field is rebuilt and checked: an imported file is untrusted input.
+
+import {
+  INBOX, LIMITS, ID_RE, KIND_IDS, STATUS_IDS, byOrder, newId,
+  type Actor, type Board, type Capsule, type HistoryEntry, type Topic, type TrashedCapsule, type KindId, type StatusId,
+} from './model.ts';
+
+export type ImportResult = { title: string; board: Board; warnings: string[] };
+
+const isObj = (v: unknown): v is Record<string, any> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const AI_CLAUDE: Actor = { kind: 'ai', id: 'claude', name: 'Claude' };
+
+export function importBoard(raw: unknown, importer: Actor, now: string): ImportResult {
+  if (!isObj(raw)) throw new Error('This file is not a board: it should be a JSON object.');
+  if (!Array.isArray(raw.capsules) || !Array.isArray(raw.topics)) {
+    throw new Error('This file is not a board: it has no "topics" and "capsules" lists.');
+  }
+  const warnings: string[] = [];
+  const warn = (w: string) => { if (warnings.length < 50) warnings.push(w); };
+
+  const text = (field: keyof typeof LIMITS.text, v: unknown, where: string) => {
+    if (typeof v !== 'string') return '';
+    const s = v.replace(/\r\n/g, '\n').trim();
+    const max = LIMITS.text[field];
+    if (s.length > max) { warn(`${where}: ${field} cut to ${max} characters.`); return s.slice(0, max); }
+    return s;
+  };
+  const iso = (v: unknown) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : now);
+  const actor = (v: unknown): Actor => {
+    if (v === 'claude') return AI_CLAUDE;
+    if (v === 'you' || v == null) return importer;
+    if (isObj(v) && (v.kind === 'user' || v.kind === 'ai') && typeof v.id === 'string' && typeof v.name === 'string') {
+      return { kind: v.kind, id: v.id.slice(0, 100), name: v.name.slice(0, 100) };
+    }
+    return importer;
+  };
+  const history = (v: unknown): HistoryEntry[] => (Array.isArray(v) ? v : [])
+    .filter(isObj)
+    .map((e) => ({ at: iso(e.at), by: actor(e.by), note: typeof e.note === 'string' ? e.note.slice(0, 300) : '' }))
+    .slice(-LIMITS.history);
+
+  // Topics
+  const topicIds = new Map<string, string>();
+  const topics: Topic[] = [];
+  for (const t of raw.topics.slice(0, LIMITS.topics)) {
+    if (!isObj(t)) continue;
+    const title = text('title', t.title, 'A topic') || 'Untitled topic';
+    let id = typeof t.id === 'string' && ID_RE.test(t.id) && !topicIds.has(t.id) ? t.id : newId('t');
+    if (t.id === INBOX) id = INBOX;
+    if (typeof t.id === 'string') topicIds.set(t.id, id);
+    if (topics.some((x) => x.id === id)) continue;
+    topics.push({ id, title, blurb: text('blurb', t.blurb, `Topic "${title}"`) });
+  }
+  if (raw.topics.length > LIMITS.topics) warn(`Only the first ${LIMITS.topics} topics were kept.`);
+  const inbox = topics.find((t) => t.id === INBOX);
+  const ordered = [inbox ?? { id: INBOX, title: 'Unsorted', blurb: '' }, ...topics.filter((t) => t.id !== INBOX)];
+
+  // Capsules
+  const seen = new Set<string>();
+  const capsule = (c: Record<string, any>): Capsule => {
+    const title = text('title', c.title, 'A capsule') || 'Untitled capsule';
+    const where = `Capsule "${title.slice(0, 40)}"`;
+    let id = typeof c.id === 'string' && ID_RE.test(c.id) ? c.id : newId('c');
+    if (seen.has(id)) id = newId('c');
+    seen.add(id);
+    let type = c.type as KindId;
+    if (!KIND_IDS.has(type)) { warn(`${where}: unknown kind "${c.type}", set to Idea.`); type = 'idea'; }
+    let status = c.status as StatusId;
+    if (!STATUS_IDS.has(status)) { warn(`${where}: unknown status "${c.status}", set to Not started.`); status = 'new'; }
+    const review = c.aiRequest ?? c.review ?? null;
+    return {
+      id, title, type, status,
+      topic: topicIds.get(c.topic) ?? INBOX,
+      order: Number.isFinite(c.order) ? c.order : 0,
+      detail: text('detail', c.detail, where),
+      source: text('source', c.source, where),
+      link: text('link', c.link, where),
+      ref: text('ref', c.ref ?? c.repo, where),
+      image: text('image', c.image, where),
+      next: text('next', c.next, where),
+      check: text('check', c.check, where),
+      optional: Boolean(c.optional),
+      aiRequest: review === 'waiting' || review === 'done' ? review : null,
+      origin: actor(c.origin),
+      createdAt: iso(c.createdAt),
+      updatedAt: iso(c.updatedAt),
+      history: history(c.history),
+    };
+  };
+
+  const capsules = raw.capsules.filter(isObj).slice(0, LIMITS.capsules).map(capsule);
+  if (raw.capsules.length > LIMITS.capsules) warn(`Only the first ${LIMITS.capsules} capsules were kept.`);
+  const trash: TrashedCapsule[] = (Array.isArray(raw.trash) ? raw.trash : [])
+    .filter(isObj).slice(-LIMITS.trash)
+    .map((c: Record<string, any>) => ({ ...capsule(c), deletedAt: iso(c.deletedAt), deletedBy: actor(c.deletedBy) }));
+
+  // Renumber each topic 0..n so the order is clean.
+  for (const t of ordered) {
+    capsules.filter((c) => c.topic === t.id).sort(byOrder).forEach((c, i) => { c.order = i; });
+  }
+
+  const board: Board = { schema: 1, topics: ordered, capsules, trash, updatedAt: now };
+  const size = JSON.stringify(board).length;
+  if (size > LIMITS.boardBytes) throw new Error(`This board is too large (${size} bytes, at most ${LIMITS.boardBytes}).`);
+  const title = typeof raw.meta?.title === 'string' ? raw.meta.title.trim().slice(0, 160)
+    : typeof raw.title === 'string' ? raw.title.trim().slice(0, 160) : '';
+  return { title, board, warnings };
+}

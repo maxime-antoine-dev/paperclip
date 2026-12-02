@@ -1,0 +1,43 @@
+import type { ReactNode } from 'react';
+import { Link, useNavigate } from 'react-router';
+import { Download, LogOut, Settings } from 'lucide-react';
+import { useSession } from '../lib/session.tsx';
+import { promptInstall, useCanInstall } from '../lib/pwa.ts';
+import { Avatar, Logo, Menu, MenuItem } from './ui.tsx';
+
+/** The bar at the top of every page: logo, page context, page actions, account menu. */
+export function AppHeader({ children, actions }: { children?: ReactNode; actions?: ReactNode }) {
+  const { me, signOut, offline } = useSession();
+  const navigate = useNavigate();
+  const canInstall = useCanInstall();
+  return (
+    <header className="app-header">
+      <div className="app-header__inner">
+        <Link to="/" className="app-header__brand" aria-label="paperclip, all projects">
+          <Logo size={26} />
+          <span className="app-header__name">paperclip</span>
+        </Link>
+        <div className="app-header__context">{children}</div>
+        <div className="app-header__actions">
+          {offline && <span className="pill pill--warning" title="Changes are kept on this device and sent when the connection is back.">Offline</span>}
+          {actions}
+          {me ? (
+            <Menu label="Account" icon={<Avatar name={me.name} email={me.email} />}>
+              {(close) => (
+                <>
+                  <div className="menu__label">{me.name || me.email}<br />{me.name && <span>{me.email}</span>}</div>
+                  <div className="menu__sep" />
+                  <MenuItem onClick={() => { close(); navigate('/settings'); }}><Settings size={16} /> Settings</MenuItem>
+                  {canInstall && <MenuItem onClick={() => { close(); promptInstall(); }}><Download size={16} /> Install the app</MenuItem>}
+                  <MenuItem onClick={async () => { close(); await signOut(); navigate('/signin'); }}><LogOut size={16} /> Sign out</MenuItem>
+                </>
+              )}
+            </Menu>
+          ) : (
+            <Link className="btn btn--sm" to={`/signin?next=${encodeURIComponent(location.pathname)}`}>Sign in</Link>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}

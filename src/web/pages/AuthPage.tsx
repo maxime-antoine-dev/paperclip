@@ -1,0 +1,148 @@
+import { useState, type FormEvent } from 'react';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
+import { Mail } from 'lucide-react';
+import { authClient, authError, useSession } from '../lib/session.tsx';
+import { Button, Field, Logo } from '../components/ui.tsx';
+
+type Sent = null | { kind: 'link' | 'reset' | 'verify'; email: string };
+
+/** Sign in or create an account: password, an emailed link, or GitHub / Google. */
+export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
+  const { status, config, refresh } = useSession();
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const next = safeNext(params.get('next'));
+  const [email, setEmail] = useState(params.get('email') ?? '');
+  const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [sent, setSent] = useState<Sent>(null);
+
+  if (status === 'signed-in') return <Navigate to={next} replace />;
+
+  const callbackURL = `${location.origin}${next}`;
+  const qs = new URLSearchParams({ ...(next !== '/' ? { next } : {}), ...(email ? { email } : {}) }).toString();
+
+  async function run(fn: () => Promise<string | null>) {
+    setBusy(true);
+    setError('');
+    try {
+      const err = await fn();
+      if (err) setError(err);
+    } catch {
+      setError('No connection to the server.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    run(async () => {
+      if (mode === 'signup') {
+        const r = await authClient.signUp.email({ email, password, name: name.trim() || email.split('@')[0], callbackURL });
+        const err = authError(r);
+        if (err) return err;
+        if (config?.emailVerification) { setSent({ kind: 'verify', email }); return null; }
+      } else {
+        const r = await authClient.signIn.email({ email, password, callbackURL });
+        if (r.error?.status === 403) { setSent({ kind: 'verify', email }); return null; }
+        const err = authError(r);
+        if (err) return err;
+      }
+      await refresh();
+      navigate(next, { replace: true });
+      return null;
+    });
+  }
+
+  const sendLink = () => run(async () => {
+    if (!email) return 'Enter your email first.';
+    const err = authError(await authClient.signIn.magicLink({ email, callbackURL }));
+    if (!err) setSent({ kind: 'link', email });
+    return err;
+  });
+
+  const sendReset = () => run(async () => {
+    if (!email) return 'Enter your email first.';
+    const err = authError(await authClient.requestPasswordReset({ email, redirectTo: `${location.origin}/reset-password` }));
+    if (!err) setSent({ kind: 'reset', email });
+    return err;
+  });
+
+  return (
+    <main className="auth">
+      <div className="auth__card">
+        <Link to="/" className="auth__brand"><Logo size={36} /><span>paperclip</span></Link>
+        {sent ? (
+          <div className="form">
+            <h1>Check your inbox</h1>
+            <p>
+              {sent.kind === 'link' && <>We sent a sign-in link to <strong>{sent.email}</strong>. It works once, for 15 minutes.</>}
+              {sent.kind === 'reset' && <>If an account exists for <strong>{sent.email}</strong>, we sent a link to choose a new password.</>}
+              {sent.kind === 'verify' && <>Confirm <strong>{sent.email}</strong> with the link we sent, then come back.</>}
+            </p>
+            {config?.emailDelivery === 'console' && <ConsoleMailNote />}
+            <Button onClick={() => setSent(null)}>Back</Button>
+          </div>
+        ) : (
+          <form className="form" onSubmit={submit} noValidate>
+            <h1>{mode === 'signin' ? 'Sign in' : 'Create your account'}</h1>
+            {mode === 'signup' && config?.signup === 'invite-only' && (
+              <p className="callout">This server creates accounts for invited people only. Use the address your invitation was sent to.</p>
+            )}
+            {mode === 'signup' && (
+              <Field label="Name" htmlFor="a-name">
+                <input id="a-name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="How collaborators see you" />
+              </Field>
+            )}
+            <Field label="Email" htmlFor="a-email">
+              <input id="a-email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+            </Field>
+            <Field label="Password" htmlFor="a-pass" hint={mode === 'signup' ? 'At least 8 characters.' : undefined}>
+              <input id="a-pass" type="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} required minLength={8}
+                value={password} onChange={(e) => setPassword(e.target.value)} />
+            </Field>
+            {error && <p className="form-error" role="alert">{error}</p>}
+            <Button type="submit" variant="primary" disabled={busy}>{mode === 'signin' ? 'Sign in' : 'Create account'}</Button>
+            {mode === 'signin' && (
+              <div className="row auth__links">
+                <Button variant="ghost" size="sm" onClick={sendLink} disabled={busy}><Mail size={15} /> Email me a sign-in link</Button>
+                <Button variant="ghost" size="sm" onClick={sendReset} disabled={busy}>Forgot your password?</Button>
+              </div>
+            )}
+            {config && config.providers.length > 0 && (
+              <>
+                <div className="auth__or"><span>or</span></div>
+                {config.providers.map((p) => (
+                  <Button key={p} disabled={busy} onClick={() => authClient.signIn.social({ provider: p, callbackURL })}>
+                    Continue with {p === 'github' ? 'GitHub' : 'Google'}
+                  </Button>
+                ))}
+              </>
+            )}
+            <p className="auth__switch">
+              {mode === 'signin'
+                ? <>No account yet? <Link to={`/signup${qs ? `?${qs}` : ''}`}>Create one</Link></>
+                : <>Already have an account? <Link to={`/signin${qs ? `?${qs}` : ''}`}>Sign in</Link></>}
+            </p>
+          </form>
+        )}
+      </div>
+    </main>
+  );
+}
+
+export function ConsoleMailNote() {
+  return (
+    <p className="callout callout--warning">
+      This paperclip server has no email delivery set up: the message was printed in the terminal where the server runs.
+    </p>
+  );
+}
+
+/** Only same-site paths, so a crafted link cannot send people elsewhere after signing in. */
+export function safeNext(v: string | null): string {
+  return v && v.startsWith('/') && !v.startsWith('//') ? v : '/';
+}

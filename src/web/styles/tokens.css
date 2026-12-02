@@ -1,0 +1,148 @@
+/* Design tokens. Every colour, size and radius the app uses is defined here, so a redesign
+   (e.g. from Claude Design) replaces this file and leaves the components alone.
+   Light theme by default; dark follows the system unless the person picks a theme. */
+
+:root {
+  --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 14px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+  --text-2xl: 26px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+
+  --header-h: 56px;
+  --page-max: 1180px;
+  --panel-w: 460px;
+
+  --color-bg: #f7f7f5;
+  --color-surface: #ffffff;
+  --color-surface-2: #f2f2ef;
+  --color-surface-3: #e9e9e5;
+  --color-border: #e2e2dd;
+  --color-border-strong: #cbcbc4;
+  --color-text: #1c1d1f;
+  --color-muted: #63666b;
+  --color-faint: #93969b;
+  --color-accent: #2f5f4f;
+  --color-accent-hover: #264d40;
+  --color-accent-contrast: #ffffff;
+  --color-on-solid: #ffffff; /* text and knobs on solid colours, and behind figures; same in both themes */
+  --color-accent-soft: #e4eee9;
+  --color-focus: #3567d6;
+  --color-danger: #b42318;
+  --color-danger-soft: #fdeceb;
+  --color-warning: #b45309;
+  --color-warning-soft: #fff4e0;
+  --color-overlay: rgba(20, 22, 24, 0.36);
+
+  --mark-check: #d9480f;
+  --mark-ai: #6d4ae0;
+
+  /* Status: background, line, foreground */
+  --st-new-bg: #f1f2f0;   --st-new-line: #a2a6a3;   --st-new-fg: #3a3f3c;
+  --st-todo-bg: #fff3d6;  --st-todo-line: #cf930c;  --st-todo-fg: #573f02;
+  --st-progress-bg: #e3edfc; --st-progress-line: #3a71cf; --st-progress-fg: #16376f;
+  --st-ready-bg: #daf1ea; --st-ready-line: #1b8f73; --st-ready-fg: #0b4637;
+  --st-written-bg: #2f6a52; --st-written-line: #2f6a52; --st-written-fg: #ffffff;
+
+  /* Kind badge: own work (solid), by others (outlined), material (soft) */
+  --kind-own-bg: #1c1d1f;    --kind-own-fg: #ffffff;
+  --kind-others-bg: #ffffff; --kind-others-fg: #1c1d1f;
+  --kind-material-bg: rgba(28, 29, 31, 0.08); --kind-material-fg: #1c1d1f;
+
+  --shadow-1: 0 1px 2px rgba(20, 22, 24, 0.06);
+  --shadow-2: 0 1px 2px rgba(20, 22, 24, 0.05), 0 6px 20px rgba(20, 22, 24, 0.07);
+  --shadow-pop: 0 4px 12px rgba(20, 22, 24, 0.1), 0 16px 40px rgba(20, 22, 24, 0.14);
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-bg: #141517;
+    --color-surface: #1b1c1f;
+    --color-surface-2: #222327;
+    --color-surface-3: #2b2c31;
+    --color-border: #2e3034;
+    --color-border-strong: #43464c;
+    --color-text: #e8e9eb;
+    --color-muted: #a2a5ab;
+    --color-faint: #73767c;
+    --color-accent: #7cc4a4;
+    --color-accent-hover: #93d3b6;
+    --color-accent-contrast: #0c1a14;
+    --color-accent-soft: #1d3a2e;
+    --color-focus: #7aa7f0;
+    --color-danger: #ff8278;
+    --color-danger-soft: #3a1c1a;
+    --color-warning: #f2b35c;
+    --color-warning-soft: #3a2c14;
+    --color-overlay: rgba(0, 0, 0, 0.55);
+    --mark-check: #ff8a4c;
+    --mark-ai: #a68dff;
+    --st-new-bg: #25272a;   --st-new-line: #6b6f75;   --st-new-fg: #d2d5d9;
+    --st-todo-bg: #3a2f10;  --st-todo-line: #c99a2e;  --st-todo-fg: #f4e0a6;
+    --st-progress-bg: #172a46; --st-progress-line: #5b8fe0; --st-progress-fg: #d0e1fb;
+    --st-ready-bg: #123a30; --st-ready-line: #3bb591; --st-ready-fg: #c3efe1;
+    --st-written-bg: #3bad85; --st-written-line: #3bad85; --st-written-fg: #07170f;
+    --kind-own-bg: #e8e9eb;    --kind-own-fg: #141517;
+    --kind-others-bg: #141517; --kind-others-fg: #e8e9eb;
+    --kind-material-bg: rgba(232, 233, 235, 0.12); --kind-material-fg: #e8e9eb;
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-2: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 20px rgba(0, 0, 0, 0.35);
+    --shadow-pop: 0 4px 12px rgba(0, 0, 0, 0.4), 0 16px 40px rgba(0, 0, 0, 0.5);
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --color-bg: #141517;
+  --color-surface: #1b1c1f;
+  --color-surface-2: #222327;
+  --color-surface-3: #2b2c31;
+  --color-border: #2e3034;
+  --color-border-strong: #43464c;
+  --color-text: #e8e9eb;
+  --color-muted: #a2a5ab;
+  --color-faint: #73767c;
+  --color-accent: #7cc4a4;
+  --color-accent-hover: #93d3b6;
+  --color-accent-contrast: #0c1a14;
+  --color-accent-soft: #1d3a2e;
+  --color-focus: #7aa7f0;
+  --color-danger: #ff8278;
+  --color-danger-soft: #3a1c1a;
+  --color-warning: #f2b35c;
+  --color-warning-soft: #3a2c14;
+  --color-overlay: rgba(0, 0, 0, 0.55);
+  --mark-check: #ff8a4c;
+  --mark-ai: #a68dff;
+  --st-new-bg: #25272a;   --st-new-line: #6b6f75;   --st-new-fg: #d2d5d9;
+  --st-todo-bg: #3a2f10;  --st-todo-line: #c99a2e;  --st-todo-fg: #f4e0a6;
+  --st-progress-bg: #172a46; --st-progress-line: #5b8fe0; --st-progress-fg: #d0e1fb;
+  --st-ready-bg: #123a30; --st-ready-line: #3bb591; --st-ready-fg: #c3efe1;
+  --st-written-bg: #3bad85; --st-written-line: #3bad85; --st-written-fg: #07170f;
+  --kind-own-bg: #e8e9eb;    --kind-own-fg: #141517;
+  --kind-others-bg: #141517; --kind-others-fg: #e8e9eb;
+  --kind-material-bg: rgba(232, 233, 235, 0.12); --kind-material-fg: #e8e9eb;
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-2: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 20px rgba(0, 0, 0, 0.35);
+  --shadow-pop: 0 4px 12px rgba(0, 0, 0, 0.4), 0 16px 40px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}

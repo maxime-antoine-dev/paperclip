@@ -1,0 +1,317 @@
+// The side panel (a full-screen sheet on phones): read a capsule, edit it, or add one.
+
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { ImagePlus, X } from 'lucide-react';
+import { KINDS, STATUSES, newId, type Board, type Capsule, type CapsuleFields } from '../../shared/model.ts';
+import type { Op } from '../../shared/ops.ts';
+import { api, errorText } from '../lib/api.ts';
+import { imageUrl } from '../lib/sync.ts';
+import { when } from '../lib/format.ts';
+import { Button, Field, IconButton, KindBadge, StatusSwatch, useToast } from '../components/ui.tsx';
+
+export type PanelState = null | { mode: 'view' | 'edit'; id: string } | { mode: 'add'; topic: string };
+
+type Props = {
+  state: PanelState;
+  board: Board;
+  projectId: string;
+  share: string | null;
+  canEdit: boolean;
+  dispatch: (op: Op) => string | null;
+  setState: (s: PanelState) => void;
+};
+
+export function CapsulePanel(props: Props) {
+  const { state, board, setState } = props;
+  const ref = useRef<HTMLElement>(null);
+  const capsule = state && state.mode !== 'add' ? board.capsules.find((c) => c.id === state.id) ?? null : null;
+  const missing = state && state.mode !== 'add' && !capsule;
+
+  useEffect(() => { if (missing) setState(null); }, [missing, setState]);
+  useEffect(() => {
+    if (!state) return;
+    ref.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || document.body.classList.contains('is-dragging')) return;
+      if (document.querySelector('dialog[open]')) return;
+      if (state.mode === 'edit') setState({ mode: 'view', id: state.id });
+      else setState(null);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [state?.mode, state && 'id' in state ? state.id : null]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!state || missing) return null;
+  return (
+    <>
+      <div className="panel-backdrop" onClick={() => setState(null)} aria-hidden="true" />
+      <aside className="panel" ref={ref} aria-label={state.mode === 'add' ? 'New capsule' : capsule?.title}>
+        {state.mode === 'view' && capsule && <View {...props} c={capsule} />}
+        {state.mode !== 'view' && <Form {...props} c={capsule} />}
+      </aside>
+    </>
+  );
+}
+
+function View({ c, board, projectId, share, canEdit, dispatch, setState }: Props & { c: Capsule }) {
+  const toast = useToast();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const kind = KINDS.find((k) => k.id === c.type);
+  const status = STATUSES.find((s) => s.id === c.status);
+  const topic = board.topics.find((t) => t.id === c.topic);
+  const img = c.image ? imageUrl(c.image, projectId, share) : null;
+  const link = /^https?:\/\//i.test(c.link) ? c.link : null;
+  const change = (op: Op) => { const err = dispatch(op); if (err) toast(err); };
+
+  async function upload(file: File) {
+    setUploading(true);
+    try {
+      const ref = await uploadImage(projectId, file);
+      change({ op: 'updateCapsule', id: c.id, patch: { image: ref } });
+    } catch (e) {
+      toast(errorText(e));
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  return (
+    <div className="panel__inner">
+      <div className="panel__top">
+        <span className="panel__kind"><KindBadge kind={c.type} /> {kind?.label}</span>
+        <IconButton label="Close" onClick={() => setState(null)}><X size={18} /></IconButton>
+      </div>
+      <h2 className="panel__title" tabIndex={-1} data-autofocus>{c.title}</h2>
+      <p className="panel__meta">
+        {status?.label} · in “{topic?.title ?? 'Unsorted'}” · added by {c.origin.name}{c.origin.kind === 'ai' ? ' (AI)' : ''}, {when(c.createdAt)}
+        {c.optional ? ' · optional' : ''}
+      </p>
+
+      {c.aiRequest === 'waiting' && (
+        <div className="callout callout--ai">
+          <span className="mark mark--ai" />
+          <div>
+            <p>Waiting for an AI assistant to enhance it. Connecting an assistant comes in a later version.</p>
+            {canEdit && <Button size="sm" onClick={() => change({ op: 'updateCapsule', id: c.id, patch: { aiRequest: null } })}>Withdraw the request</Button>}
+          </div>
+        </div>
+      )}
+      {c.check && (
+        <div className="callout callout--check">
+          <span className="mark mark--check">!</span>
+          <p><strong>To check: </strong>{c.check}</p>
+        </div>
+      )}
+
+      <section>
+        <h3>Status</h3>
+        <div className="seg" role="group" aria-label="Status">
+          {STATUSES.map((s) => (
+            <button key={s.id} type="button" aria-pressed={c.status === s.id} title={s.help} disabled={!canEdit}
+              onClick={() => change({ op: 'updateCapsule', id: c.id, patch: { status: s.id } })}>
+              <StatusSwatch status={s.id} /> {s.label}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {canEdit && (
+        <section>
+          <h3><label htmlFor="v-topic">Topic</label></h3>
+          <select id="v-topic" className="input" value={c.topic}
+            onChange={(e) => change({ op: 'moveCapsule', id: c.id, topic: e.target.value, before: null })}>
+            {board.topics.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+          </select>
+        </section>
+      )}
+
+      <section>
+        <h3>Detail</h3>
+        {c.image && (img ? (
+          <figure className="figure"><a href={img} target="_blank" rel="noopener noreferrer"><img src={img} alt={c.title} loading="lazy" /></a></figure>
+        ) : (
+          <div className="callout">
+            <p>Image <span className="mono">{c.image}</span> was not uploaded.</p>
+            {canEdit && (
+              <label className="btn btn--sm">
+                <ImagePlus size={15} /> {uploading ? 'Uploading…' : 'Upload it'}
+                <input type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
+              </label>
+            )}
+          </div>
+        ))}
+        {c.detail ? <p className="detail">{c.detail}</p> : <p className="panel__meta">No detail yet.</p>}
+      </section>
+
+      {(c.source || c.link || c.ref || c.next) && (
+        <section>
+          <h3>Sources and next step</h3>
+          <dl className="facts">
+            {c.source && <><dt>Source</dt><dd>{c.source}</dd></>}
+            {c.link && <><dt>Link</dt><dd>{link ? <a href={link} target="_blank" rel="noopener noreferrer">{c.link}</a> : c.link}</dd></>}
+            {c.ref && <><dt>Reference</dt><dd className="mono">{c.ref}</dd></>}
+            {c.next && <><dt>Next step</dt><dd>{c.next}</dd></>}
+          </dl>
+        </section>
+      )}
+
+      {canEdit && (
+        <section>
+          <div className="row">
+            <Button onClick={() => setState({ mode: 'edit', id: c.id })}>Edit</Button>
+            <Button variant="danger" onClick={() => setConfirmDelete(true)}>Delete</Button>
+          </div>
+          {confirmDelete && (
+            <div className="confirm">
+              <p>Delete this capsule? It goes to the trash of this project, where it can be restored.</p>
+              <div className="row">
+                <Button size="sm" variant="danger-solid" onClick={() => { setState(null); change({ op: 'deleteCapsule', id: c.id }); toast('Moved to the trash.'); }}>Delete</Button>
+                <Button size="sm" onClick={() => setConfirmDelete(false)}>Cancel</Button>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
+      {c.history.length > 0 && (
+        <section>
+          <h3>History</h3>
+          <ul className="history">
+            {[...c.history].reverse().map((e, i) => (
+              <li key={i}>
+                <time dateTime={e.at}>{when(e.at)}</time>
+                <span className="history__who">{e.by.name}{e.by.kind === 'ai' ? ' (AI)' : ''}</span>
+                <span>{e.note}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}
+
+const EMPTY: CapsuleFields = {
+  title: '', type: 'idea', status: 'new', detail: '', source: '', link: '', ref: '', image: '', next: '', check: '', optional: false, aiRequest: null,
+};
+
+function Form({ c, state, board, projectId, dispatch, setState }: Props & { c: Capsule | null }) {
+  const editing = state?.mode === 'edit' && c;
+  const [v, setV] = useState<CapsuleFields>(() => (c ? { ...EMPTY, ...pick(c) } : EMPTY));
+  const [topic, setTopic] = useState(state?.mode === 'add' ? state.topic : c?.topic ?? 'inbox');
+  const [error, setError] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const toast = useToast();
+  const set = <K extends keyof CapsuleFields>(k: K, value: CapsuleFields[K]) => setV((x) => ({ ...x, [k]: value }));
+  const cancel = () => setState(editing ? { mode: 'view', id: c.id } : null);
+
+  async function upload(file: File) {
+    setUploading(true);
+    try { set('image', await uploadImage(projectId, file)); } catch (e) { setError(errorText(e)); } finally { setUploading(false); }
+  }
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    let op: Op;
+    let id: string;
+    if (editing) {
+      const patch: Partial<CapsuleFields> = {};
+      for (const k of Object.keys(v) as (keyof CapsuleFields)[]) {
+        if (k === 'aiRequest') continue;
+        if (JSON.stringify(v[k]) !== JSON.stringify(c[k])) (patch as Record<string, unknown>)[k] = v[k];
+      }
+      id = c.id;
+      if (!Object.keys(patch).length) { setState({ mode: 'view', id }); return; }
+      op = { op: 'updateCapsule', id, patch };
+    } else {
+      id = newId('c');
+      const { aiRequest: _ai, ...fields } = v;
+      op = { op: 'addCapsule', capsule: { ...fields, id, topic, before: null } };
+    }
+    const err = dispatch(op);
+    if (err) { setError(err); return; }
+    toast(editing ? 'Changes saved.' : 'Capsule added.');
+    setState({ mode: 'view', id });
+  }
+
+  return (
+    <form className="panel__inner form" onSubmit={submit} noValidate>
+      <div className="panel__top">
+        <span className="panel__kind">{editing ? 'Edit capsule' : 'New capsule'}</span>
+        <IconButton label="Cancel" onClick={cancel}><X size={18} /></IconButton>
+      </div>
+      <Field label="Title" htmlFor="f-title">
+        <input id="f-title" data-autofocus value={v.title} maxLength={160} required onChange={(e) => set('title', e.target.value)}
+          placeholder="Short and specific, e.g. “Hou Yifan quits the women’s cycle”" />
+      </Field>
+      <div className="row">
+        <div className="grow"><Field label="Kind" htmlFor="f-type">
+          <select id="f-type" value={v.type} onChange={(e) => set('type', e.target.value as CapsuleFields['type'])}>
+            {KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
+          </select>
+        </Field></div>
+        <div className="grow"><Field label="Status" htmlFor="f-status">
+          <select id="f-status" value={v.status} onChange={(e) => set('status', e.target.value as CapsuleFields['status'])}>
+            {STATUSES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+          </select>
+        </Field></div>
+      </div>
+      {!editing && (
+        <Field label="Topic" htmlFor="f-topic">
+          <select id="f-topic" value={topic} onChange={(e) => setTopic(e.target.value)}>
+            {board.topics.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+          </select>
+        </Field>
+      )}
+      <Field label="Detail" htmlFor="f-detail">
+        <textarea id="f-detail" rows={6} value={v.detail} onChange={(e) => set('detail', e.target.value)} placeholder="What it is, the key numbers, why it matters here" />
+      </Field>
+      <Field label="Source" htmlFor="f-source">
+        <input id="f-source" value={v.source} onChange={(e) => set('source', e.target.value)} placeholder="Author year, title, or where it comes from" />
+      </Field>
+      <Field label="Link" htmlFor="f-link">
+        <input id="f-link" type="url" value={v.link} onChange={(e) => set('link', e.target.value)} placeholder="https://…" />
+      </Field>
+      <Field label="Reference" htmlFor="f-ref" hint="A file, table or figure name in your own material.">
+        <input id="f-ref" value={v.ref} onChange={(e) => set('ref', e.target.value)} />
+      </Field>
+      <Field label="Image" htmlFor="f-image" hint="Upload an image, or paste an https link.">
+        <div className="row">
+          <input id="f-image" className="input grow" value={v.image.startsWith('file:') ? 'Uploaded image' : v.image} readOnly={v.image.startsWith('file:')}
+            onChange={(e) => set('image', e.target.value)} placeholder="https://…" />
+          <label className="btn">
+            <ImagePlus size={16} /> {uploading ? 'Uploading…' : 'Upload'}
+            <input type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/avif" hidden onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
+          </label>
+          {v.image && <Button variant="ghost" onClick={() => set('image', '')}>Remove</Button>}
+        </div>
+      </Field>
+      <Field label="Next step" htmlFor="f-next">
+        <textarea id="f-next" rows={2} value={v.next} onChange={(e) => set('next', e.target.value)} />
+      </Field>
+      <Field label="To check" htmlFor="f-check">
+        <textarea id="f-check" rows={2} value={v.check} onChange={(e) => set('check', e.target.value)} placeholder="What still needs verifying. Empty it once checked." />
+      </Field>
+      <label className="check"><input type="checkbox" checked={v.optional} onChange={(e) => set('optional', e.target.checked)} /> Optional: may not make the final cut</label>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <div className="row panel__actions">
+        <Button type="submit" variant="primary" disabled={uploading}>{editing ? 'Save changes' : 'Add capsule'}</Button>
+        <Button onClick={cancel}>Cancel</Button>
+      </div>
+    </form>
+  );
+}
+
+function pick(c: Capsule): CapsuleFields {
+  const { title, type, status, detail, source, link, ref, image, next, check, optional, aiRequest } = c;
+  return { title, type, status, detail, source, link, ref, image, next, check, optional, aiRequest };
+}
+
+async function uploadImage(projectId: string, file: File): Promise<string> {
+  const form = new FormData();
+  form.append('file', file);
+  const r = await api<{ ref: string }>(`/api/projects/${projectId}/files`, { method: 'POST', body: form });
+  return r.ref;
+}
+

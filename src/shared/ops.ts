@@ -1,0 +1,267 @@
+// Every change the board accepts. The browser applies a change at once (optimistic), the
+// server applies it again and records it in the project's log, and other devices replay the
+// log. applyOp is deterministic (no clock, no randomness), so all three end up identical.
+
+import {
+  INBOX, LIMITS, ID_RE, KIND_IDS, STATUS_IDS, STATUSES, byOrder, newId,
+  type Actor, type Board, type Capsule, type CapsuleFields, type AiRequest,
+} from './model.ts';
+
+type TextField = keyof typeof LIMITS.text;
+
+export type CapsuleInput = Partial<CapsuleFields> & { id?: string; topic?: string; before?: string | null };
+
+export type Op =
+  | { op: 'addCapsule'; capsule: CapsuleInput & { id: string } }
+  | { op: 'updateCapsule'; id: string; patch: Partial<CapsuleFields> }
+  | { op: 'moveCapsule'; id: string; topic: string; before: string | null }
+  | { op: 'deleteCapsule'; id: string }
+  | { op: 'restoreCapsule'; id: string }
+  | { op: 'addTopic'; topic: { id: string; title: string; blurb?: string } }
+  | { op: 'updateTopic'; id: string; patch: { title?: string; blurb?: string } }
+  | { op: 'moveTopic'; id: string; dir: -1 | 1 }
+  | { op: 'deleteTopic'; id: string };
+
+export type OpName = Op['op'];
+
+/** A change with when and by whom. The server's log stores exactly this. */
+export type LoggedOp = { version: number; op: Op; at: string; by: Actor };
+
+/** An error the person can act on; anything else is a bug. */
+export class OpError extends Error {
+  readonly userFacing = true;
+}
+
+function fail(message: string): never {
+  throw new OpError(message);
+}
+
+const OP_NAMES: ReadonlySet<string> = new Set([
+  'addCapsule', 'updateCapsule', 'moveCapsule', 'deleteCapsule', 'restoreCapsule',
+  'addTopic', 'updateTopic', 'moveTopic', 'deleteTopic',
+]);
+
+const FIELD_LABEL: Record<string, string> = {
+  title: 'title', detail: 'detail', source: 'source', link: 'link', ref: 'reference', next: 'next step',
+  check: 'what to check', image: 'image', type: 'kind', optional: 'optional flag',
+};
+const STATUS_LABEL: Record<string, string> = Object.fromEntries(STATUSES.map((s) => [s.id, s.label]));
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
+
+export function cleanText(field: TextField, value: unknown): string {
+  if (value == null) return '';
+  if (typeof value !== 'string') fail(`The ${FIELD_LABEL[field] ?? field} must be text.`);
+  const v = value.replace(/\r\n/g, '\n').trim();
+  const max = LIMITS.text[field];
+  if (v.length > max) fail(`The ${FIELD_LABEL[field] ?? field} is too long (${v.length} characters, at most ${max}).`);
+  return v;
+}
+
+/** Validates the capsule fields present in `input`; returns only those. */
+export function cleanFields(input: Record<string, unknown>): Partial<CapsuleFields> {
+  const out: Partial<CapsuleFields> = {};
+  for (const f of ['title', 'detail', 'source', 'link', 'ref', 'image', 'next', 'check'] as const) {
+    if (f in input) out[f] = cleanText(f, input[f]);
+  }
+  if ('title' in out && !out.title) fail('A capsule needs a title.');
+  if ('type' in input) {
+    if (typeof input.type !== 'string' || !KIND_IDS.has(input.type)) fail(`Unknown kind "${String(input.type)}".`);
+    out.type = input.type as CapsuleFields['type'];
+  }
+  if ('status' in input) {
+    if (typeof input.status !== 'string' || !STATUS_IDS.has(input.status)) fail(`Unknown status "${String(input.status)}".`);
+    out.status = input.status as CapsuleFields['status'];
+  }
+  if ('optional' in input) out.optional = Boolean(input.optional);
+  if ('aiRequest' in input) {
+    if (![null, 'waiting', 'done'].includes(input.aiRequest as AiRequest)) fail('Unknown AI request state.');
+    out.aiRequest = input.aiRequest as AiRequest;
+  }
+  return out;
+}
+
+/**
+ * Checks the shape of a change sent by a client and fills in missing ids, so the change that is
+ * logged (and replayed by other devices) is complete. Throws OpError on anything malformed.
+ */
+export function normalizeOp(raw: unknown): Op {
+  if (!isObj(raw) || typeof raw.op !== 'string' || !OP_NAMES.has(raw.op)) fail('Unknown change.');
+  const id = (v: unknown, what: string) => {
+    if (typeof v !== 'string' || !ID_RE.test(v)) fail(`That ${what} id is not valid.`);
+    return v;
+  };
+  switch (raw.op) {
+    case 'addCapsule': {
+      if (!isObj(raw.capsule)) fail('A new capsule needs its fields.');
+      const c = raw.capsule;
+      return {
+        op: 'addCapsule',
+        capsule: {
+          ...c,
+          id: c.id == null ? newId('c') : id(c.id, 'capsule'),
+          topic: str(c.topic),
+          before: c.before == null ? null : id(c.before, 'capsule'),
+        } as CapsuleInput & { id: string },
+      };
+    }
+    case 'updateCapsule':
+      if (!isObj(raw.patch)) fail('Nothing to change.');
+      return { op: 'updateCapsule', id: id(raw.id, 'capsule'), patch: raw.patch as Partial<CapsuleFields> };
+    case 'moveCapsule':
+      return {
+        op: 'moveCapsule', id: id(raw.id, 'capsule'), topic: id(raw.topic, 'topic'),
+        before: raw.before == null ? null : id(raw.before, 'capsule'),
+      };
+    case 'deleteCapsule':
+    case 'restoreCapsule':
+      return { op: raw.op, id: id(raw.id, 'capsule') };
+    case 'addTopic': {
+      if (!isObj(raw.topic)) fail('A new topic needs a name.');
+      const t = raw.topic;
+      return {
+        op: 'addTopic',
+        topic: { id: t.id == null ? newId('t') : id(t.id, 'topic'), title: str(t.title) ?? '', blurb: str(t.blurb) ?? '' },
+      };
+    }
+    case 'updateTopic':
+      if (!isObj(raw.patch)) fail('Nothing to change.');
+      return { op: 'updateTopic', id: id(raw.id, 'topic'), patch: raw.patch as { title?: string; blurb?: string } };
+    case 'moveTopic':
+      return { op: 'moveTopic', id: id(raw.id, 'topic'), dir: raw.dir === -1 ? -1 : 1 };
+    case 'deleteTopic':
+      return { op: 'deleteTopic', id: id(raw.id, 'topic') };
+    default:
+      return fail('Unknown change.');
+  }
+}
+
+function place(board: Board, capsule: Capsule, topicId: string, beforeId: string | null) {
+  const list = board.capsules.filter((x) => x.topic === topicId && x.id !== capsule.id).sort(byOrder);
+  let idx = beforeId ? list.findIndex((x) => x.id === beforeId) : -1;
+  if (idx < 0) idx = list.length;
+  list.splice(idx, 0, capsule);
+  capsule.topic = topicId;
+  list.forEach((x, i) => { x.order = i; });
+}
+
+/**
+ * Applies one change and returns the new board; the input is never modified. Returns the same
+ * board object when the change does nothing. `at` and `by` are recorded in the capsule history.
+ */
+export function applyOp(board: Board, op: Op, ctx: { at: string; by: Actor }): Board {
+  const b = structuredClone(board);
+  const { at, by } = ctx;
+  const topicOf = (id: string) => b.topics.find((t) => t.id === id);
+  const capsuleOf = (id: string) => b.capsules.find((c) => c.id === id) ?? fail('That capsule no longer exists.');
+  const log = (c: Capsule, note: string) => {
+    c.history = [...(c.history ?? []), { at, by, note }].slice(-LIMITS.history);
+    c.updatedAt = at;
+  };
+
+  switch (op.op) {
+    case 'addCapsule': {
+      const input = op.capsule;
+      if (!ID_RE.test(input.id)) fail('That capsule id is not valid.');
+      if (b.capsules.some((c) => c.id === input.id) || b.trash.some((c) => c.id === input.id)) {
+        fail('A capsule with this id already exists.');
+      }
+      if (b.capsules.length >= LIMITS.capsules) fail(`A board holds at most ${LIMITS.capsules} capsules.`);
+      const f = cleanFields(input as Record<string, unknown>);
+      if (!f.title) fail('A capsule needs a title.');
+      const topic = input.topic && topicOf(input.topic) ? input.topic : INBOX;
+      const c: Capsule = {
+        id: input.id, title: f.title, type: f.type ?? 'idea', status: f.status ?? 'new', topic, order: 0,
+        detail: f.detail ?? '', source: f.source ?? '', link: f.link ?? '', ref: f.ref ?? '', image: f.image ?? '',
+        next: f.next ?? '', check: f.check ?? '', optional: f.optional ?? false, aiRequest: f.aiRequest ?? null,
+        origin: by, createdAt: at, updatedAt: at, history: [],
+      };
+      b.capsules.push(c);
+      place(b, c, topic, input.before ?? null);
+      log(c, 'Added');
+      break;
+    }
+    case 'updateCapsule': {
+      const c = capsuleOf(op.id);
+      const patch = cleanFields(op.patch as Record<string, unknown>);
+      const changed = (Object.keys(patch) as (keyof CapsuleFields)[])
+        .filter((k) => JSON.stringify(c[k] ?? '') !== JSON.stringify(patch[k] ?? ''));
+      if (!changed.length) return board;
+      const notes: string[] = [];
+      if (changed.includes('status')) notes.push(`Status: ${STATUS_LABEL[patch.status!]}`);
+      if (changed.includes('aiRequest')) {
+        notes.push(patch.aiRequest === 'waiting' ? 'Asked AI to enhance' : patch.aiRequest === 'done' ? 'Enhanced by AI' : 'AI request withdrawn');
+      }
+      const edited = changed.filter((k) => k !== 'status' && k !== 'aiRequest').map((k) => FIELD_LABEL[k] ?? k);
+      if (edited.length) notes.push(`Edited ${edited.join(', ')}`);
+      Object.assign(c, patch);
+      log(c, notes.join(' · '));
+      break;
+    }
+    case 'moveCapsule': {
+      const c = capsuleOf(op.id);
+      const t = topicOf(op.topic) ?? fail('That topic no longer exists.');
+      const from = c.topic;
+      const before = op.before && op.before !== c.id ? op.before : null;
+      const list = b.capsules.filter((x) => x.topic === t.id).sort(byOrder);
+      const nextId = list[list.findIndex((x) => x.id === c.id) + 1]?.id ?? null;
+      if (from === t.id && (before === nextId || op.before === c.id)) return board;
+      place(b, c, t.id, before);
+      if (from !== t.id) log(c, `Moved to “${t.title}”`);
+      break;
+    }
+    case 'deleteCapsule': {
+      const c = capsuleOf(op.id);
+      b.capsules = b.capsules.filter((x) => x.id !== c.id);
+      b.trash = [...b.trash, { ...c, deletedAt: at, deletedBy: by }].slice(-LIMITS.trash);
+      break;
+    }
+    case 'restoreCapsule': {
+      const idx = b.trash.findIndex((x) => x.id === op.id);
+      if (idx < 0) fail('That capsule is not in the trash.');
+      const [{ deletedAt: _a, deletedBy: _b, ...c }] = b.trash.splice(idx, 1);
+      if (!topicOf(c.topic)) c.topic = INBOX;
+      b.capsules.push(c);
+      place(b, c, c.topic, null);
+      log(c, 'Restored from the trash');
+      break;
+    }
+    case 'addTopic': {
+      if (!ID_RE.test(op.topic.id)) fail('That topic id is not valid.');
+      if (topicOf(op.topic.id)) fail('A topic with this id already exists.');
+      if (b.topics.length >= LIMITS.topics) fail(`A board holds at most ${LIMITS.topics} topics.`);
+      const title = cleanText('title', op.topic.title) || fail('A topic needs a name.');
+      b.topics.push({ id: op.topic.id, title, blurb: cleanText('blurb', op.topic.blurb ?? '') });
+      break;
+    }
+    case 'updateTopic': {
+      const t = topicOf(op.id) ?? fail('That topic no longer exists.');
+      const next = { ...t };
+      if ('title' in op.patch) next.title = cleanText('title', op.patch.title) || fail('A topic needs a name.');
+      if ('blurb' in op.patch) next.blurb = cleanText('blurb', op.patch.blurb);
+      if (next.title === t.title && next.blurb === t.blurb) return board;
+      Object.assign(t, next);
+      break;
+    }
+    case 'moveTopic': {
+      const i = b.topics.findIndex((t) => t.id === op.id);
+      if (i < 0) fail('That topic no longer exists.');
+      const j = i + (op.dir < 0 ? -1 : 1);
+      if (b.topics[i].id === INBOX || j < 0 || j >= b.topics.length || b.topics[j].id === INBOX) return board;
+      [b.topics[i], b.topics[j]] = [b.topics[j], b.topics[i]];
+      break;
+    }
+    case 'deleteTopic': {
+      if (op.id === INBOX) fail('The Unsorted area cannot be deleted.');
+      if (!topicOf(op.id)) return board;
+      if (b.capsules.some((c) => c.topic === op.id)) fail('Move or delete its capsules first.');
+      b.topics = b.topics.filter((t) => t.id !== op.id);
+      break;
+    }
+    default:
+      fail('Unknown change.');
+  }
+  b.updatedAt = at;
+  return b;
+}
