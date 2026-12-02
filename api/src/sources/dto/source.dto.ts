@@ -105,6 +105,7 @@ export class AddSourceDto {
   source?: SourceFieldsDto | string;
 
   @ApiPropertyOptional({
+    oneOf: [{ type: 'boolean' }, { type: 'string', enum: ['true', 'false'] }],
     description: 'Return a source you already have (same DOI, ISBN, link or identical file) instead of a copy. In a form: "true".',
   })
   reuse?: boolean | string;

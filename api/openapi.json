@@ -21,7 +21,18 @@
           },
           "reuse": {
             "description": "Return a source you already have (same DOI, ISBN, link or identical file) instead of a copy. In a form: \"true\".",
-            "type": "object"
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "enum": [
+                  "true",
+                  "false"
+                ],
+                "type": "string"
+              }
+            ]
           },
           "source": {
             "allOf": [
@@ -122,7 +133,8 @@
           },
           "since": {
             "description": "The version the client has. Its missing changes come back in `entries`.",
-            "type": "object"
+            "nullable": true,
+            "type": "integer"
           }
         },
         "required": [
@@ -932,11 +944,12 @@
             "type": "string"
           },
           "summary": {
-            "additionalProperties": {
-              "type": "number"
-            },
-            "description": "Counts shown in the list (core Summary).",
-            "type": "object"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SummaryDto"
+              }
+            ],
+            "description": "Counts shown in the list."
           },
           "title": {
             "type": "string"
@@ -1579,6 +1592,63 @@
         },
         "required": [
           "source"
+        ],
+        "type": "object"
+      },
+      "StatusCountsDto": {
+        "properties": {
+          "new": {
+            "type": "number"
+          },
+          "progress": {
+            "type": "number"
+          },
+          "ready": {
+            "type": "number"
+          },
+          "todo": {
+            "type": "number"
+          },
+          "written": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "new",
+          "todo",
+          "progress",
+          "ready",
+          "written"
+        ],
+        "type": "object"
+      },
+      "SummaryDto": {
+        "properties": {
+          "aiWaiting": {
+            "description": "Capsules with an AI request waiting.",
+            "type": "number"
+          },
+          "byStatus": {
+            "$ref": "#/components/schemas/StatusCountsDto"
+          },
+          "capsules": {
+            "type": "number"
+          },
+          "toCheck": {
+            "description": "Capsules marked to check.",
+            "type": "number"
+          },
+          "topics": {
+            "description": "Topics on the board, counting the built-in \"No topic\".",
+            "type": "number"
+          }
+        },
+        "required": [
+          "capsules",
+          "topics",
+          "byStatus",
+          "toCheck",
+          "aiWaiting"
         ],
         "type": "object"
       },
@@ -2471,7 +2541,8 @@
             "name": "since",
             "required": false,
             "schema": {
-              "type": "string"
+              "minimum": 0,
+              "type": "integer"
             }
           }
         ],

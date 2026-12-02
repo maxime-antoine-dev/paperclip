@@ -1,36 +1,28 @@
-import { useEffect, useState } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
 import { AppHeader } from '../components/AppHeader.tsx';
 import { Button, Spinner } from '../components/ui.tsx';
-import { api, errorText } from '../lib/api.ts';
+import { client, unwrap, errorText } from '../server/client.ts';
+import { keys } from '../server/query-client.ts';
 import { useSession } from '../lib/session.tsx';
-
-type Invite = { email: string; role: 'editor' | 'viewer'; status: 'pending' | 'accepted' | 'revoked' | 'expired'; project: { id: string; title: string }; invitedBy: string | null };
 
 /** /invite/<token>: the page an invitation email opens. */
 export function InvitePage() {
   const { token } = useParams();
   const { status, me, signOut } = useSession();
   const navigate = useNavigate();
-  const [inv, setInv] = useState<Invite | null>(null);
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    api<Invite>(`/api/invites/${token}`).then(setInv).catch((e) => setError(errorText(e)));
-  }, [token]);
-
-  async function accept() {
-    setBusy(true);
-    setError('');
-    try {
-      const r = await api<{ projectId: string }>(`/api/invites/${token}/accept`, { method: 'POST' });
-      navigate(`/p/${r.projectId}`, { replace: true });
-    } catch (e) {
-      setError(errorText(e));
-      setBusy(false);
-    }
-  }
+  const path = { params: { path: { token: token! } } };
+  const invite = useQuery({ queryKey: keys.invite(token!), queryFn: () => unwrap(client.GET('/api/invites/{token}', path)) });
+  const accepting = useMutation({
+    mutationFn: () => unwrap(client.POST('/api/invites/{token}/accept', path)),
+    onSuccess: (r) => navigate(`/p/${r.projectId}`, { replace: true }),
+  });
+  const accept = () => accepting.mutate();
+  const inv = invite.data ?? null;
+  const failure = invite.error ?? accepting.error;
+  const error = failure ? errorText(failure) : '';
+  // Stays busy after success, while the project opens.
+  const busy = accepting.isPending || accepting.isSuccess;
 
   const here = `/invite/${token}`;
   const wrongAccount = me && inv && me.email.toLowerCase() !== inv.email.toLowerCase();

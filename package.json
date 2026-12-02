@@ -16,8 +16,8 @@
     "test": "vitest run",
     "typecheck": "npm run build -w core && npm run typecheck -w core && npm run typecheck -w api && npm run typecheck -w web",
     "lint": "npm run lint -w api",
-    "openapi:export": "npm run build -w core && npm run build -w api && npm run openapi:export -w api",
-    "openapi:check": "npm run openapi:check -w api",
+    "openapi:export": "npm run build -w core && npm run build -w api && npm run openapi:export -w api && npm run openapi:types -w web",
+    "openapi:check": "npm run openapi:check -w api && npm run openapi:check -w web",
     "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run openapi:check",
     "icons": "npm run icons -w web"
   },

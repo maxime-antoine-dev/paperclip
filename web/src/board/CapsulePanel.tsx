@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ImagePlus, X } from 'lucide-react';
 import { KINDS, STATUSES, newId, type Board, type Capsule, type CapsuleFields } from '@paperclip/core/model';
 import type { Op } from '@paperclip/core/ops';
-import { api, errorText } from '../lib/api.ts';
+import { client, unwrap, formBody, errorText } from '../server/client.ts';
 import { imageUrl } from '../lib/sync.ts';
 import { when } from '../lib/format.ts';
 import { Button, Field, IconButton, KindBadge, StatusSwatch, useToast } from '../components/ui.tsx';
@@ -311,7 +311,7 @@ function pick(c: Capsule): CapsuleFields {
 async function uploadImage(projectId: string, file: File): Promise<string> {
   const form = new FormData();
   form.append('file', file);
-  const r = await api<{ ref: string }>(`/api/projects/${projectId}/files`, { method: 'POST', body: form });
+  const r = await unwrap(client.POST('/api/projects/{id}/files', { params: { path: { id: projectId } }, body: formBody(form) }));
   return r.ref;
 }
 

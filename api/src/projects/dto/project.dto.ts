@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import type { Role, Summary } from '@paperclip/core/model';
+import type { Role, StatusId, Summary } from '@paperclip/core/model';
 
 const ROLES = ['owner', 'editor', 'viewer'];
 
@@ -29,12 +29,28 @@ export class PersonDto {
   @ApiProperty() email!: string;
 }
 
+export class StatusCountsDto implements Record<StatusId, number> {
+  @ApiProperty() new!: number;
+  @ApiProperty() todo!: number;
+  @ApiProperty() progress!: number;
+  @ApiProperty() ready!: number;
+  @ApiProperty() written!: number;
+}
+
+export class SummaryDto implements Summary {
+  @ApiProperty() capsules!: number;
+  @ApiProperty({ description: 'Topics on the board, counting the built-in "No topic".' }) topics!: number;
+  @ApiProperty({ type: StatusCountsDto }) byStatus!: StatusCountsDto;
+  @ApiProperty({ description: 'Capsules marked to check.' }) toCheck!: number;
+  @ApiProperty({ description: 'Capsules with an AI request waiting.' }) aiWaiting!: number;
+}
+
 export class ProjectListItemDto {
   @ApiProperty() id!: string;
   @ApiProperty() title!: string;
   @ApiProperty({ enum: ROLES }) role!: Role;
-  @ApiProperty({ type: 'object', additionalProperties: { type: 'number' }, description: 'Counts shown in the list (core Summary).' })
-  summary!: Summary;
+  @ApiProperty({ type: SummaryDto, description: 'Counts shown in the list.' })
+  summary!: SummaryDto;
   @ApiProperty() createdAt!: string;
   @ApiProperty() updatedAt!: string;
   @ApiProperty({ type: PersonDto }) owner!: PersonDto;

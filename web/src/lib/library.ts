@@ -4,7 +4,7 @@
 
 import { useEffect, useSyncExternalStore } from 'react';
 import type { LibrarySource, ProjectSource, Source, SourceFields } from '@paperclip/core/sources';
-import { api, errorText, NetworkError } from './api.ts';
+import { client, unwrap, formBody, errorText, NetworkError } from '../server/client.ts';
 import { load, save } from './storage.ts';
 import { useSession } from './session.tsx';
 
@@ -43,7 +43,7 @@ class LibraryStore {
   refresh(): Promise<void> {
     if (!this.owner) return Promise.resolve();
     const owner = this.owner;
-    this.loading ??= api<{ sources: LibrarySource[] }>('/api/sources')
+    this.loading ??= unwrap(client.GET('/api/sources'))
       .then((r) => { if (this.owner === owner) this.emit({ sources: r.sources, error: '', offline: false }); })
       .catch((e) => {
         if (this.owner !== owner) return;
@@ -79,11 +79,11 @@ export function useLibrary(): Snapshot & { refresh: () => Promise<void> } {
 
 // ---- Changes (online only) -----------------------------------------------------------------
 
-type Saved = { source: Source; reused?: boolean };
+type Saved = { source: Source; reused: boolean };
 
 /** Adds a source. With `reuse`, a source you already have comes back instead of a copy. */
 export async function addSource(fields: Partial<SourceFields>, opts: { reuse?: boolean } = {}): Promise<Saved> {
-  const r = await api<Saved>('/api/sources', { method: 'POST', body: { source: fields, reuse: Boolean(opts.reuse) } });
+  const r = await unwrap(client.POST('/api/sources', { body: { source: fields, reuse: Boolean(opts.reuse) } }));
   library.upsert(r.source);
   return r;
 }
@@ -94,32 +94,32 @@ export async function addDocument(file: File, fields: Partial<SourceFields> = {}
   form.append('file', file);
   if (Object.keys(fields).length) form.append('source', JSON.stringify(fields));
   if (opts.reuse) form.append('reuse', 'true');
-  const r = await api<Saved>('/api/sources', { method: 'POST', body: form });
+  const r = await unwrap(client.POST('/api/sources', { body: formBody(form) }));
   library.upsert(r.source);
   return r;
 }
 
 export async function updateSource(id: string, patch: Partial<SourceFields>): Promise<Source> {
-  const r = await api<{ source: Source }>(`/api/sources/${encodeURIComponent(id)}`, { method: 'PATCH', body: patch });
+  const r = await unwrap(client.PATCH('/api/sources/{sid}', { params: { path: { sid: id } }, body: patch }));
   library.upsert(r.source);
   return r.source;
 }
 
 export async function deleteSource(id: string) {
-  await api(`/api/sources/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  await unwrap(client.DELETE('/api/sources/{sid}', { params: { path: { sid: id } } }));
   library.remove(id);
 }
 
 export async function replaceDocument(id: string, file: File): Promise<Source> {
   const form = new FormData();
   form.append('file', file);
-  const r = await api<{ source: Source }>(`/api/sources/${encodeURIComponent(id)}/file`, { method: 'PUT', body: form });
+  const r = await unwrap(client.PUT('/api/sources/{sid}/file', { params: { path: { sid: id } }, body: formBody(form) }));
   library.upsert(r.source);
   return r.source;
 }
 
 export async function removeDocument(id: string): Promise<Source> {
-  const r = await api<{ source: Source }>(`/api/sources/${encodeURIComponent(id)}/file`, { method: 'DELETE' });
+  const r = await unwrap(client.DELETE('/api/sources/{sid}/file', { params: { path: { sid: id } } }));
   library.upsert(r.source);
   return r.source;
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { Button, Dialog, Field, useToast } from '../components/ui.tsx';
-import { api, errorText } from '../lib/api.ts';
+import { client, unwrap, formBody, errorText } from '../server/client.ts';
 import { TEMPLATES, newId, type Board, type TemplateId } from '@paperclip/core/model';
 
 const IMAGE_RE = /\.(png|jpe?g|gif|webp|avif)$/i;
@@ -37,16 +37,16 @@ export function NewProjectDialog({ mode, onClose }: { mode: null | 'new' | 'impo
         let raw: unknown;
         try { raw = JSON.parse(await jsonFile.text()); } catch { setError('This file is not valid JSON.'); setBusy(''); return; }
         setBusy('Creating the project…');
-        const r = await api<{ project: { id: string; title: string }; warnings: string[] }>('/api/projects', {
-          method: 'POST', body: { title: title.trim() || undefined, import: raw },
-        });
+        const r = await unwrap(client.POST('/api/projects', {
+          body: { title: title.trim() || undefined, import: raw as Record<string, unknown> },
+        }));
         if (images.length) await attachImages(r.project.id, images, setBusy);
         if (r.warnings.length) toast(`Imported with ${r.warnings.length} adjustment${r.warnings.length > 1 ? 's' : ''}: ${r.warnings[0]}`);
         onClose();
         navigate(`/p/${r.project.id}`);
       } else {
         setBusy('Creating the project…');
-        const r = await api<{ project: { id: string } }>('/api/projects', { method: 'POST', body: { title, template } });
+        const r = await unwrap(client.POST('/api/projects', { body: { title, template } }));
         onClose();
         navigate(`/p/${r.project.id}`);
       }
@@ -105,8 +105,9 @@ export function NewProjectDialog({ mode, onClose }: { mode: null | 'new' | 'impo
 }
 
 async function attachImages(projectId: string, images: File[], status: (s: string) => void) {
-  const { board, version } = await api<{ board: Board; version: number }>(`/api/projects/${projectId}`);
-  const ops: { id: string; op: unknown }[] = [];
+  const r = await unwrap(client.GET('/api/projects/{id}', { params: { path: { id: projectId } } }));
+  const board = r.board as Board;
+  const ops: { id: string; op: Record<string, unknown> }[] = [];
   let i = 0;
   for (const file of images) {
     i += 1;
@@ -115,10 +116,10 @@ async function attachImages(projectId: string, images: File[], status: (s: strin
     status(`Uploading images (${i} of ${images.length})…`);
     const form = new FormData();
     form.append('file', file);
-    const up = await api<{ ref: string }>(`/api/projects/${projectId}/files`, { method: 'POST', body: form });
+    const up = await unwrap(client.POST('/api/projects/{id}/files', { params: { path: { id: projectId } }, body: formBody(form) }));
     for (const c of users) ops.push({ id: newId('o'), op: { op: 'updateCapsule', id: c.id, patch: { image: up.ref } } });
   }
   for (let k = 0; k < ops.length; k += 100) {
-    await api(`/api/projects/${projectId}/ops`, { method: 'POST', body: { since: version, ops: ops.slice(k, k + 100) } });
+    await unwrap(client.POST('/api/projects/{id}/ops', { params: { path: { id: projectId } }, body: { since: r.version, ops: ops.slice(k, k + 100) } }));
   }
 }

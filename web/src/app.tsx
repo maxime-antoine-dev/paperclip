@@ -1,5 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation, useRouteError, Link } from 'react-router';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { queryClient } from './server/query-client.ts';
 import { SessionProvider, useSession } from './lib/session.tsx';
 import { ToastProvider, Spinner, useToast } from './components/ui.tsx';
 import { onAppUpdate } from './lib/sw.ts';
@@ -12,12 +14,14 @@ import { SettingsPage } from './pages/SettingsPage.tsx';
 
 function Root() {
   return (
-    <SessionProvider>
-      <ToastProvider>
-        <UpdateNotice />
-        <Outlet />
-      </ToastProvider>
-    </SessionProvider>
+    <QueryClientProvider client={queryClient}>
+      <SessionProvider>
+        <ToastProvider>
+          <UpdateNotice />
+          <Outlet />
+        </ToastProvider>
+      </SessionProvider>
+    </QueryClientProvider>
   );
 }
 

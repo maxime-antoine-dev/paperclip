@@ -4,19 +4,14 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { createAuthClient } from 'better-auth/react';
 import { magicLinkClient } from 'better-auth/client/plugins';
-import { api, ApiError, NetworkError } from './api.ts';
+import { client, unwrap, ApiError, NetworkError, type Schemas } from '../server/client.ts';
+import { queryClient } from '../server/query-client.ts';
 import { clearAll, load, save } from './storage.ts';
 
 export const authClient = createAuthClient({ plugins: [magicLinkClient()] });
 
-export type Me = { id: string; name: string; email: string; image: string | null; emailVerified: boolean };
-export type ServerConfig = {
-  version: string;
-  signup: 'open' | 'invite-only';
-  emailDelivery: 'smtp' | 'console';
-  emailVerification: boolean;
-  providers: ('github' | 'google')[];
-};
+export type Me = Schemas['SessionUserDto'];
+export type ServerConfig = Schemas['ServerConfigDto'];
 
 type SessionState = {
   status: 'loading' | 'signed-in' | 'signed-out';
@@ -39,7 +34,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     try {
-      const r = await api<{ user: Me }>('/api/me');
+      const r = await unwrap(client.GET('/api/me'));
       setMe(r.user);
       save(ME_KEY, r.user);
       setStatus('signed-in');
@@ -51,6 +46,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       } else if (e instanceof ApiError && e.status === 401) {
         setMe(null);
         save(ME_KEY, undefined);
+        queryClient.clear();
         setStatus('signed-out');
         setOffline(false);
       } else {
@@ -61,7 +57,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     refresh();
-    api<ServerConfig>('/api/config').then((c) => { setConfig(c); save(CONFIG_KEY, c); }).catch(() => {});
+    unwrap(client.GET('/api/config')).then((c) => { setConfig(c); save(CONFIG_KEY, c); }).catch(() => {});
     const back = () => refresh();
     window.addEventListener('online', back);
     return () => window.removeEventListener('online', back);
@@ -70,6 +66,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     await authClient.signOut().catch(() => null);
     clearAll();
+    // Nothing of the previous account stays in memory either.
+    queryClient.clear();
     setMe(null);
     setStatus('signed-out');
   }, []);

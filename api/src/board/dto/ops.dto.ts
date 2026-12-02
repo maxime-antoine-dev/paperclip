@@ -15,7 +15,7 @@ export class OpEnvelopeDto {
 }
 
 export class ApplyOpsDto {
-  @ApiPropertyOptional({ description: 'The version the client has. Its missing changes come back in `entries`.' })
+  @ApiPropertyOptional({ type: 'integer', nullable: true, description: 'The version the client has. Its missing changes come back in `entries`.' })
   @Allow()
   since?: unknown;
 
@@ -53,7 +53,7 @@ export class AppliedOpsDto extends OpsSinceDto {
 }
 
 export class OpsQueryDto {
-  @ApiPropertyOptional({ description: 'The version the client has.' })
+  @ApiPropertyOptional({ type: 'integer', minimum: 0, description: 'The version the client has.' })
   @Allow()
   since?: string;
 }

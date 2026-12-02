@@ -9,15 +9,16 @@
 // - The server announces new versions over server-sent events; other devices then pull the log.
 
 import { applyOp, type LoggedOp, type Op } from '@paperclip/core/ops';
-import { newId, type Actor, type Board, type Role } from '@paperclip/core/model';
-import { api, ApiError, NetworkError, errorText } from './api.ts';
+import { newId, type Actor, type Board } from '@paperclip/core/model';
+import { client, unwrap, shareHeaders, ApiError, NetworkError, errorText, type Schemas } from '../server/client.ts';
 import { load, save } from './storage.ts';
 
-export type ProjectInfo = { id: string; title: string; role: Role; owner: { name: string; email: string } | null; updatedAt: string };
+export type ProjectInfo = Schemas['ProjectHeaderDto'];
 
 type Pending = { id: string; op: Op; at: string; by: Actor };
 type Cached = { board: Board; version: number; pending: Pending[]; project: ProjectInfo };
-type OpsResponse = { version: number; results: { opId: string; ok: boolean; error?: string }[]; entries?: LoggedOp[]; reset?: boolean };
+/** The API types a board and an op as plain objects; core checks them and owns their shape. */
+const entriesOf = (r: Schemas['OpsSinceDto']) => r.entries as LoggedOp[] | undefined;
 
 export type SyncSnapshot = {
   phase: 'loading' | 'ready' | 'error' | 'gone';
@@ -139,8 +140,8 @@ export class ProjectSync {
   /** Loads the whole board from the server. */
   private async reload() {
     try {
-      const r = await api<{ project: ProjectInfo; board: Board; version: number }>(`/api/projects/${this.projectId}`, { share: this.share });
-      this.serverBoard = r.board;
+      const r = await unwrap(client.GET('/api/projects/{id}', { params: { path: { id: this.projectId } }, headers: shareHeaders(this.share) }));
+      this.serverBoard = r.board as Board;
       this.version = r.version;
       this.emit({ phase: 'ready', project: r.project, error: '' });
       this.recompute();
@@ -223,11 +224,12 @@ export class ProjectSync {
       while (this.pending.length && this.serverBoard) {
         this.emit({ save: 'saving' });
         const batch = this.pending.slice(0, BATCH);
-        let r: OpsResponse;
+        let r: Schemas['AppliedOpsDto'];
         try {
-          r = await api<OpsResponse>(`/api/projects/${this.projectId}/ops`, {
-            method: 'POST', body: { since: this.version, ops: batch.map(({ id, op }) => ({ id, op })) },
-          });
+          r = await unwrap(client.POST('/api/projects/{id}/ops', {
+            params: { path: { id: this.projectId } },
+            body: { since: this.version, ops: batch.map(({ id, op }) => ({ id, op: op as Record<string, unknown> })) },
+          }));
         } catch (e) {
           if (e instanceof NetworkError) {
             this.emit({ save: 'offline' });
@@ -250,7 +252,8 @@ export class ProjectSync {
         for (const res of r.results) if (!res.ok && res.error) this.onNotice(`Not saved: ${res.error}`);
         const sent = new Set(batch.map((b) => b.id));
         this.pending = this.pending.filter((p) => !sent.has(p.id));
-        if (r.reset || !r.entries || !this.applyEntries(r.entries)) await this.reload();
+        const entries = entriesOf(r);
+        if (r.reset || !entries || !this.applyEntries(entries)) await this.reload();
         this.retryDelay = 2000;
         this.persist();
         this.recompute();
@@ -273,9 +276,11 @@ export class ProjectSync {
       if (!this.serverBoard) return;
       if (this.pending.length) { await this.sendPending(); return; }
       try {
-        const r = await api<{ version: number; entries?: LoggedOp[]; reset?: boolean }>(
-          `/api/projects/${this.projectId}/ops?since=${this.version}`, { share: this.share });
-        if (r.reset || !r.entries || !this.applyEntries(r.entries)) await this.reload();
+        const r = await unwrap(client.GET('/api/projects/{id}/ops', {
+          params: { path: { id: this.projectId }, query: { since: this.version } }, headers: shareHeaders(this.share),
+        }));
+        const entries = entriesOf(r);
+        if (r.reset || !entries || !this.applyEntries(entries)) await this.reload();
         else { this.persist(); this.recompute(); }
         if (this.snap.save === 'offline') this.emit({ save: 'saved' });
       } catch (e) {
@@ -287,7 +292,7 @@ export class ProjectSync {
   }
 
   async rename(title: string) {
-    await api(`/api/projects/${this.projectId}`, { method: 'PATCH', body: { title } });
+    await unwrap(client.PATCH('/api/projects/{id}', { params: { path: { id: this.projectId } }, body: { title } }));
     if (this.snap.project) this.emit({ project: { ...this.snap.project, title } });
     this.persist();
   }

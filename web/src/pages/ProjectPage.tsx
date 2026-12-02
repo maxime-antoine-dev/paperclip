@@ -5,7 +5,8 @@ import { AppHeader } from '../components/AppHeader.tsx';
 import { Button, Dialog, Menu, MenuItem, Spinner, KindBadge, StatusSwatch, useToast } from '../components/ui.tsx';
 import { useSession } from '../lib/session.tsx';
 import { ProjectSync, type SyncSnapshot } from '../lib/sync.ts';
-import { api, errorText } from '../lib/api.ts';
+import { client, unwrap, errorText, type Schemas } from '../server/client.ts';
+import { removeProject } from '../server/projects.ts';
 import { when } from '../lib/format.ts';
 import { BoardView } from '../board/Board.tsx';
 import { CapsulePanel, type PanelState } from '../board/CapsulePanel.tsx';
@@ -23,7 +24,7 @@ export function SharedLinkPage() {
   const { token } = useParams();
   const { status } = useSession();
   const navigate = useNavigate();
-  const [info, setInfo] = useState<{ project: { id: string; title: string; owner: string | null }; role: 'editor' | 'viewer'; memberRole: string | null } | null>(null);
+  const [info, setInfo] = useState<Schemas['ShareLinkInfoDto'] | null>(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -31,10 +32,11 @@ export function SharedLinkPage() {
     let cancelled = false;
     (async () => {
       try {
-        const r = await api<NonNullable<typeof info>>(`/api/share/${token}`);
+        const path = { params: { path: { token: token! } } };
+        const r = await unwrap(client.GET('/api/share/{token}', path));
         if (cancelled) return;
         if (status === 'signed-in') {
-          if (!r.memberRole) await api(`/api/share/${token}/join`, { method: 'POST' });
+          if (!r.memberRole) await unwrap(client.POST('/api/share/{token}/join', path));
           navigate(`/p/${r.project.id}`, { replace: true });
         } else setInfo(r);
       } catch (e) {
@@ -127,8 +129,7 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
 
   async function remove() {
     try {
-      if (project.role === 'owner') await api(`/api/projects/${projectId}`, { method: 'DELETE' });
-      else await api(`/api/projects/${projectId}/leave`, { method: 'POST' });
+      await removeProject(projectId, project.role);
       navigate('/');
     } catch (e) { toast(errorText(e)); }
   }

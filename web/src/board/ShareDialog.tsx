@@ -1,49 +1,58 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, Link2, Mail, Share2, X } from 'lucide-react';
-import { api, errorText } from '../lib/api.ts';
-import type { Sharing } from '../lib/types.ts';
+import { client, unwrap, errorText, type Schemas } from '../server/client.ts';
+import { keys } from '../server/query-client.ts';
 import { ago } from '../lib/format.ts';
 import { Avatar, Button, Dialog, IconButton, Spinner, useToast } from '../components/ui.tsx';
 
 type Shared = 'editor' | 'viewer';
+type Sharing = Schemas['SharingDto'] & { inviteLink?: string | null };
 
 /** Who has access: people invited by email, and anyone holding the link (if it is on). */
 export function ShareDialog({ open, onClose, projectId, title }: { open: boolean; onClose: () => void; projectId: string; title: string }) {
   const toast = useToast();
-  const [data, setData] = useState<Sharing | null>(null);
+  const queries = useQueryClient();
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<Shared>('editor');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
   const [manualLink, setManualLink] = useState<string | null>(null);
+  const project = { params: { path: { id: projectId } } };
+
+  const sharing = useQuery({
+    queryKey: keys.sharing(projectId),
+    queryFn: () => unwrap(client.GET('/api/projects/{id}/sharing', project)),
+    enabled: open,
+  });
+
+  // Every change answers with the whole sharing state: it replaces the cached one.
+  const change = useMutation({
+    mutationFn: ({ run }: { run: () => Promise<Sharing>; done?: string }) => run(),
+    onSuccess: (r, { done }) => {
+      queries.setQueryData(keys.sharing(projectId), r);
+      if (r.inviteLink) setManualLink(r.inviteLink);
+      if (done) toast(done);
+    },
+  });
 
   useEffect(() => {
     if (!open) return;
-    setError('');
     setManualLink(null);
-    api<Sharing>(`/api/projects/${projectId}/sharing`).then(setData).catch((e) => setError(errorText(e)));
-  }, [open, projectId]);
+    change.reset();
+  }, [open, projectId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function act(fn: () => Promise<Sharing>, done?: string) {
-    setBusy(true);
-    setError('');
-    try {
-      const r = await fn();
-      setData(r);
-      if (r.inviteLink) setManualLink(r.inviteLink);
-      if (done) toast(done);
-    } catch (e) {
-      setError(errorText(e));
-    } finally {
-      setBusy(false);
-    }
-  }
+  // `run` is called later, by the mutation: read event values before, never inside it.
+  const act = (run: () => Promise<Sharing>, done?: string) => change.mutate({ run, done });
+  const member = (userId: string) => ({ params: { path: { id: projectId, userId } } });
+  const invitation = (inviteId: string) => ({ params: { path: { id: projectId, inviteId } } });
+  const data = sharing.data;
+  const busy = change.isPending;
+  const error = change.error ? errorText(change.error) : sharing.error ? errorText(sharing.error) : '';
 
   function invite(e: FormEvent) {
     e.preventDefault();
     const to = email.trim();
     act(async () => {
-      const r = await api<Sharing>(`/api/projects/${projectId}/invites`, { method: 'POST', body: { email: to, role } });
+      const r = await unwrap(client.POST('/api/projects/{id}/invites', { ...project, body: { email: to, role } }));
       setEmail('');
       return r;
     }, `Invitation sent to ${to}.`);
@@ -93,12 +102,12 @@ export function ShareDialog({ open, onClose, projectId, title }: { open: boolean
                   {m.role === 'owner' ? <span className="muted">Owner</span> : (
                     <>
                       <select className="input share-role" aria-label={`Access for ${m.email}`} value={m.role} disabled={busy}
-                        onChange={(e) => act(() => api(`/api/projects/${projectId}/members/${m.userId}`, { method: 'PATCH', body: { role: e.target.value } }))}>
+                        onChange={(e) => { const to = e.target.value as Shared; act(() => unwrap(client.PATCH('/api/projects/{id}/members/{userId}', { ...member(m.userId), body: { role: to } }))); }}>
                         <option value="editor">Can edit</option>
                         <option value="viewer">Can view</option>
                       </select>
                       <IconButton label={`Remove ${m.email}`} disabled={busy}
-                        onClick={() => act(() => api(`/api/projects/${projectId}/members/${m.userId}`, { method: 'DELETE' }), `${m.email} no longer has access.`)}>
+                        onClick={() => act(() => unwrap(client.DELETE('/api/projects/{id}/members/{userId}', member(m.userId))), `${m.email} no longer has access.`)}>
                         <X size={16} />
                       </IconButton>
                     </>
@@ -109,9 +118,9 @@ export function ShareDialog({ open, onClose, projectId, title }: { open: boolean
                 <li key={i.id}>
                   <Avatar name="" email={i.email} size={32} />
                   <span className="people__who"><strong>{i.email}</strong><span className="muted">Invited {ago(i.createdAt)} · {i.role === 'editor' ? 'can edit' : 'can view'}</span></span>
-                  <Button size="sm" variant="ghost" disabled={busy} onClick={() => act(() => api(`/api/projects/${projectId}/invites/${i.id}/resend`, { method: 'POST' }), 'Invitation sent again.')}>Resend</Button>
+                  <Button size="sm" variant="ghost" disabled={busy} onClick={() => act(() => unwrap(client.POST('/api/projects/{id}/invites/{inviteId}/resend', invitation(i.id))), 'Invitation sent again.')}>Resend</Button>
                   <IconButton label={`Cancel the invitation to ${i.email}`} disabled={busy}
-                    onClick={() => act(() => api(`/api/projects/${projectId}/invites/${i.id}`, { method: 'DELETE' }), 'Invitation cancelled.')}>
+                    onClick={() => act(() => unwrap(client.DELETE('/api/projects/{id}/invites/{inviteId}', invitation(i.id))), 'Invitation cancelled.')}>
                     <X size={16} />
                   </IconButton>
                 </li>
@@ -123,12 +132,14 @@ export function ShareDialog({ open, onClose, projectId, title }: { open: boolean
             <h3><Link2 size={16} /> Link</h3>
             <label className="switch">
               <input type="checkbox" checked={Boolean(data.link)} disabled={busy}
-                onChange={(e) => act(() => api(`/api/projects/${projectId}/link`, { method: 'PUT', body: { role: e.target.checked ? 'viewer' : null } }),
-                  e.target.checked ? 'Link sharing is on.' : 'Link sharing is off.')} />
+                onChange={(e) => {
+                  const on = e.target.checked;
+                  act(() => unwrap(client.PUT('/api/projects/{id}/link', { ...project, body: { role: on ? 'viewer' : null } })), on ? 'Link sharing is on.' : 'Link sharing is off.');
+                }} />
               <span>Anyone with the link {data.link ? '' : '(off)'}</span>
               {data.link && (
                 <select className="input share-role" aria-label="What the link allows" value={data.link.role} disabled={busy}
-                  onChange={(e) => act(() => api(`/api/projects/${projectId}/link`, { method: 'PUT', body: { role: e.target.value } }))}>
+                  onChange={(e) => { const to = e.target.value as Shared; act(() => unwrap(client.PUT('/api/projects/{id}/link', { ...project, body: { role: to } }))); }}>
                   <option value="viewer">can view</option>
                   <option value="editor">can edit</option>
                 </select>

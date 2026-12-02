@@ -1,53 +1,50 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router';
 import { Download, LogOut, MoreHorizontal, Plus, Trash2, Upload, Users } from 'lucide-react';
 import { AppHeader } from '../components/AppHeader.tsx';
 import { Button, Dialog, Menu, MenuItem, Spinner, useToast } from '../components/ui.tsx';
-import { api, errorText, NetworkError } from '../lib/api.ts';
+import { client, unwrap, errorText, NetworkError, type Schemas } from '../server/client.ts';
+import { keys } from '../server/query-client.ts';
+import { removeProject } from '../server/projects.ts';
 import { load, save } from '../lib/storage.ts';
 import { ago, plural } from '../lib/format.ts';
-import type { ProjectListItem } from '../lib/types.ts';
 import { STATUSES } from '@paperclip/core/model';
 import { NewProjectDialog } from './NewProjectDialog.tsx';
 
+type ProjectListItem = Schemas['ProjectListItemDto'];
+
+/** The list is kept on the device, so it shows at once, and offline. */
 const CACHE = 'paperclip:projects';
 
 export function ProjectsPage() {
   const toast = useToast();
-  const [projects, setProjects] = useState<ProjectListItem[] | null>(() => load(CACHE));
-  const [error, setError] = useState('');
   const [creating, setCreating] = useState<null | 'new' | 'import'>(null);
   const [confirm, setConfirm] = useState<ProjectListItem | null>(null);
 
-  const refresh = useCallback(async () => {
-    try {
-      const r = await api<{ projects: ProjectListItem[] }>('/api/projects');
-      setProjects(r.projects);
+  const list = useQuery({
+    queryKey: keys.projects,
+    queryFn: async () => {
+      const r = await unwrap(client.GET('/api/projects'));
       save(CACHE, r.projects);
-      setError('');
-    } catch (e) {
-      setError(e instanceof NetworkError ? 'Offline: showing the list saved on this device.' : errorText(e));
-    }
-  }, []);
+      return r.projects;
+    },
+    initialData: () => load<ProjectListItem[]>(CACHE) ?? undefined,
+    // The saved list is shown, then replaced by the server's straight away.
+    initialDataUpdatedAt: 0,
+  });
+  const projects = list.data ?? null;
+  const error = !list.error ? '' : list.error instanceof NetworkError ? 'Offline: showing the list saved on this device.' : errorText(list.error);
 
-  useEffect(() => {
-    refresh();
-    const onFocus = () => refresh();
-    window.addEventListener('focus', onFocus);
-    return () => window.removeEventListener('focus', onFocus);
-  }, [refresh]);
-
-  async function remove(p: ProjectListItem) {
-    try {
-      if (p.role === 'owner') await api(`/api/projects/${p.id}`, { method: 'DELETE' });
-      else await api(`/api/projects/${p.id}/leave`, { method: 'POST' });
+  const removal = useMutation({
+    mutationFn: (p: ProjectListItem) => removeProject(p.id, p.role),
+    onSuccess: (_, p) => {
       toast(p.role === 'owner' ? `“${p.title}” was deleted.` : `You left “${p.title}”.`);
       setConfirm(null);
-      refresh();
-    } catch (e) {
-      toast(errorText(e));
-    }
-  }
+    },
+    onError: (e) => toast(errorText(e)),
+  });
+  const remove = (p: ProjectListItem) => removal.mutate(p);
 
   const mine = projects?.filter((p) => p.role === 'owner') ?? [];
   const shared = projects?.filter((p) => p.role !== 'owner') ?? [];
@@ -93,7 +90,7 @@ export function ProjectsPage() {
             </p>
             <div className="row row--end">
               <Button onClick={() => setConfirm(null)}>Cancel</Button>
-              <Button variant="danger-solid" onClick={() => remove(confirm)}>{confirm.role === 'owner' ? 'Delete' : 'Leave'}</Button>
+              <Button variant="danger-solid" disabled={removal.isPending} onClick={() => remove(confirm)}>{confirm.role === 'owner' ? 'Delete' : 'Leave'}</Button>
             </div>
           </>
         )}
