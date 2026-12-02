@@ -25,3 +25,32 @@ Start with README.md (how to run), docs/architecture.md (how it works), STATUS.m
   list with a reason, not into the diff.
 - If behaviour changes, update README.md or docs/architecture.md in the same change.
 - Conventional commits, lowercase, imperative, naming what a user would notice.
+
+Lot 10 (STATUS.md) turns this into a NestJS API on CQRS and a separate web app, and
+replaces the layout and several rules above. Until it merges, they hold as written.
+
+## Working on a lot
+
+1. Read the lot's row in STATUS.md (its scope and its place in the order), then in
+   docs/brainstorm.md: the lot's section, "How the lots depend on each other", and the
+   Decided entries that name the lot. Ideas in the section that the row does not name are
+   candidates, not scope.
+2. Branch `lot-<n>-<slug>` from `main`. Only one lot at a time touches shared files.
+3. Before any code, add `## Lot <n>: the boundary` to STATUS.md: what is in, and a
+   `## Follow-ups (out of lot <n>)` list that grows as you go, each item with its reason.
+4. Leave room for what later lots need (the dependency table) without building it.
+5. When it ships: the row says **Done**; STATUS.md gets "Lot <n>: what was verified" and
+   "what was not verified"; the lot's section in docs/brainstorm.md shrinks to a short
+   summary, like lot 1's; decisions taken during the lot go under Decided.
+
+## graphify
+
+If graphify is installed (`uv tool install graphifyy`), `graphify update .` builds a
+code graph in `graphify-out/` (ignored by git, no LLM, about a second). Git hooks keep it
+current after each commit and branch switch once `graphify hook install` has run.
+
+- For a question about how the code fits together, run `graphify query "<question>"`
+  first, or `graphify path "<A>" "<B>"` and `graphify explain "<name>"`. They return a
+  small subgraph, cheaper than reading many files.
+- Read `graphify-out/GRAPH_REPORT.md` only for a broad architecture review.
+- After changing code by hand outside a commit, run `graphify update .`.

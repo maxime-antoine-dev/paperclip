@@ -1,0 +1,48 @@
+{
+  "name": "paperclip",
+  "kind": "other",
+  "packageManager": "npm",
+  "baseBranch": "main",
+  "branchPrefix": {
+    "feature": "lot-"
+  },
+  "commit": {
+    "convention": "conventional",
+    "scopes": [],
+    "requireIssueKey": false
+  },
+  "local": {
+    "url": "http://localhost:5173",
+    "health": "/api/health"
+  },
+  "start": {
+    "dev": "npm run dev"
+  },
+  "verify": [
+    "npm run check"
+  ],
+  "neverCommit": [
+    ".env",
+    ".env.*",
+    "data/**",
+    "*.db",
+    "graphify-out/**",
+    ".claude/settings.local.json"
+  ],
+  "graphify": {
+    "command": "graphify update .",
+    "out": "graphify-out/graph.json"
+  },
+  "coupled": [
+    {
+      "when": ["src/server/migrations.ts"],
+      "require": ["docs/architecture.md"],
+      "why": "A new migration changes the tables, and docs/architecture.md lists every table and what it holds."
+    },
+    {
+      "when": ["src/shared/ops.ts"],
+      "require": ["tests/ops.test.ts"],
+      "why": "Browsers and the server replay the same log through applyOp. An op change without a test is how they drift apart."
+    }
+  ]
+}

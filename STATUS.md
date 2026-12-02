@@ -9,8 +9,12 @@
 | 5 | Working together: friends and their source libraries, comments, presence, activity, ownership transfer | Proposed |
 | 6 | Everyday comfort: undo, views, tags, languages | Proposed |
 | 7 | The public server: free, no billing; deployment on the owner's server, quotas and abuse limits, email, terms, admin, CSP, monitoring, backups | Proposed |
+| 8 | Data and charts: graph capsules from CSV or JSON, table steps, a graph maker with kinds that fit the data, columns to roles, colours, interactive charts, AI chart help | Proposed |
+| 9 | Publishing online: a public link to a finished piece, with interactive charts, as a snapshot you republish, safe to show strangers | Proposed |
+| 10 | An API and a web app, on CQRS: a NestJS API with commands and queries, TypeORM on SQLite, OpenAPI, and the React app typed from it; a refactor with no change for users | Proposed |
 
-Next: lot 2, then lot 3. Decisions so far are listed in
+Next: lot 10, carrying lot 2's work so far, then the rest of lot 2, then lot 3, lot 8,
+lot 4 and lot 9. Decisions so far are listed in
 [docs/brainstorm.md](docs/brainstorm.md#decided).
 
 The scope of each proposed lot is in [docs/brainstorm.md](docs/brainstorm.md).
