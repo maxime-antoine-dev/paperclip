@@ -1,48 +1,12 @@
-// End-to-end tests of the HTTP API against an in-memory database: accounts, projects, the
-// change log, link sharing and email invitations.
+// End-to-end tests of the HTTP API, over real HTTP against a temporary database: accounts,
+// projects, the change log, link sharing, email invitations and the source library.
 
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { beforeAll, describe, expect, it } from 'vitest';
-import { createContext } from '../src/server/context.ts';
-import { loadConfig } from '../src/server/config.ts';
-import { migrate } from '../src/server/migrations.ts';
+import { describe, expect, it, beforeAll } from 'vitest';
 import { applyOp, type LoggedOp } from '../src/shared/ops.ts';
 import type { Board } from '../src/shared/model.ts';
-
-const APP = 'http://localhost:5173';
-
-async function setup(env: Record<string, string> = {}) {
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'paperclip-test-'));
-  const config = loadConfig({ DATA_DIR: dataDir, APP_URL: APP, AUTH_SECRET: 'test-secret-test-secret-test-secret', ...env });
-  const ctx = createContext({ config, dbFile: ':memory:', testing: true });
-  await migrate(ctx.db, ctx.authOptions);
-
-  async function call(method: string, url: string, opts: { body?: unknown; cookie?: string; headers?: Record<string, string> } = {}) {
-    const res = await ctx.app.request(`${APP}${url}`, {
-      method,
-      headers: { origin: APP, 'content-type': 'application/json', ...(opts.cookie ? { cookie: opts.cookie } : {}), ...opts.headers },
-      body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
-    });
-    const text = await res.text();
-    let json: any = null;
-    try { json = JSON.parse(text); } catch { /* not JSON */ }
-    return { status: res.status, json, res };
-  }
-
-  async function signUp(email: string, name = email.split('@')[0]) {
-    const res = await ctx.app.request(`${APP}/api/auth/sign-up/email`, {
-      method: 'POST',
-      headers: { origin: APP, 'content-type': 'application/json' },
-      body: JSON.stringify({ email, password: 'correct horse battery', name }),
-    });
-    if (res.status !== 200) return { status: res.status, cookie: '', body: await res.json().catch(() => null) };
-    return { status: 200, cookie: res.headers.getSetCookie().map((c) => c.split(';')[0]).join('; '), body: null };
-  }
-
-  return { ctx, call, signUp };
-}
+import { APP, setup } from './harness.ts';
 
 describe('API', () => {
   let t: Awaited<ReturnType<typeof setup>>;
@@ -123,7 +87,7 @@ describe('API', () => {
   it('invites by email: only the invited address can accept', async () => {
     const r = await t.call('POST', `/api/projects/${pid}/invites`, { cookie: ann, body: { email: 'Bob@Example.com', role: 'editor' } });
     expect(r.status).toBe(201);
-    const mail = t.ctx.mailer.sent.at(-1)!;
+    const mail = t.mails().at(-1)!;
     expect(mail.to).toBe('bob@example.com');
     expect(mail.subject).toBe('Ann shared “Chess article” with you');
     const token = mail.text.match(/\/invite\/([\w-]+)/)![1];
@@ -154,17 +118,17 @@ describe('API', () => {
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
     const form = new FormData();
     form.append('file', new File([png], 'dot.png', { type: 'image/png' }));
-    const up = await t.ctx.app.request(`${APP}/api/projects/${pid}/files`, { method: 'POST', headers: { origin: APP, cookie: ann }, body: form });
+    const up = await t.request(`/api/projects/${pid}/files`, { method: 'POST', headers: { origin: APP, cookie: ann }, body: form });
     expect(up.status).toBe(201);
     const { id } = await up.json();
-    const got = await t.ctx.app.request(`${APP}/api/projects/${pid}/files/${id}`, { headers: { cookie: ann } });
+    const got = await t.request(`/api/projects/${pid}/files/${id}`, { headers: { cookie: ann } });
     expect(got.headers.get('content-type')).toBe('image/png');
     expect(Buffer.from(await got.arrayBuffer())).toEqual(png);
-    expect((await t.ctx.app.request(`${APP}/api/projects/${pid}/files/${id}`, { headers: { cookie: eve } })).status).toBe(404);
+    expect((await t.request(`/api/projects/${pid}/files/${id}`, { headers: { cookie: eve } })).status).toBe(404);
 
     const svg = new FormData();
     svg.append('file', new File(['<svg/>'], 'x.svg', { type: 'image/svg+xml' }));
-    expect((await t.ctx.app.request(`${APP}/api/projects/${pid}/files`, { method: 'POST', headers: { origin: APP, cookie: ann }, body: svg })).status).toBe(415);
+    expect((await t.request(`/api/projects/${pid}/files`, { method: 'POST', headers: { origin: APP, cookie: ann }, body: svg })).status).toBe(415);
   });
 
   it('imports a board file and exports it back', async () => {
@@ -218,7 +182,7 @@ describe('source library (lot 2)', () => {
   async function form(method: string, url: string, cookie: string, fields: Record<string, string | File>) {
     const body = new FormData();
     for (const [k, v] of Object.entries(fields)) body.append(k, v);
-    const res = await t.ctx.app.request(`${APP}${url}`, { method, headers: { origin: APP, cookie }, body });
+    const res = await t.request(`${url}`, { method, headers: { origin: APP, cookie }, body });
     return { status: res.status, json: await res.clone().json().catch(() => null), res };
   }
   const op = (id: string, o: unknown) => ({ id, op: o });
@@ -263,13 +227,13 @@ describe('source library (lot 2)', () => {
     expect(r.status).toBe(201);
     expect(r.json.source).toMatchObject({ title: 'Smith 2019', kind: 'report', kindUnsure: true, file: { name: 'Smith_2019.pdf', mime: 'application/pdf', size: PDF.length } });
     pdfSource = r.json.source.id;
-    const got = await t.ctx.app.request(`${APP}/api/sources/${pdfSource}/file`, { headers: { cookie: ann } });
+    const got = await t.request(`/api/sources/${pdfSource}/file`, { headers: { cookie: ann } });
     expect(got.headers.get('content-type')).toBe('application/pdf');
     expect(got.headers.get('content-disposition')).toMatch(/^inline; filename="Smith_2019.pdf"/);
     expect(Buffer.from(await got.arrayBuffer())).toEqual(PDF);
     const etag = got.headers.get('etag')!;
-    expect((await t.ctx.app.request(`${APP}/api/sources/${pdfSource}/file`, { headers: { cookie: ann, 'if-none-match': etag } })).status).toBe(304);
-    expect((await t.ctx.app.request(`${APP}/api/sources/${pdfSource}/file`, { headers: { cookie: eve } })).status).toBe(404);
+    expect((await t.request(`/api/sources/${pdfSource}/file`, { headers: { cookie: ann, 'if-none-match': etag } })).status).toBe(304);
+    expect((await t.request(`/api/sources/${pdfSource}/file`, { headers: { cookie: eve } })).status).toBe(404);
 
     const again = await form('POST', '/api/sources', ann, { file: new File([PDF], 'renamed.pdf', { type: 'application/pdf' }), reuse: 'true' });
     expect(again.status).toBe(200);
@@ -281,7 +245,7 @@ describe('source library (lot 2)', () => {
     expect((await form('POST', '/api/sources', ann, { file: new File(['<svg/>'], 'x.svg', { type: 'image/svg+xml' }) })).status).toBe(415);
     const txt = await form('POST', '/api/sources', ann, { file: new File(['notes'], 'notes.txt', { type: 'text/plain' }), source: JSON.stringify({ title: 'Interview notes', kind: 'interview' }) });
     expect(txt.json.source).toMatchObject({ title: 'Interview notes', kind: 'interview', kindUnsure: false });
-    const dl = await t.ctx.app.request(`${APP}/api/sources/${txt.json.source.id}/file`, { headers: { cookie: ann } });
+    const dl = await t.request(`/api/sources/${txt.json.source.id}/file`, { headers: { cookie: ann } });
     expect(dl.headers.get('content-disposition')).toMatch(/^attachment;/);
     expect(dl.headers.get('x-content-type-options')).toBe('nosniff');
   });
@@ -291,7 +255,7 @@ describe('source library (lot 2)', () => {
     const cookie = (await small.signUp('zoe@example.com')).cookie;
     const big = new FormData();
     big.append('file', new File([Buffer.alloc(3 * 1024 * 1024)], 'big.pdf', { type: 'application/pdf' }));
-    const r = await small.ctx.app.request(`${APP}/api/sources`, { method: 'POST', headers: { origin: APP, cookie }, body: big });
+    const r = await small.request(`/api/sources`, { method: 'POST', headers: { origin: APP, cookie }, body: big });
     expect(r.status).toBe(413);
   });
 
@@ -316,12 +280,12 @@ describe('source library (lot 2)', () => {
     expect(seen[0]).not.toHaveProperty('note');
     expect(seen[0]).not.toHaveProperty('visibility');
     expect(seen[0].owner).toMatchObject({ name: 'Ann' });
-    const file = await t.ctx.app.request(`${APP}/api/projects/${pid}/sources/${pdfSource}/file`, { headers: { cookie: bob } });
+    const file = await t.request(`/api/projects/${pid}/sources/${pdfSource}/file`, { headers: { cookie: bob } });
     expect(Buffer.from(await file.arrayBuffer())).toEqual(PDF);
-    expect((await t.ctx.app.request(`${APP}/api/projects/${pid}/sources/${pdfSource}/file`, { headers: { cookie: eve } })).status).toBe(404);
+    expect((await t.request(`/api/projects/${pid}/sources/${pdfSource}/file`, { headers: { cookie: eve } })).status).toBe(404);
     // A source the project does not cite is not reachable through it.
     const other = (await t.call('POST', '/api/sources', { cookie: ann, body: { source: { title: 'Uncited' } } })).json.source.id;
-    expect((await t.ctx.app.request(`${APP}/api/projects/${pid}/sources/${other}/file`, { headers: { cookie: bob } })).status).toBe(404);
+    expect((await t.request(`/api/projects/${pid}/sources/${other}/file`, { headers: { cookie: bob } })).status).toBe(404);
     // Unlinking the capsule stops the project citing it.
     await ops(ann, [op('o6', { op: 'updateCapsule', id: 'c-pdf', patch: { sourceId: '' } })]);
     expect((await t.call('GET', `/api/projects/${pid}/sources`, { cookie: bob })).json.sources.map((s: { id: string }) => s.id)).toEqual([annSource]);
@@ -329,7 +293,7 @@ describe('source library (lot 2)', () => {
 
   it('tells open boards when a cited source changes', async () => {
     const events: string[] = [];
-    const stop = t.ctx.hub.subscribe(pid, (e) => events.push(e.type));
+    const stop = t.subscribe(pid, (e) => events.push(e.type));
     await t.call('PATCH', `/api/sources/${annSource}`, { cookie: ann, body: { title: 'Gender gap in chess, revised' } });
     stop();
     expect(events).toEqual(['sources']);
@@ -355,7 +319,7 @@ describe('source library (lot 2)', () => {
 
   it('imports topics and capsules into a project and topic, pointing at reused sources', async () => {
     const events: string[] = [];
-    const stop = t.ctx.hub.subscribe(pid, (e) => events.push(e.type));
+    const stop = t.subscribe(pid, (e) => events.push(e.type));
     const r = await t.call('POST', '/api/import', {
       cookie: bob,
       body: {
@@ -459,7 +423,7 @@ describe('source library (lot 2)', () => {
   });
 
   it('deletes a source: its document goes, capsules keep a dangling link', async () => {
-    const file = path.join(t.ctx.config.dataDir, 'sources');
+    const file = path.join(t.dataDir, 'sources');
     const owner = (await t.call('GET', '/api/me', { cookie: ann })).json.user.id;
     const doomed = (await form('POST', '/api/sources', ann, { file: new File(['x'], 'doomed.txt', { type: 'text/plain' }) })).json.source.id;
     await ops(ann, [op('o7', { op: 'addCapsule', capsule: { id: 'c-doomed', title: 'Doomed', sourceId: doomed } })]);
@@ -474,19 +438,19 @@ describe('source library (lot 2)', () => {
   it('includes the library in the account export, and deleting the account removes its documents', async () => {
     expect((await t.call('GET', '/api/me/export', { cookie: ann })).json.sources.length).toBeGreaterThan(3);
     const owner = (await t.call('GET', '/api/me', { cookie: ann })).json.user.id;
-    const dir = path.join(t.ctx.config.dataDir, 'sources', owner);
+    const dir = path.join(t.dataDir, 'sources', owner);
     expect(fs.existsSync(dir)).toBe(true);
     const del = await t.call('POST', '/api/auth/delete-user', { cookie: ann, body: { password: 'correct horse battery' } });
     expect(del.status).toBe(200);
     expect(fs.existsSync(dir)).toBe(false);
-    expect(t.ctx.db.prepare('select count(*) from source where owner_id = ?').pluck().get(owner)).toBe(0);
+    expect(t.sql('select count(*) from source where owner_id = ?', owner)).toBe(0);
   });
 });
 
 describe('migrations', () => {
   it('can run twice: the second run changes nothing', async () => {
     const t = await setup();
-    const again = await migrate(t.ctx.db, t.ctx.authOptions);
+    const again = await t.migrate();
     expect(again).toEqual({ auth: [], app: [] });
   });
 });
