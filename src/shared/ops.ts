@@ -3,7 +3,7 @@
 // log. applyOp is deterministic (no clock, no randomness), so all three end up identical.
 
 import {
-  INBOX, LIMITS, ID_RE, KIND_IDS, STATUS_IDS, STATUSES, byOrder, newId,
+  INBOX, LIMITS, ID_RE, KIND_IDS, SOURCE_ID_RE, STATUS_IDS, STATUSES, byOrder, newId,
   type Actor, type Board, type Capsule, type CapsuleFields, type AiRequest,
 } from './model.ts';
 
@@ -44,6 +44,7 @@ const OP_NAMES: ReadonlySet<string> = new Set([
 const FIELD_LABEL: Record<string, string> = {
   title: 'title', detail: 'detail', source: 'source', link: 'link', ref: 'reference', next: 'next step',
   check: 'what to check', image: 'image', type: 'kind', optional: 'optional flag',
+  sourceId: 'library source', locator: 'locator',
 };
 const STATUS_LABEL: Record<string, string> = Object.fromEntries(STATUSES.map((s) => [s.id, s.label]));
 
@@ -62,8 +63,14 @@ export function cleanText(field: TextField, value: unknown): string {
 /** Validates the capsule fields present in `input`; returns only those. */
 export function cleanFields(input: Record<string, unknown>): Partial<CapsuleFields> {
   const out: Partial<CapsuleFields> = {};
-  for (const f of ['title', 'detail', 'source', 'link', 'ref', 'image', 'next', 'check'] as const) {
+  for (const f of ['title', 'detail', 'source', 'link', 'ref', 'image', 'next', 'check', 'locator'] as const) {
     if (f in input) out[f] = cleanText(f, input[f]);
+  }
+  if ('sourceId' in input) {
+    const v = input.sourceId;
+    if (v == null || v === '') out.sourceId = '';
+    else if (typeof v !== 'string' || !SOURCE_ID_RE.test(v)) fail('That source id is not valid.');
+    else out.sourceId = v;
   }
   if ('title' in out && !out.title) fail('A capsule needs a title.');
   if ('type' in input) {
@@ -175,6 +182,9 @@ export function applyOp(board: Board, op: Op, ctx: { at: string; by: Actor }): B
         id: input.id, title: f.title, type: f.type ?? 'idea', status: f.status ?? 'new', topic, order: 0,
         detail: f.detail ?? '', source: f.source ?? '', link: f.link ?? '', ref: f.ref ?? '', image: f.image ?? '',
         next: f.next ?? '', check: f.check ?? '', optional: f.optional ?? false, aiRequest: f.aiRequest ?? null,
+        // Written only when set, so capsules without a library source look as they did in lot 1.
+        ...(f.sourceId ? { sourceId: f.sourceId } : {}),
+        ...(f.locator ? { locator: f.locator } : {}),
         origin: by, createdAt: at, updatedAt: at, history: [],
       };
       b.capsules.push(c);

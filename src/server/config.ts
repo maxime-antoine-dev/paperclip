@@ -22,6 +22,8 @@ export type Config = {
   github: { clientId: string; clientSecret: string } | null;
   google: { clientId: string; clientSecret: string } | null;
   maxUploadBytes: number;
+  /** Largest document a library source can hold (lot 2): PDFs and books run larger than images. */
+  maxDocumentBytes: number;
   /** True behind a reverse proxy that sets X-Forwarded-For (nginx, Caddy, Fly, Railway...). */
   trustProxy: boolean;
   /** Static files of the built web app, served in production. */
@@ -67,6 +69,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     github: pair(env.GITHUB_CLIENT_ID, env.GITHUB_CLIENT_SECRET),
     google: pair(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET),
     maxUploadBytes: (Number(env.MAX_UPLOAD_MB) || 10) * 1024 * 1024,
+    maxDocumentBytes: (Number(env.MAX_DOCUMENT_MB) || 30) * 1024 * 1024,
     trustProxy: env.TRUST_PROXY === 'true',
     webDir: path.resolve(env.WEB_DIR || 'dist/web'),
   };

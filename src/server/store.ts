@@ -4,7 +4,8 @@
 import crypto from 'node:crypto';
 import type { DB } from './db.ts';
 import { applyOp, normalizeOp, OpError, type LoggedOp, type Op } from '../shared/ops.ts';
-import { LIMITS, summarize, type Actor, type Board, type Role, type Summary } from '../shared/model.ts';
+import { LIMITS, sourceIdsOf, summarize, type Actor, type Board, type Role, type Summary } from '../shared/model.ts';
+import type { LibrarySource, ProjectSource, Source, SourceFields, SourceKindId, Visibility } from '../shared/sources.ts';
 
 export const RANK: Record<Role, number> = { viewer: 1, editor: 2, owner: 3 };
 const INVITE_DAYS = 14;
@@ -29,6 +30,30 @@ export type InviteRow = {
 };
 export type OpResult = { opId: string; ok: true; version?: number } | { opId: string; ok: false; error: string };
 export type UserRow = { id: string; name: string; email: string; image: string | null };
+export type SourceRow = {
+  id: string; owner_id: string; kind: SourceKindId; kind_unsure: number; title: string; authors: string; year: number | null;
+  published_in: string; publisher: string; doi: string; isbn: string; url: string; accessed: string; pages: string;
+  tags: string; note: string; to_check: string; visibility: Visibility;
+  file_name: string | null; file_mime: string | null; file_size: number | null; file_hash: string | null;
+  created_at: string; updated_at: string;
+};
+export type StoredFile = { name: string; mime: string; size: number; hash: string };
+
+export function sourceOf(r: SourceRow): Source {
+  return {
+    id: r.id, kind: r.kind, kindUnsure: Boolean(r.kind_unsure), title: r.title, authors: JSON.parse(r.authors), year: r.year,
+    publishedIn: r.published_in, publisher: r.publisher, doi: r.doi, isbn: r.isbn, url: r.url, accessed: r.accessed,
+    pages: r.pages, tags: JSON.parse(r.tags), note: r.note, check: r.to_check, visibility: r.visibility,
+    file: r.file_name ? { name: r.file_name, mime: r.file_mime ?? '', size: r.file_size ?? 0 } : null,
+    createdAt: r.created_at, updatedAt: r.updated_at,
+  };
+}
+
+/** The library source a change points a capsule to, if any. */
+function referencedSource(op: Op): string | null {
+  const v = op.op === 'addCapsule' ? op.capsule.sourceId : op.op === 'updateCapsule' ? op.patch.sourceId : undefined;
+  return typeof v === 'string' && v ? v : null;
+}
 
 export class StoreError extends Error {
   status: number;
@@ -54,7 +79,24 @@ function prepare(db: DB) {
     saveState: db.prepare('update project set state = ?, version = ?, summary = ?, updated_at = ? where id = ?'),
     entries: db.prepare<[string, number], { version: number; op: string; actor: string; at: string }>(
       'select version, op, actor, at from op_log where project_id = ? and version > ? order by version'),
+    source: db.prepare<[string], SourceRow>('select * from source where id = ?'),
+    inProject: db.prepare<[string, string], { one: number }>('select 1 as one from project_source where project_id = ? and source_id = ?'),
+    projectSourceIds: db.prepare<[string], string>('select source_id from project_source where project_id = ?').pluck(),
+    linkSource: db.prepare('insert or ignore into project_source (project_id, source_id) select ?, id from source where id = ?'),
+    unlinkSource: db.prepare('delete from project_source where project_id = ? and source_id = ?'),
   };
+}
+
+const SOURCE_COLUMNS = [
+  'kind', 'kind_unsure', 'title', 'authors', 'year', 'published_in', 'publisher', 'doi', 'isbn', 'url', 'accessed', 'pages',
+  'tags', 'note', 'to_check', 'visibility',
+] as const;
+
+function sourceValues(f: SourceFields) {
+  return [
+    f.kind, f.kindUnsure ? 1 : 0, f.title, JSON.stringify(f.authors), f.year, f.publishedIn, f.publisher, f.doi, f.isbn, f.url,
+    f.accessed, f.pages, JSON.stringify(f.tags), f.note, f.check, f.visibility,
+  ];
 }
 
 export function createStore(db: DB) {
@@ -67,7 +109,17 @@ export function createStore(db: DB) {
       .run(projectId, userId, role, viaLinkId, now());
   }
 
+  /** Makes project_source list exactly the sources the board points to (ids of deleted sources are skipped). */
+  function syncProjectSources(projectId: string, board: Board) {
+    const want = sourceIdsOf(board);
+    const have = new Set(q().projectSourceIds.all(projectId));
+    for (const sid of want) if (!have.has(sid)) q().linkSource.run(projectId, sid);
+    for (const sid of have) if (!want.has(sid)) q().unlinkSource.run(projectId, sid);
+  }
+
   return {
+    /** Runs `fn` in one transaction (nested calls become savepoints). */
+    transaction: <T>(fn: () => T): T => db.transaction(fn)(),
     getProject: (projectId: string) => q().project.get(projectId) ?? null,
     getUser: (userId: string) => q().user.get(userId) ?? null,
     roleOf(projectId: string, userId: string): Role | null {
@@ -83,6 +135,7 @@ export function createStore(db: DB) {
                     values (?, ?, ?, ?, 0, ?, ?, ?)`)
           .run(pid, title, ownerId, JSON.stringify(board), JSON.stringify(summarize(board)), at, at);
         addMember(pid, ownerId, 'owner', null);
+        syncProjectSources(pid, board);
       })();
       return q().project.get(pid)!;
     },
@@ -109,7 +162,11 @@ export function createStore(db: DB) {
       db.prepare(`delete from project_member where project_id = ? and user_id = ? and role != 'owner'`).run(projectId, userId);
     },
 
-    /** Applies changes in order. A change already applied (same op id) is acknowledged, not repeated. */
+    /**
+     * Applies changes in order. A change already applied (same op id) is acknowledged, not repeated.
+     * A capsule may point only to a source in the actor's own library, or to one the project
+     * already cites (so collaborators can reuse each other's sources inside a project).
+     */
     applyOps(projectId: string, ops: { id: string; op: unknown }[], actor: Actor, userId: string | null) {
       return db.transaction(() => {
         const row = q().project.get(projectId);
@@ -122,6 +179,12 @@ export function createStore(db: DB) {
           if (seen) { results.push({ opId, ok: true, version: seen.version }); continue; }
           try {
             const norm: Op = normalizeOp(op);
+            const sid = referencedSource(norm);
+            if (sid) {
+              const src = q().source.get(sid);
+              if (!src) throw new OpError('That source is no longer in any library.');
+              if (src.owner_id !== userId && !q().inProject.get(projectId, sid)) throw new OpError('That source is not in your library.');
+            }
             const at = now();
             const next = applyOp(board, norm, { at, by: actor });
             if (next === board) { results.push({ opId, ok: true }); continue; }
@@ -138,6 +201,7 @@ export function createStore(db: DB) {
           const state = JSON.stringify(board);
           if (state.length > LIMITS.boardBytes) throw new StoreError(413, 'This board has reached its size limit.');
           q().saveState.run(state, version, JSON.stringify(summarize(board)), now(), projectId);
+          syncProjectSources(projectId, board);
         }
         return { results, version };
       })();
@@ -260,6 +324,74 @@ export function createStore(db: DB) {
         'select id, name, mime, size from upload where id = ? and project_id = ?').get(uploadId, projectId) ?? null;
     },
 
+    // ---- Source library (lot 2) ---------------------------------------------------------------
+
+    newSourceId: () => id('src'),
+    getSourceRow: (sourceId: string) => q().source.get(sourceId) ?? null,
+
+    /** Your library, newest first, each source with the projects you can open that cite it. */
+    listSources(userId: string): LibrarySource[] {
+      const rows = db.prepare<[string], SourceRow>('select * from source where owner_id = ? order by updated_at desc, id').all(userId);
+      const uses = db.prepare<[string, string], { source_id: string; id: string; title: string }>(
+        `select ps.source_id, p.id, p.title from project_source ps
+         join source s on s.id = ps.source_id
+         join project p on p.id = ps.project_id and p.deleted_at is null
+         join project_member m on m.project_id = p.id and m.user_id = ?
+         where s.owner_id = ? order by p.title`).all(userId, userId);
+      const byId = new Map<string, { id: string; title: string }[]>();
+      for (const u of uses) byId.set(u.source_id, [...(byId.get(u.source_id) ?? []), { id: u.id, title: u.title }]);
+      return rows.map((r) => ({ ...sourceOf(r), projects: byId.get(r.id) ?? [] }));
+    },
+
+    /** What duplicate detection compares: identifiers only, for the whole library. */
+    sourceKeysOf(userId: string) {
+      return db.prepare<[string], { id: string; doi: string; isbn: string; url: string }>(
+        'select id, doi, isbn, url from source where owner_id = ?').all(userId);
+    },
+    sourceByFileHash(userId: string, hash: string) {
+      return db.prepare<[string, string], SourceRow>('select * from source where owner_id = ? and file_hash = ? limit 1').get(userId, hash) ?? null;
+    },
+
+    createSource(userId: string, f: SourceFields, file: StoredFile | null, sourceId = id('src')): Source {
+      const at = now();
+      db.prepare(`insert into source (id, owner_id, ${SOURCE_COLUMNS.join(', ')}, file_name, file_mime, file_size, file_hash, created_at, updated_at)
+                  values (?, ?, ${SOURCE_COLUMNS.map(() => '?').join(', ')}, ?, ?, ?, ?, ?, ?)`)
+        .run(sourceId, userId, ...sourceValues(f), file?.name ?? null, file?.mime ?? null, file?.size ?? null, file?.hash ?? null, at, at);
+      return sourceOf(q().source.get(sourceId)!);
+    },
+    updateSource(sourceId: string, f: SourceFields): Source {
+      db.prepare(`update source set ${SOURCE_COLUMNS.map((c) => `${c} = ?`).join(', ')}, updated_at = ? where id = ?`)
+        .run(...sourceValues(f), now(), sourceId);
+      return sourceOf(q().source.get(sourceId)!);
+    },
+    setSourceFile(sourceId: string, file: StoredFile | null): Source {
+      db.prepare('update source set file_name = ?, file_mime = ?, file_size = ?, file_hash = ?, updated_at = ? where id = ?')
+        .run(file?.name ?? null, file?.mime ?? null, file?.size ?? null, file?.hash ?? null, now(), sourceId);
+      return sourceOf(q().source.get(sourceId)!);
+    },
+    /** Deletes a source. Capsules that pointed to it keep the dangling id and show it as unavailable. */
+    deleteSource(sourceId: string) {
+      db.prepare('delete from source where id = ?').run(sourceId);
+    },
+
+    /** Projects whose capsules point to a source (live or deleted), to tell open boards it changed. */
+    projectsCiting(sourceId: string): string[] {
+      return db.prepare<[string], string>('select project_id from project_source where source_id = ?').pluck().all(sourceId);
+    },
+    citedBy: (projectId: string, sourceId: string) => Boolean(q().inProject.get(projectId, sourceId)),
+
+    /** The sources a project cites, as its members see them: no notes, no visibility. */
+    projectSources(projectId: string): ProjectSource[] {
+      const rows = db.prepare<[string], SourceRow & { owner_name: string; owner_email: string }>(
+        `select s.*, u.name as owner_name, u.email as owner_email from project_source ps
+         join source s on s.id = ps.source_id join "user" u on u.id = s.owner_id
+         where ps.project_id = ? order by s.title`).all(projectId);
+      return rows.map((r) => {
+        const { note: _n, check: _c, visibility: _v, ...rest } = sourceOf(r);
+        return { ...rest, owner: { id: r.owner_id, name: r.owner_name || r.owner_email.split('@')[0] } };
+      });
+    },
+
     // ---- Account ---------------------------------------------------------------------------
 
     ownedProjectIds(userId: string): string[] {
@@ -271,11 +403,13 @@ export function createStore(db: DB) {
       const shared = db.prepare<[string], { id: string; title: string; role: Role }>(
         `select p.id, p.title, m.role from project_member m join project p on p.id = m.project_id
          where m.user_id = ? and m.role != 'owner' and p.deleted_at is null`).all(userId);
+      const sources = db.prepare<[string], SourceRow>('select * from source where owner_id = ? order by created_at').all(userId);
       return {
         exportedAt: now(),
         user,
         projects: owned.map((p) => ({ id: p.id, title: p.title, createdAt: p.created_at, updatedAt: p.updated_at, board: JSON.parse(p.state) })),
         sharedWithMe: shared,
+        sources: sources.map(sourceOf),
       };
     },
   };

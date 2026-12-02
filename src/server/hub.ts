@@ -5,6 +5,8 @@ export type ProjectEvent =
   | { type: 'version'; version: number }
   | { type: 'meta' }
   | { type: 'access' }
+  /** A source the project cites was edited or deleted by its owner (lot 2). */
+  | { type: 'sources' }
   | { type: 'deleted' };
 
 type Listener = (e: ProjectEvent) => void;

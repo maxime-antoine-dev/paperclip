@@ -3,7 +3,7 @@
 // Every field is rebuilt and checked: an imported file is untrusted input.
 
 import {
-  INBOX, LIMITS, ID_RE, KIND_IDS, STATUS_IDS, byOrder, newId,
+  INBOX, LIMITS, ID_RE, KIND_IDS, SOURCE_ID_RE, STATUS_IDS, byOrder, newId,
   type Actor, type Board, type Capsule, type HistoryEntry, type Topic, type TrashedCapsule, type KindId, type StatusId,
 } from './model.ts';
 
@@ -70,6 +70,10 @@ export function importBoard(raw: unknown, importer: Actor, now: string): ImportR
     let status = c.status as StatusId;
     if (!STATUS_IDS.has(status)) { warn(`${where}: unknown status "${c.status}", set to Not started.`); status = 'new'; }
     const review = c.aiRequest ?? c.review ?? null;
+    // Version 2 exports (lot 2) point capsules at library sources. The ids are the exporting
+    // server's: the caller maps them to the importer's library with remapSources().
+    const sourceId = typeof c.sourceId === 'string' && SOURCE_ID_RE.test(c.sourceId) ? c.sourceId : '';
+    const locator = text('locator', c.locator, where);
     return {
       id, title, type, status,
       topic: topicIds.get(c.topic) ?? INBOX,
@@ -83,6 +87,8 @@ export function importBoard(raw: unknown, importer: Actor, now: string): ImportR
       check: text('check', c.check, where),
       optional: Boolean(c.optional),
       aiRequest: review === 'waiting' || review === 'done' ? review : null,
+      ...(sourceId ? { sourceId } : {}),
+      ...(locator ? { locator } : {}),
       origin: actor(c.origin),
       createdAt: iso(c.createdAt),
       updatedAt: iso(c.updatedAt),
@@ -107,4 +113,19 @@ export function importBoard(raw: unknown, importer: Actor, now: string): ImportR
   const title = typeof raw.meta?.title === 'string' ? raw.meta.title.trim().slice(0, 160)
     : typeof raw.title === 'string' ? raw.title.trim().slice(0, 160) : '';
   return { title, board, warnings };
+}
+
+/**
+ * Points the capsules of an imported board at sources in the importer's library. Ids missing
+ * from `map` are dropped, with one warning, since they belong to another server's library.
+ */
+export function remapSources(board: Board, map: ReadonlyMap<string, string>, warnings: string[]) {
+  let lost = 0;
+  for (const c of [...board.capsules, ...board.trash]) {
+    if (!c.sourceId) continue;
+    const to = map.get(c.sourceId);
+    if (to) c.sourceId = to;
+    else { delete c.sourceId; lost += 1; }
+  }
+  if (lost) warnings.push(`${lost} capsule${lost > 1 ? 's' : ''} pointed to a source missing from the file, and lost that link.`);
 }

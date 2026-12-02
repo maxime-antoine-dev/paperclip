@@ -25,6 +25,8 @@ export function createContext(opts: { config?: Config; dbFile?: string; testing?
       for (const pid of store.ownedProjectIds(userId)) {
         await fsp.rm(path.join(config.dataDir, 'uploads', pid), { recursive: true, force: true });
       }
+      // The documents of the library (lot 2); the rows go with the database cascade.
+      await fsp.rm(path.join(config.dataDir, 'sources', userId), { recursive: true, force: true });
     },
   }, { testing: opts.testing });
   const auth = createAuth(options);

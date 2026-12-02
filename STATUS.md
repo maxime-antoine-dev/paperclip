@@ -3,7 +3,7 @@
 | Lot | Scope | State |
 |---|---|---|
 | 1 | Foundation: accounts, projects, board, live sync, offline, PWA, sharing, import and export, Docker | **Done**, not yet deployed anywhere |
-| 2 | Sources and documents: drag and drop, source library sorted by kind, import from past AI conversations with a preview, JSON export and import of sources | Proposed |
+| 2 | Sources and documents: drag and drop, source library sorted by kind, import from past AI conversations with a preview, JSON export and import of sources | **In progress** |
 | 3 | AI: own keys, Ollama, Sign in with ChatGPT, MCP connector, project chat, source formatting | Proposed |
 | 4 | Writing: redact mode (capsules and running text kept in step), a redacted text per capsule, section and full drafts, built-in and custom prompts, presets with their own export modes | Proposed |
 | 5 | Working together: friends and their source libraries, comments, presence, activity, ownership transfer | Proposed |
@@ -18,6 +18,69 @@ lot 4 and lot 9. Decisions so far are listed in
 [docs/brainstorm.md](docs/brainstorm.md#decided).
 
 The scope of each proposed lot is in [docs/brainstorm.md](docs/brainstorm.md).
+
+## Lot 2: the boundary
+
+Fixed before any code was written. Scope that shows up during the lot goes on the
+follow-up list below, not into the diff.
+
+**In:**
+
+- **The source library**: one per account, with citation fields, a private note, a "to
+  check" note, tags, at most one stored document, and the **Hide from friends** checkbox
+  (stored now, read by lot 5). Sources are grouped by kind with counts. They filter by
+  year, by the projects that cite them, by tag and by "to check", and the library has
+  search.
+- **The kind is guessed on entry** from the DOI, ISBN, link and file type. A weak guess is
+  marked as unsure, so lot 3 knows which ones to settle. Anyone can change the kind.
+- **Capsules point to a source** with a locator (a page, a timestamp). People in a project
+  see the sources its capsules cite, but not the owner's notes.
+- **Drag and drop**: files and links dropped on the board or on a topic each become a
+  source in the dropper's library and a capsule pointing to it. An "Add documents" button
+  does the same on phones.
+- **Import from past AI conversations**: three prompts to copy, a published and versioned
+  format, forgiving parsing, and a preview. In the preview you untick items, fix fields,
+  pick where they go (library only, a project and topic, or a new project), see
+  duplicates and sources with no identifier, and choose whether everything arrives marked
+  "to check". Library exports go through the same preview.
+- **JSON export and import**: the whole library or a selection, and a project with its
+  sources (board format version 2; version 1 files still import). The account export
+  includes the library.
+- **Duplicate detection** by DOI, ISBN, link and identical file. The preview needs it.
+  Dropping a file or link you already have reuses your source.
+
+## Lot 2: where it stopped (2026-12-02)
+
+Paused halfway on branch `lot-2-sources`, before a refactor of the technical stack.
+`npm run check` passes: type-check, 87 tests, production build.
+
+**Done and tested** (tests in `tests/sources.test.ts`, `tests/exchange.test.ts`, the
+lot 2 block of `tests/api.test.ts`, and `tests/ops.test.ts`):
+
+- `src/shared/sources.ts`: source kinds, cleaning (strict and lenient), kind guessing,
+  DOI, ISBN and link normalization, duplicate keys, accepted document types, citation lines.
+- `src/shared/exchange.ts`: the import format, the forgiving reader, the three prompts, the
+  library export. Plain TypeScript with no I/O, so it survives a change of stack.
+- Capsules carry `sourceId` and `locator` (`src/shared/ops.ts`, `model.ts`, `importer.ts`).
+- Server: migration `002_source_library`, the store's library functions, and the routes:
+  `/api/sources` (list, add with or without a document, edit, delete, document, export),
+  `/api/projects/:id/sources` (with its documents), and `/api/import`. Project export is
+  format version 2, and project import reuses sources you already have. The account export
+  includes the library, and deleting an account removes its documents. `MAX_DOCUMENT_MB`
+  defaults to 30.
+- A capsule may cite only your own sources, or ones its project already cites.
+- Images and documents over the size limit are refused before their body is read. This
+  also changes the lot 1 image upload.
+
+**Not done:**
+
+- The whole web interface. Only `src/web/lib/library.ts` (the library store and its API
+  calls) is written. It type-checks but nothing uses it yet and it was never run. Still to
+  build: the library page, the source panel, the source picker and citation in the capsule
+  panel, dropping files and links on the board, "Add documents", the import dialog with
+  prompts and preview, export buttons, and the Library link in the header.
+- `docs/import-format.md` (the published format), and the README and architecture pages.
+- Nothing was tried in a browser.
 
 ## Lot 1: what was verified
 
@@ -87,3 +150,30 @@ Known gaps. Each one is a decision, not an oversight.
   come with the next lot that touches the settings page.
 - **Two "Sign in" buttons for anonymous viewers of a shared link**, one in the header and
   one in the banner. This is cosmetic, and left for the design pass.
+
+## Follow-ups (out of lot 2)
+
+Known gaps. Each one is a decision, not an oversight.
+
+- **BibTeX, RIS and CSL-JSON.** They are separate formats with their own quirks. The JSON
+  format comes first and the others map onto it, so this is a deliberate item of its own.
+- **A document viewer, with highlights turned into quote capsules.** It needs a PDF
+  renderer (pdf.js), which would roughly double the bundle. That calls for splitting the
+  bundle by route first, which lot 1 already deferred.
+- **Phone share target, web clipper, email in.** Each one is a new entry point with its own
+  surface (the PWA manifest, a browser extension, an inbound mail server). None blocks the
+  library.
+- **Documents are not inside JSON exports.** An export lists each document's name, type and
+  size, but not its content. Carrying the files needs a zip export.
+- **Dropped links keep their address as the title.** Fetching the page title means the
+  server calls arbitrary addresses, which needs protection against requests to internal
+  networks. Lot 3's "format this source" fills in the fields instead.
+- **Free-text sources on older capsules stay as text.** Turning "Smith 2019, Nature" into a
+  library source means parsing citations, which is lot 3's "format this source".
+- **A collaborator's source cannot be copied into your own library.** That is the same
+  feature as copying a friend's source, so it comes with lot 5.
+- **Project exports skip the preview.** They carry history, statuses and a trash, which
+  the preview does not show or edit. Their sources are still matched against your library,
+  and duplicates are reused.
+- **No storage quota per account** (already a lot 7 item). Documents make it more pressing:
+  a document can be up to `MAX_DOCUMENT_MB`.

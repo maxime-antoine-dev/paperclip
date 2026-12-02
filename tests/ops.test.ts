@@ -12,6 +12,19 @@ const add = (id: string, title: string, topic = INBOX, before: string | null = n
   ({ op: 'addCapsule', capsule: { id, title, topic, before } });
 
 describe('applyOp', () => {
+  it('points a capsule at a library source with a locator, and writes nothing when there is none', () => {
+    let b = run(emptyBoard(), add('c-a', 'A'), { op: 'addCapsule', capsule: { id: 'c-b', title: 'B', sourceId: 'src_Abc-123_x', locator: 'p. 12' } });
+    expect(b.capsules.find((c) => c.id === 'c-a')).not.toHaveProperty('sourceId');
+    expect(b.capsules.find((c) => c.id === 'c-b')).toMatchObject({ sourceId: 'src_Abc-123_x', locator: 'p. 12' });
+    b = run(b, { op: 'updateCapsule', id: 'c-a', patch: { sourceId: 'src_Other' } });
+    expect(b.capsules.find((c) => c.id === 'c-a')?.history.at(-1)?.note).toBe('Edited library source');
+    // The same locator, or clearing a source that was never set, changes nothing.
+    expect(applyOp(b, { op: 'updateCapsule', id: 'c-b', patch: { locator: 'p. 12' } }, ctx())).toBe(b);
+    const plain = run(b, add('c-c', 'C'));
+    expect(applyOp(plain, { op: 'updateCapsule', id: 'c-c', patch: { sourceId: '' } }, ctx())).toBe(plain);
+    expect(() => run(b, { op: 'updateCapsule', id: 'c-a', patch: { sourceId: '../etc/passwd' } })).toThrow(/source id is not valid/);
+  });
+
   it('adds capsules in order and records who added them', () => {
     const b = run(emptyBoard(), add('c-a', 'A'), add('c-b', 'B'), add('c-c', 'C', INBOX, 'c-a'));
     expect(titles(b, INBOX)).toEqual(['C', 'A', 'B']);

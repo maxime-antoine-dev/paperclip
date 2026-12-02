@@ -49,6 +49,13 @@ export type CapsuleFields = {
   check: string;
   optional: boolean;
   aiRequest: AiRequest;
+  /**
+   * A source in someone's library (lot 2). Absent, or '', on capsules with no library source,
+   * which includes every capsule saved before lot 2. `source` and `link` stay for free text.
+   */
+  sourceId?: string;
+  /** Where in that source: a page, a chapter, a timestamp. Absent before lot 2. */
+  locator?: string;
 };
 
 export type Capsule = CapsuleFields & {
@@ -80,6 +87,7 @@ export const INBOX = 'inbox';
 export const LIMITS = {
   text: {
     title: 160, detail: 20000, source: 1000, link: 1000, ref: 400, next: 2000, check: 2000, image: 400, blurb: 2000,
+    locator: 200,
   },
   capsules: 5000,
   topics: 200,
@@ -91,6 +99,8 @@ export const LIMITS = {
 } as const;
 
 export const ID_RE = /^[a-z0-9][a-z0-9-]{1,63}$/;
+/** Source ids are made by the server (src_...), so they follow its alphabet, not ID_RE. */
+export const SOURCE_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
 export const KIND_IDS: ReadonlySet<string> = new Set(KINDS.map((k) => k.id));
 export const STATUS_IDS: ReadonlySet<string> = new Set(STATUSES.map((s) => s.id));
@@ -115,6 +125,14 @@ export function emptyBoard(topics: { id: string; title: string; blurb?: string }
     capsules: [],
     trash: [],
   };
+}
+
+/** The library sources a board points to, including from its trash, since those can be restored. */
+export function sourceIdsOf(board: Board): Set<string> {
+  const ids = new Set<string>();
+  for (const c of board.capsules) if (c.sourceId) ids.add(c.sourceId);
+  for (const c of board.trash) if (c.sourceId) ids.add(c.sourceId);
+  return ids;
 }
 
 export type Summary = {

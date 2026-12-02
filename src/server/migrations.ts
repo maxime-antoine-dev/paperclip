@@ -84,6 +84,49 @@ const MIGRATIONS: { id: string; sql: string }[] = [
       create index upload_project on upload(project_id);
     `,
   },
+  {
+    // Lot 2: the source library. One row per source, owned by an account. A source's document
+    // is stored on disk under DATA_DIR/sources/<owner id>/<source id>. project_source lists the
+    // sources a project's capsules point to; it is kept in step by the store on every change.
+    id: '002_source_library',
+    sql: `
+      create table source (
+        id text primary key,
+        owner_id text not null references "user"(id) on delete cascade,
+        kind text not null,
+        kind_unsure integer not null default 0,
+        title text not null default '',
+        authors text not null default '[]',
+        year integer,
+        published_in text not null default '',
+        publisher text not null default '',
+        doi text not null default '',
+        isbn text not null default '',
+        url text not null default '',
+        accessed text not null default '',
+        pages text not null default '',
+        tags text not null default '[]',
+        note text not null default '',
+        to_check text not null default '',
+        visibility text not null default 'friends' check (visibility in ('friends', 'private')),
+        file_name text,
+        file_mime text,
+        file_size integer,
+        file_hash text,
+        created_at text not null,
+        updated_at text not null
+      );
+      create index source_owner on source(owner_id);
+      create index source_owner_file on source(owner_id, file_hash);
+
+      create table project_source (
+        project_id text not null references project(id) on delete cascade,
+        source_id text not null references source(id) on delete cascade,
+        primary key (project_id, source_id)
+      );
+      create index project_source_source on project_source(source_id);
+    `,
+  },
 ];
 
 export type MigrationReport = { auth: string[]; app: string[] };
