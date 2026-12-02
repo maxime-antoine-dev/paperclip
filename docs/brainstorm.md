@@ -36,7 +36,8 @@ everywhere.
     what the material is in the piece, and a source's kind says what the document is.
     Both stay.
   - Design the library for lot 5's friends from the start: each source gets a visibility
-    (private or friends) now, so sharing later needs no data change.
+    now, so sharing later needs no data change. Friends see your sources by default (see
+    lot 5). Keeping a source private is a proposal, not yet decided.
 - **Import from past AI conversations (you)**: paperclip shows a prompt to copy. You paste
   it into an old ChatGPT or Claude conversation, and it answers with a JSON file in
   paperclip's import format. You paste or drop that JSON into paperclip and get a
@@ -128,9 +129,12 @@ capsules: there is no separate document to keep in step with the board.
     Dragging a block on the right moves its capsule.
   - **Blocks move whole.** The text on the right shows drag handles per block. You cannot
     move half a block: it is all or nothing.
+  - **Capsules with no text yet show as empty blocks**, so the gaps in the piece are visible.
+  - **A capsule becomes *written* by itself** once it has redacted text.
 - **Block actions on hover (you)**: hovering a block shows its editing options. These
   include **split in two (you)**, which splits it into two blocks, and therefore two
-  capsules. Further candidates: rewrite with AI, mark written, open the capsule, merge
+  capsules. The new capsule copies the source, kind, status and topic of the first.
+  Further candidates: rewrite with AI, mark written, open the capsule, merge
   with the next block.
 - **Draft a section (you)**: draft the redacted text of a topic's capsules from their
   material and sources, with citations kept. Each block arrives as a suggestion to
@@ -165,11 +169,16 @@ capsules: there is no separate document to keep in step with the board.
 
 ## Lot 5: Working together
 
-- **Friends and their libraries (you)**: add friends, and browse their source libraries.
-  The library is filtered to **your own sources by default**. A switch shows **all**, yours
-  plus your friends', or **one friend's** only. A friend's source can be added to your
-  library, keeping a note of whose it was. Friends are separate from project members:
-  being friends gives access to libraries, not to projects.
+- **Friends and their libraries (you)**: browse your friends' source libraries.
+  - **Friendship is mutual**: one person sends a request and the other accepts.
+  - The library is filtered to **your own sources by default**. A switch shows **all**,
+    yours plus your friends', or **one friend's** only.
+  - **A friend sees your sources, and nothing else of yours**: not your notes, and not
+    your uploaded files. A friend sees one of your projects only when invited to it, the
+    same as anyone else.
+  - **Sharing your articles (you)**: you can share an article you wrote with your friends.
+    They can read it, and it is always shown as yours, with you as the author.
+  - A friend's source can be added to your own library, keeping a note of whose it was.
 - Comments and @mentions on capsules and drafts, with a *commenter* role.
 - Presence: see who is on the board and which capsule they have open.
 - An activity feed per project, and email notifications that can be turned off.
@@ -226,17 +235,17 @@ only costs are disk space and email.
   - **100% free.** No pricing, no billing. The public server runs on the owner's rented
     server, and the owner provides no AI, so it costs nothing extra.
   - **Presets per kind of writing, each with its own export mode** (lot 4).
+  - **Redact mode** (lot 4): splitting a block makes a second capsule, which copies the
+    source, kind, status and topic. Capsules with no text show as empty blocks. A capsule
+    becomes *written* by itself once it has text.
+  - **Friends** (lot 5): friendship is mutual, with a request and an accept. Friends see
+    your sources only, plus projects they are invited to. You can share your articles with
+    friends, always shown as yours.
 
 ## Open decisions
 
 - **Name.** "paperclip" is a working name. Check trademarks and domains before launch.
-- **Splitting a block.** One block is one capsule, so a split makes a second capsule.
-  Which fields does the new one copy: source, kind, status, topic?
-- **Capsules with no text yet in redact mode.** Show an empty placeholder block, so gaps
-  are visible, or hide them, so the text reads cleanly? Perhaps a toggle.
-- **The *written* status.** Should a capsule become *written* by itself once it has
-  redacted text, or stay a manual choice?
-- **What friends see.** Citations and titles only, or also your notes and uploaded files?
-  Sharing someone else's PDF with friends can raise copyright issues, so files are best
-  kept private by default.
-- **Friend model.** Mutual friends (request and accept), or one-way follows?
+- **What a shared article is.** The read-only text of a project's redact view (lot 4),
+  or the whole project shown read-only? Can a friend cite it as a source in their own
+  library?
+- **Private sources.** Can you hide one source from your friends?
