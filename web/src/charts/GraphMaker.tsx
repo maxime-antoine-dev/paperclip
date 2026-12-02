@@ -7,7 +7,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Sparkles, Upload } from 'lucide-react';
 import {
-  CHART_KINDS, CHART_LANGS, chartProblems, cleanChart, colorTargets, colorWarnings, emptyChart, kindFits, renameColumn, roleTypes, rolesOf, suggestRoles,
+  CHART_KINDS, CHART_LANGS, chartProblems, cleanChart, colorTargets, colorWarnings, emptyChart, kindFits, renameColumn, roleTypes, rolesOf, sourceCaption,
+  sourceLabel, suggestRoles,
   type Chart, type ChartKind, type ChartLang,
 } from '@paperclip/core/charts';
 import { cleanName, dataFormatOf, summarizeTable, type Column, type ReadResult, type ReadSettings, type Table } from '@paperclip/core/data';
@@ -20,10 +21,10 @@ import { SourceLine } from '../library/SourceBits.tsx';
 import { chartAi, useAiSettings, type ChartIdea } from '../server/ai.ts';
 import { errorText } from '../server/client.ts';
 import { addDocument, type AnySource } from '../server/library.ts';
-import { ChartFigure, sourceCaption, sourceLabel } from './ChartView.tsx';
+import { ChartFigure } from './ChartView.tsx';
 import { ColumnChecks, StepsEditor } from './StepsEditor.tsx';
 import { isDataSource, readFile, useDocumentBytes, type Via } from './dataset.ts';
-import { useChartTheme } from './theme.ts';
+import { useChartTheme } from './use-chart-theme.ts';
 
 type Props = {
   open: boolean;

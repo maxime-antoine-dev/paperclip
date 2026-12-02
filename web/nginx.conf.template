@@ -40,6 +40,25 @@ server {
     proxy_set_header X-Forwarded-Proto $scheme;
   }
 
+  # Published pieces (lot 9): pages the API renders, for anyone. It sets their own headers
+  # (a stricter Content-Security-Policy than the app's).
+  location /a/ {
+    proxy_pass ${API_URL}/api/a/;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    limit_except GET HEAD { deny all; }
+  }
+
+  # The reader script of published pieces: a stable name, so it is checked on every visit.
+  location /reader/ {
+    try_files $uri =404;
+    add_header Cache-Control "no-cache" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+  }
+
   # Built files carry a hash in their name: they never change.
   location /assets/ {
     try_files $uri =404;

@@ -15,7 +15,8 @@ It has no table of its own.
 ## Commands
 
 - `RemoveAccountFilesCommand`: removes the image folders of every project the account
-  owns, deleted ones included, and the account's whole folder of library documents. It has
+  owns, deleted ones included, their published pieces' files (lot 9), and the account's
+  whole folder of library documents. It has
   no route: Better Auth's `beforeDelete` hook dispatches it and waits for it
   ([`../auth/auth.module.ts`](../auth/auth.module.ts)).
 

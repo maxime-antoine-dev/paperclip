@@ -17,15 +17,16 @@ is, and what a change does.
 | [`src/ai.ts`](src/ai.ts) | AI providers (lot 3), which of a provider's models are for chat and which to start on, the actors an AI's changes are credited to, the board outline an AI reads, and `describeOps`, a list of changes in plain words. |
 | [`src/data.ts`](src/data.ts) | Reading a dataset (lot 8): CSV and TSV (separator, quotes, header row, decimal mark, encoding, all guessed and overridable) and JSON (records, `{columns, rows}`, an object of lists, a list picked by path); numbers and dates parsed without a locale; column types; `DATA_LIMITS`; `tableToCsv`; `summarizeTable`, what an AI is shown. |
 | [`src/steps.ts`](src/steps.ts) | The steps that shape a table before it is drawn (hide, rename, retype, filter, sort, top N, replace, group, wide to long and back, a computed column), the formula language, and `runSteps`, which skips and reports a step whose column is gone. |
-| [`src/charts.ts`](src/charts.ts) | The chart format stored on a capsule, `cleanChart`, the kinds a table allows (`kindFits`), roles and their guesses (`suggestRoles`), number and date formatting per language, and colour checks (contrast, colours too close). |
+| [`src/charts.ts`](src/charts.ts) | The chart format stored on a capsule, `cleanChart`, the kinds a table allows (`kindFits`), roles and their guesses (`suggestRoles`), number and date formatting per language, colour checks (contrast, colours too close), and a chart's source caption (`sourceCaption`, `sourceLabel`). |
 | [`src/chart-option.ts`](src/chart-option.ts) | `drawChart`: a chart and its table into an ECharts option object (without importing ECharts, so the server can draw the same chart), or a table, a big number, or the problems that stop it. Colours come in as a theme. |
 | [`src/markdown.ts`](src/markdown.ts) | The written text of a capsule (lot 4): a small Markdown (paragraphs, emphasis, strong, http(s) and mailto links, quotes, lists, small headings) parsed into a tree that every output renders, so no output takes HTML from an author; `countWords`, `escapeMarkdown`. |
-| [`src/writing.ts`](src/writing.ts) | Writing (lot 4): the presets (topics, citation style and how the piece is exported), a project's writing settings and `cleanWriting`, notes and references in three citation styles, and `assemblePiece`, the piece in board order that the editor, the exports and the AI all read. |
+| [`src/writing.ts`](src/writing.ts) | Writing (lot 4): the presets (topics, citation style and how the piece is exported), a project's writing settings and `cleanWriting`, notes and references in three citation styles, and `assemblePiece`, the piece in board order that the editor, the exports, the AI and published pages all read, with its section headings and annex as they are written out. |
 | [`src/prompts.ts`](src/prompts.ts) | Writing prompts (lot 4): the built-in ones, `cleanPrompt`, the variables a prompt can use and `promptVariables`, which fills them from the board for a block, a section or the whole piece. |
+| [`src/publishing.ts`](src/publishing.ts) | Publishing (lot 9): the audiences, `PUBLISH_LIMITS`, the columns a chart publishes (`chartColumns`) and the check of a table the browser sends (`cleanPublishedTable`), and `snapshotOf`, the piece as a published page keeps it. |
 | [`src/exchange.ts`](src/exchange.ts) | The import format: finding the JSON in a pasted answer (`extractJson`), reading it into a draft for the preview (`readImport`), the three prompts, the library export, and the `ImportRequest` the preview sends to `POST /api/import`. |
 
-[`test/`](test) has a test file for each of ops, importer, sources, exchange, data, steps
-and charts, plus the determinism guardrail.
+[`test/`](test) has a test file for each of ops, importer, sources, exchange, data, steps,
+charts, markdown, writing, prompts and publishing, plus the determinism guardrail.
 
 ## Determinism
 

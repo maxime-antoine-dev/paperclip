@@ -5,22 +5,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Table2 } from 'lucide-react';
 import { drawChart, type Drawn } from '@paperclip/core/chart-option';
-import type { Chart, ChartLang } from '@paperclip/core/charts';
+import type { Chart } from '@paperclip/core/charts';
 import { cellText, tableToCsv, type Table } from '@paperclip/core/data';
-import { citationMeta, sourceTitle, type SourceFields } from '@paperclip/core/sources';
 import { Button, Spinner, useToast } from '../components/ui.tsx';
 import { errorText } from '../server/client.ts';
 import { download, loadEcharts, pngOf, svgOf, type EchartsInstance } from './echarts.ts';
-import { useChartTheme } from './theme.ts';
-
-const SOURCE_WORD: Record<ChartLang, string> = { en: 'Source', fr: 'Source', de: 'Quelle', es: 'Fuente', it: 'Fonte', nl: 'Bron', pt: 'Fonte' };
-
-/** "Source: …", in the chart's language. */
-export const sourceCaption = (chart: Chart, source: string) => (source ? `${SOURCE_WORD[chart.lang]}: ${source}` : '');
-
-/** A source as a chart caption: its title and citation line. */
-export const sourceLabel = (s: (Pick<SourceFields, 'title' | 'url' | 'doi' | 'authors' | 'year' | 'publishedIn' | 'publisher' | 'pages'>) | undefined) =>
-  (s ? [sourceTitle(s), citationMeta(s)].filter(Boolean).join(', ') : '');
+import { useChartTheme } from './use-chart-theme.ts';
 
 const EXPORT = { width: 960, height: 600 };
 

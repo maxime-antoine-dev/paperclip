@@ -4,8 +4,8 @@
 
 import { useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import type { Piece } from '@paperclip/core/writing';
-import { annexOf, sectionHeading, type Figure } from './export.ts';
+import { annexOf, sectionHeading, type Piece } from '@paperclip/core/writing';
+import type { Figure } from './export.ts';
 import { MarkdownBlocks, MarkdownLine } from './Markdown.tsx';
 
 type Props = { piece: Piece; title: string; figures: ReadonlyMap<string, Figure>; onDone: () => void };

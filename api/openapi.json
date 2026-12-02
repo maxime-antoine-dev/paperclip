@@ -572,6 +572,7 @@
               "CROSS_SITE",
               "READ_ONLY",
               "OWNER_ONLY",
+              "PUBLISHING_OFF",
               "WRONG_ACCOUNT",
               "EMAIL_NOT_VERIFIED",
               "NOT_FOUND",
@@ -581,6 +582,7 @@
               "AI_KEY_UNREADABLE",
               "AI_BUSY",
               "PROPOSAL_CLOSED",
+              "PUBLISHING_BUSY",
               "INVITE_CLOSED",
               "TOO_LARGE",
               "BOARD_FULL",
@@ -1348,6 +1350,21 @@
         ],
         "type": "object"
       },
+      "PrivateSourceDto": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ],
+        "type": "object"
+      },
       "ProjectCreatedDto": {
         "properties": {
           "project": {
@@ -1797,6 +1814,182 @@
         ],
         "type": "object"
       },
+      "PublicationDto": {
+        "properties": {
+          "audience": {
+            "enum": [
+              "link",
+              "public"
+            ],
+            "type": "string"
+          },
+          "live": {
+            "description": "False once unpublished: the address answers 410 until it is published again.",
+            "type": "boolean"
+          },
+          "publishedAt": {
+            "type": "string"
+          },
+          "stale": {
+            "description": "The board changed since it was published.",
+            "type": "boolean"
+          },
+          "unpublishedAt": {
+            "nullable": true,
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "url": {
+            "description": "The public address: <APP_URL>/a/<id>-<slug>.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "audience",
+          "live",
+          "publishedAt",
+          "updatedAt",
+          "unpublishedAt",
+          "stale"
+        ],
+        "type": "object"
+      },
+      "PublicationStatusDto": {
+        "properties": {
+          "canPublish": {
+            "description": "You own the project and publishing is on.",
+            "type": "boolean"
+          },
+          "enabled": {
+            "description": "Publishing is on for this server (PUBLISHING=on).",
+            "type": "boolean"
+          },
+          "privateSources": {
+            "description": "Sources the piece cites that are hidden from friends: publishing shows their citation to everyone. Listed for the owner only.",
+            "items": {
+              "$ref": "#/components/schemas/PrivateSourceDto"
+            },
+            "type": "array"
+          },
+          "publication": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PublicationDto"
+              }
+            ],
+            "nullable": true,
+            "type": "object"
+          }
+        },
+        "required": [
+          "enabled",
+          "canPublish",
+          "publication",
+          "privateSources"
+        ],
+        "type": "object"
+      },
+      "PublishDto": {
+        "properties": {
+          "audience": {
+            "description": "link: anyone with the address, not listed by search engines. public: listed.",
+            "enum": [
+              "link",
+              "public"
+            ],
+            "type": "string"
+          },
+          "boardVersion": {
+            "description": "The version of the board the charts were drawn from. The server publishes only from that version (else PUBLISHING_BUSY).",
+            "type": "number"
+          },
+          "charts": {
+            "description": "Each chart of the piece, drawn by the browser.",
+            "items": {
+              "$ref": "#/components/schemas/PublishedChartDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "audience",
+          "charts",
+          "boardVersion"
+        ],
+        "type": "object"
+      },
+      "PublishedChartDto": {
+        "properties": {
+          "capsuleId": {
+            "type": "string"
+          },
+          "still": {
+            "description": "The chart as a PNG, base64: the picture without scripts and in link previews.",
+            "nullable": true,
+            "type": "string"
+          },
+          "table": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PublishedTableDto"
+              }
+            ],
+            "description": "The table after the chart's steps. Only the columns the chart draws are kept."
+          }
+        },
+        "required": [
+          "capsuleId",
+          "table"
+        ],
+        "type": "object"
+      },
+      "PublishedColumnDto": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "number",
+              "date",
+              "category",
+              "text"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "type"
+        ],
+        "type": "object"
+      },
+      "PublishedTableDto": {
+        "properties": {
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/PublishedColumnDto"
+            },
+            "type": "array"
+          },
+          "rows": {
+            "description": "Cells: text, a number or null.",
+            "items": {
+              "items": {},
+              "type": "array"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "columns",
+          "rows"
+        ],
+        "type": "object"
+      },
       "RenameProjectDto": {
         "properties": {
           "title": {
@@ -1897,6 +2090,10 @@
             },
             "type": "array"
           },
+          "publishing": {
+            "description": "Pieces can be published at a public address (PUBLISHING=on).",
+            "type": "boolean"
+          },
           "signup": {
             "enum": [
               "open",
@@ -1914,7 +2111,8 @@
           "emailDelivery",
           "emailVerification",
           "providers",
-          "limits"
+          "limits",
+          "publishing"
         ],
         "type": "object"
       },
@@ -2660,6 +2858,70 @@
   },
   "openapi": "3.0.0",
   "paths": {
+    "/api/a/{id}/{version}/{name}": {
+      "get": {
+        "operationId": "ReaderController_file",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The picture."
+          }
+        },
+        "summary": "A picture of a published piece",
+        "tags": [
+          "Publishing"
+        ]
+      }
+    },
+    "/api/a/{ref}": {
+      "get": {
+        "operationId": "ReaderController_page",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ref",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The page."
+          }
+        },
+        "summary": "A published piece, as a page (410 once unpublished)",
+        "tags": [
+          "Publishing"
+        ]
+      }
+    },
     "/api/ai/chart": {
       "post": {
         "operationId": "AiController_chart",
@@ -3910,6 +4172,105 @@
         "summary": "Apply changes, then get the ones the client missed (editors)",
         "tags": [
           "Board"
+        ]
+      }
+    },
+    "/api/projects/{id}/publication": {
+      "delete": {
+        "operationId": "PublishingController_unpublish",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicationStatusDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Take the piece down: its address answers 410 until it is published again (the owner)",
+        "tags": [
+          "Publishing"
+        ]
+      },
+      "get": {
+        "operationId": "PublishingController_status",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicationStatusDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Whether the piece is published, where, and whether the board changed since",
+        "tags": [
+          "Publishing"
+        ]
+      },
+      "put": {
+        "operationId": "PublishingController_publish",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicationStatusDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Publish the piece, or publish it again at the same address (the owner)",
+        "tags": [
+          "Publishing"
         ]
       }
     },

@@ -9,8 +9,8 @@ phones and computers, and keeps working offline.
 paperclip is an API and a web app, with a single SQLite file. You can use the hosted
 version or run your own.
 
-> Status: **lot 1 (foundation)**, **lot 2 (sources)**, **lot 3 (AI)**, **lot 8 (charts)**
-> and **lot 4 (writing)** are done, and **lot 10** moved paperclip to an API and a web app. What is built, what is verified and what comes next
+> Status: **lot 1 (foundation)**, **lot 2 (sources)**, **lot 3 (AI)**, **lot 8 (charts)**,
+> **lot 4 (writing)** and **lot 9 (publishing)** are done, and **lot 10** moved paperclip to an API and a web app. What is built, what is verified and what comes next
 > are in [STATUS.md](STATUS.md). The feature roadmap is in [docs/brainstorm.md](docs/brainstorm.md).
 
 ## What it does today
@@ -72,6 +72,12 @@ version or run your own.
   Export to Word (with real footnotes), PDF or Markdown, laid out as the preset says: an
   annex of sources for an investigation, a script with timings and show notes for a
   podcast.
+- **Publish the piece online** (when the server allows it, `PUBLISHING=on`): the owner
+  publishes it at an address that never changes, for anyone with the link or listed by
+  search engines. Readers get a page made for reading, light or dark, with its notes and
+  references, and charts that become interactive as they scroll by. Only what each chart
+  draws is published, never the rest of the data. It is a copy: publish again to update
+  it, or unpublish and the address says the piece is gone.
 - **Install**: a Progressive Web App. Use "Install" in the browser, or "Add to Home
   Screen" on iPhone and iPad.
 - **Export**: any project downloads as JSON, with the sources it cites, and imports back.
@@ -155,6 +161,7 @@ Every setting is optional. See [.env.example](.env.example) for details.
 | `OLLAMA_URL` | none | An Ollama server everyone on this paperclip may use (e.g. `http://localhost:11434`). Without it, Ollama is not offered. |
 | `ANTHROPIC_BASE_URL`, `OPENAI_BASE_URL`, `OPENROUTER_BASE_URL` | the providers' own | Send those providers' requests through a proxy or gateway. |
 | `MCP` | on | `off` turns off the MCP connector. It is on only when `APP_URL` is HTTPS (or `localhost`). |
+| `PUBLISHING` | off | `on` lets project owners publish their piece at a public address (`<APP_URL>/a/...`). Off by default: on a server open to strangers, anything published is yours to answer for. |
 | `TRUST_PROXY` | `false` | Read the visitor's address from `X-Forwarded-For` (only behind a proxy). Docker Compose sets it, since the API sits behind the `web` container. |
 
 ## Importing an old board
@@ -220,6 +227,9 @@ These paths are written but have not been tried end to end:
 - Chatting with Claude, ChatGPT or OpenRouter on a real key (the tests use fake providers;
   a real Ollama model was used in the browser), and connecting paperclip from Claude's or
   ChatGPT's own connector settings (the tests run the same OAuth and MCP exchange).
+- Link previews of a published piece in real chat apps and social networks (the meta tags
+  were checked, not the previews), and the published page's `/a/` and `/reader/` routes
+  in the `web` container (checked with Vite's equivalent in development).
 - Running behind a separate HTTPS reverse proxy. `docker compose up` itself was run and
   used in a browser. Details are in [STATUS.md](STATUS.md).
 

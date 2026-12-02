@@ -106,6 +106,8 @@ export class SourceLibraryService {
        where ps.project_id = ? order by s.title`,
       [projectId],
     );
+    // findBy with no conditions would load every source.
+    if (!ids.length) return [];
     const rows = new Map(
       (await this.dataSource.manager.findBy(SourceEntity, ids.map((r) => ({ id: r.source_id })))).map((r) => [r.id, r]),
     );

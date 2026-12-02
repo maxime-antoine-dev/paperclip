@@ -4,7 +4,7 @@ Every route, with its inputs and answers, is in the OpenAPI file
 [api/openapi.json](../api/openapi.json). A running API also shows it at `/api/docs`
 (Swagger UI) and `/api/docs-json`. This page covers what the OpenAPI file does not say:
 the conventions every route follows, the error codes, the live events, the chat stream,
-the account routes that Better Auth serves, and the MCP connector.
+the account routes that Better Auth serves, the MCP connector, and published pages.
 
 `npm run openapi:export` rewrites the OpenAPI file from the code, and then the web app's
 types from it. `npm run check` fails when either is out of date, so a route or payload
@@ -31,6 +31,9 @@ change always shows up in a pull request.
   refused from their `Content-Length`, before the body is read.
 - **Downloads.** An image never changes once uploaded, so it is cached for a year. A
   document can be replaced, so it carries an `ETag` and answers 304 when it matches.
+- **Published pages** (lot 9) are the one place the API answers with HTML: `/a/<id>-<slug>`
+  (served under `/api/a/`) is a page for anyone, and its 404 and 410 are pages too, not
+  JSON. See [the publishing module](../api/src/publishing/README.md).
 
 ## Errors
 
@@ -58,6 +61,7 @@ everything thrown into this shape. An unexpected error is logged on the server a
 | `CROSS_SITE` | 403 | A write came from another site. |
 | `READ_ONLY` | 403 | You can view this project but not change it. |
 | `OWNER_ONLY` | 403 | Only the project's owner can do this. |
+| `PUBLISHING_OFF` | 403 | Publishing is off on this server (lot 9): the operator has not set `PUBLISHING=on`. |
 | `WRONG_ACCOUNT` | 403 | The invitation was sent to another email address than the one you are signed in with. |
 | `EMAIL_NOT_VERIFIED` | 403 | Accepting an invitation needs a confirmed email address (only when the server sends email). |
 | `NOT_FOUND` | 404 | No such route, image, document, source, invitation or link. |
@@ -67,6 +71,7 @@ everything thrown into this shape. An unexpected error is logged on the server a
 | `AI_KEY_UNREADABLE` | 409 | The connection's key cannot be opened on this server (its `AUTH_SECRET` changed), or Ollama is no longer offered. Give the key again. |
 | `AI_BUSY` | 409 | The AI is still answering your previous question in this project. |
 | `PROPOSAL_CLOSED` | 409 | The proposal was already accepted or rejected. |
+| `PUBLISHING_BUSY` | 409 | The piece is being published already, was published or unpublished from somewhere else at the same time, or the board changed since the charts were drawn (`boardVersion`) (lot 9). Publish again. |
 | `INVITE_CLOSED` | 410 | The invitation was accepted, revoked or has expired. |
 | `TOO_LARGE` | 413 | The body, image or document is over its limit (`MAX_UPLOAD_MB`, `MAX_DOCUMENT_MB`). |
 | `BOARD_FULL` | 413 | The board reached its size limit (5 MB). |

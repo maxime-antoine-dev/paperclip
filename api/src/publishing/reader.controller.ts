@@ -1,0 +1,33 @@
+import { Controller, Get, Param, Res } from '@nestjs/common';
+import { QueryBus } from '@nestjs/cqrs';
+import { ApiOkResponse, ApiOperation, ApiProduces, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
+import { type FileDownload, sendFile } from '../common/file-download';
+import { GetPublishedFileQuery } from './queries/get-published-file/get-published-file.query';
+import { GetPublishedPageQuery } from './queries/get-published-page/get-published-page.query';
+
+/**
+ * Published pieces, for anyone (lot 9). People open <APP_URL>/a/<id>-<slug>: the web server
+ * (nginx, or Vite while developing) forwards /a/ here, under /api/a/.
+ */
+@ApiTags('Publishing')
+@Controller('a')
+export class ReaderController {
+  constructor(private readonly queries: QueryBus) {}
+
+  @ApiOperation({ summary: 'A published piece, as a page (410 once unpublished)' })
+  @ApiProduces('text/html')
+  @ApiOkResponse({ description: 'The page.' })
+  @Get(':ref')
+  async page(@Param('ref') ref: string, @Res() res: Response): Promise<void> {
+    sendFile(res, await this.queries.execute<GetPublishedPageQuery, FileDownload>(new GetPublishedPageQuery(ref)));
+  }
+
+  @ApiOperation({ summary: 'A picture of a published piece' })
+  @ApiProduces('image/*')
+  @ApiOkResponse({ description: 'The picture.' })
+  @Get(':id/:version/:name')
+  async file(@Param('id') id: string, @Param('version') version: string, @Param('name') name: string, @Res() res: Response): Promise<void> {
+    sendFile(res, await this.queries.execute<GetPublishedFileQuery, FileDownload>(new GetPublishedFileQuery(id, version, name)));
+  }
+}

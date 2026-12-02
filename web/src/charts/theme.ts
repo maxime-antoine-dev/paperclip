@@ -1,7 +1,7 @@
 // The colours and font of charts, read from the tokens (styles/tokens.css), so a chart
-// follows the light or dark theme and a design pass changes charts with the rest.
+// follows the light or dark theme and a design pass changes charts with the rest. No React
+// here: the reader of published pieces (lot 9) uses it too; the hook is in use-chart-theme.ts.
 
-import { useSyncExternalStore } from 'react';
 import type { ChartTheme } from '@paperclip/core/chart-option';
 
 function read(): ChartTheme {
@@ -35,7 +35,8 @@ function watch() {
   new MutationObserver(changed).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 }
 
-function subscribe(listener: () => void) {
+/** Calls `listener` when the theme changes (the system's light or dark, or the app's choice). */
+export function subscribe(listener: () => void) {
   watch();
   listeners.add(listener);
   return () => { listeners.delete(listener); };
@@ -60,8 +61,4 @@ export function lightChartTheme(): ChartTheme {
   } finally {
     if (before == null) root.removeAttribute('data-theme'); else root.setAttribute('data-theme', before);
   }
-}
-
-export function useChartTheme(): ChartTheme {
-  return useSyncExternalStore(subscribe, chartTheme);
 }

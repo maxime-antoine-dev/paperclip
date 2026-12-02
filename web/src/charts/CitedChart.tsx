@@ -1,11 +1,11 @@
 // A chart drawn from the data its capsule cites (lot 8), or why it cannot be: in the
 // capsule panel and, between the paragraphs, in redact mode (lot 4).
 
-import type { Chart } from '@paperclip/core/charts';
+import { sourceCaption, sourceLabel, type Chart } from '@paperclip/core/charts';
 import { Spinner } from '../components/ui.tsx';
 import { errorText } from '../server/client.ts';
 import type { AnySource } from '../server/library.ts';
-import { ChartFigure, sourceCaption, sourceLabel } from './ChartView.tsx';
+import { ChartFigure } from './ChartView.tsx';
 import { isDataSource, useDocumentBytes, usePrepared, type Via } from './dataset.ts';
 
 export function CitedChart({ chart, source, via, canEdit, downloads = true }: {

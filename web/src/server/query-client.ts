@@ -40,6 +40,8 @@ export const keys = {
   /** Writing prompts (lot 4): yours, and those shared with a project. */
   prompts: (projectId: string) => ['prompts', projectId] as const,
   promptsAll: ['prompts'] as const,
+  /** Whether a project's piece is published (lot 9). */
+  publication: (projectId: string) => ['publication', projectId] as const,
   /** The AI apps connected to your account over MCP. */
   apps: ['apps'] as const,
 };

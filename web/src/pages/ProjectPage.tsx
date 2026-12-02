@@ -344,7 +344,8 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
       {view === 'write' ? (
         <main className="write-page">
           <WriteView board={board} title={project.title} projectId={projectId} share={share} canEdit={canEdit}
-            canAsk={canEdit && Boolean(me) && !share} dispatch={dispatch} sources={sources}
+            canAsk={canEdit && Boolean(me) && !share} publishing={Boolean(config?.publishing)} member={Boolean(me) && !share}
+            owner={project.role === 'owner'} boardVersion={snap.version} pending={snap.pending} dispatch={dispatch} sources={sources}
             onOpen={(id) => setPanel({ mode: 'view', id })}
             onChat={(text) => { setPanel(null); setChat('open'); setChatDraft((d) => ({ text, n: (d?.n ?? 0) + 1 })); }}
             onBoard={() => setView('board')} />

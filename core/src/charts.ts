@@ -8,6 +8,7 @@
 
 import { DATA_LIMITS, type Column, type ColumnType, type Table, type ReadSettings, type Delimiter } from './data.ts';
 import { ChartError, cleanSteps, type Step } from './steps.ts';
+import { citationMeta, sourceTitle, type SourceFields } from './sources.ts';
 
 export { ChartError };
 
@@ -79,6 +80,15 @@ export const CHART_LANGS: readonly { id: ChartLang; label: string }[] = [
   { id: 'es', label: 'Español (1.234,5)' }, { id: 'it', label: 'Italiano (1.234,5)' }, { id: 'nl', label: 'Nederlands (1.234,5)' },
   { id: 'pt', label: 'Português (1.234,5)' },
 ];
+
+const SOURCE_WORD: Record<ChartLang, string> = { en: 'Source', fr: 'Source', de: 'Quelle', es: 'Fuente', it: 'Fonte', nl: 'Bron', pt: 'Fonte' };
+
+/** "Source: …", in the chart's language. */
+export const sourceCaption = (chart: Chart, source: string) => (source ? `${SOURCE_WORD[chart.lang]}: ${source}` : '');
+
+/** A source as a chart caption: its title and citation line. */
+export const sourceLabel = (s: (Pick<SourceFields, 'title' | 'url' | 'doi' | 'authors' | 'year' | 'publishedIn' | 'publisher' | 'pages'>) | undefined) =>
+  (s ? [sourceTitle(s), citationMeta(s)].filter(Boolean).join(', ') : '');
 
 export const CHART_LIMITS = {
   /** The chart object, as JSON, on a capsule. */

@@ -27,7 +27,7 @@ stripping does not run). The web app is built by Vite.
 ### Modules, commands and queries
 
 Each domain module lives in `api/src/<module>/`: `projects`, `board`, `sharing`,
-`uploads`, `sources`, `exchange`, `accounts`, `ai`, `writing`, `mcp`, `auth`, `health`, plus
+`uploads`, `sources`, `exchange`, `accounts`, `ai`, `writing`, `publishing`, `mcp`, `auth`, `health`, plus
 `live-events` and `mail`, which other modules use. Writes are **commands** and reads are **queries**
 ([`@nestjs/cqrs`](https://docs.nestjs.com/recipes/cqrs)), one folder per use case:
 
@@ -86,6 +86,7 @@ overlap in time would interleave their statements and lose writes. So:
 | `source` | The source library (lot 2): one row per source, with its citation fields, notes, tags and at most one document, stored under `DATA_DIR/sources/<owner>/`. |
 | `project_source` | The sources a project's capsules point to, kept in step with the board on every change, so members can open what the project cites without seeing the rest of the library (lot 2). |
 | `writing_prompt` | Writing prompts people wrote (lot 4): private to their owner, or shared with one project, whose members can run them. The built-in prompts are in core. |
+| `publication` | A project's published piece (lot 9): its public id and slug, audience, the snapshot (null once unpublished), and the version that names its files under `DATA_DIR/published/<id>/<version>/`. |
 | `_migration`, `typeorm_migration` | Which migrations ran. |
 
 The entities in `api/src/*/entities/` describe these tables, and
@@ -187,6 +188,10 @@ lot 4, will need a CRDT for the text itself (Yjs is the likely choice), not this
 - **Imports are read in the browser.** Core's `readImport` turns a chatbot's answer or a
   library file into a draft, the preview edits it, and `POST /api/import` receives only
   what was kept. The format is in [import-format.md](import-format.md).
+- **A second entry, the reader** (`web/src/reader/`, lot 9), is the script and stylesheet
+  of published pages, built to stable names (`/reader/reader.js`, `/reader/reader.css`)
+  because the API's pages name them. It has no React and loads ECharts only when a chart
+  scrolls into view.
 
 ## Access
 
@@ -266,7 +271,7 @@ Lot 4 turns the board into the piece it becomes, without a second copy of the te
   section at a time from the browser, so each request stays small and can be stopped.
 - **Exports are built in the browser**: Word (the `docx` library, with real footnotes),
   Markdown (a zip with its figures) and PDF (the browser's print of a print view). The
-  server does not render documents; lot 9's published pages are where it will draw charts.
+  server does not render documents; it renders published pages (lot 9) as HTML.
 
 ## Charts
 
@@ -283,13 +288,36 @@ Lot 8 puts charts on capsules, drawn in the browser from a dataset the capsule c
   `drawChart` builds an ECharts option, or a table, a big number, or the problems that stop
   the chart. Numbers and dates are written per the chart's language by core, never by the
   machine's locale.
-- **ECharts is loaded on demand** in the web app, with the SVG renderer. Because the
-  option object comes from core and ECharts can render SVG without a browser, the API can
-  draw the same chart later (published pages in lot 9). Lot 4's exports draw it in the
-  browser, in the light theme.
+- **ECharts is loaded on demand** in the web app, with the SVG renderer. Lot 4's exports
+  draw it in the browser, in the light theme, and so do published pieces' still pictures
+  (lot 9); a published page's reader draws the interactive chart with the same `drawChart`.
+  The server never runs ECharts.
 - **AI chart help** goes through `POST /api/ai/chart` on the person's AI: the browser
   sends `summarizeTable` (columns, ranges, a few rows), never the file, and fits each
   answer to the real table before showing it.
+
+## Publishing
+
+Lot 9 publishes a project's piece at `<APP_URL>/a/<id>-<slug>`, readable by anyone, when
+the operator sets `PUBLISHING=on`:
+
+- **A snapshot, assembled by the server.** Publishing runs core's `assemblePiece` on the
+  board and stores the result (core's `Snapshot`) on the `publication` row. Nothing on the
+  page reads the board again; the owner publishes again to update it, at the same address.
+- **The browser sends only what it alone can make**: each chart's table after its steps and
+  a still picture (PNG, light theme), with the board version it drew them from; the server
+  publishes only from that version, so text and charts come from the same board. The server keeps only the columns the chart draws
+  (`chartColumns`), whatever the browser sent, so the rest of a dataset never goes public.
+  Uploaded pictures are copied into the publication's folder; pictures on other sites
+  become links, so a reader's browser calls no other site.
+- **The page is HTML rendered on each visit** from the snapshot (`api/src/publishing/page-html.ts`),
+  escaped throughout and readable without scripts. Each chart is its still picture plus its
+  data in a JSON island; the reader script swaps in the interactive chart, in the reader's
+  light or dark theme.
+- **Its own headers**: a strict Content-Security-Policy, `noindex` unless the audience is
+  public, `no-cache` so unpublishing takes effect at once. Unpublished pages and deleted
+  projects answer 410. A version's files stay one publish longer, so a reader who opened
+  the page just before still gets its pictures.
 
 ## Security
 
@@ -301,7 +329,9 @@ Lot 8 puts charts on capsules, drawn in the browser from a dataset the capsule c
   limit are refused from `Content-Length`, before the body is read.
 - **Headers**: `X-Content-Type-Options: nosniff`, `Referrer-Policy` and
   `X-Frame-Options: DENY` on every API response, and on the app's files in the `web`
-  container. There is no Content-Security-Policy yet (lot 7).
+  container. The app has no Content-Security-Policy yet (lot 7); published pages (lot 9)
+  have a strict one: scripts, styles and pictures from the site only, no inline script, no
+  framing, no forms (style attributes are allowed for the charts' tooltips).
 - **Rate limits**: Better Auth limits sign-in attempts per client address. Invitations are
   limited to 40 per hour per user, in memory. The client address is the socket address,
   or `X-Forwarded-For` when `TRUST_PROXY=true`.
@@ -325,8 +355,9 @@ Lot 8 puts charts on capsules, drawn in the browser from a dataset the capsule c
   `api/Dockerfile` builds `core` and the API, and starts by migrating. `web/Dockerfile`
   builds the app and serves it with nginx
   ([web/nginx.conf.template](../web/nginx.conf.template)), which forwards `/api` to the
-  API with buffering off for the live events and the chat, and forwards `/.well-known` for
-  the MCP connector's discovery. Only `web` is published. Data lives in the
+  API with buffering off for the live events and the chat, forwards `/.well-known` for
+  the MCP connector's discovery and `/a/` for published pieces, and serves the reader's
+  files under `/reader/` unhashed and checked on every visit. Only `web` is published. Data lives in the
   `paperclip-data` volume.
 
 ## Limits of this design
@@ -334,8 +365,8 @@ Lot 8 puts charts on capsules, drawn in the browser from a dataset the capsule c
 These are deliberate. Each lifts when the need is real.
 
 - **One API process.** Live events go through an in-memory emitter
-  (`LiveEventsService`), and the invitation rate limit and the one-answer-at-a-time AI
-  lock are in memory too. Running two
+  (`LiveEventsService`), and the invitation rate limit, the one-answer-at-a-time AI
+  lock and the one-publish-at-a-time lock are in memory too. Running two
   instances needs a shared bus (Redis or Postgres `LISTEN`/`NOTIFY`) and a shared limiter.
 - **SQLite.** In WAL mode it takes far more traffic than a writing tool sees. Postgres
   becomes worth it with several instances or managed backups (lot 7).

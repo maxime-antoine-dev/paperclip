@@ -4,11 +4,11 @@
 // from their data; uploaded pictures are fetched from the project. Nothing is sent anywhere.
 
 import { drawChart } from '@paperclip/core/chart-option';
+import { sourceCaption, sourceLabel } from '@paperclip/core/charts';
 import { tableToCsv } from '@paperclip/core/data';
 import { escapeMarkdown, parseInline, type Inline, type MdBlock } from '@paperclip/core/markdown';
 import type { Board } from '@paperclip/core/model';
-import { assemblePiece, type CiteSource, type Piece, type PieceBlock, type PieceSection } from '@paperclip/core/writing';
-import { sourceCaption, sourceLabel } from '../charts/ChartView.tsx';
+import { annexOf, assemblePiece, sectionHeading, type CiteSource, type Piece, type PieceBlock } from '@paperclip/core/writing';
 import { isDataSource, loadDocumentBytes, prepare, type Via } from '../charts/dataset.ts';
 import { download, pngOf, svgOf } from '../charts/echarts.ts';
 import { lightChartTheme } from '../charts/theme.ts';
@@ -142,21 +142,6 @@ export async function loadFigures(piece: Piece, ctx: ExportContext): Promise<Map
   await Promise.all(Array.from({ length: Math.min(AT_ONCE, todo.length) }, worker));
   return out;
 }
-
-/** "1. Context (2.5 min)": a section's heading, with its timing in a script. */
-export function sectionHeading(piece: Piece, s: PieceSection): string {
-  const head = s.number ? `${s.number}. ${s.topic.title}` : s.topic.title;
-  return piece.mode.script && s.words ? `${head} (${s.minutes} min)` : head;
-}
-
-const annexTitle = (piece: Piece) => (piece.mode.script ? 'Show notes' : 'Annex: the sources');
-/** The annex or show notes, each entry numbered when the text cites by number. */
-export const annexOf = (piece: Piece) => ({
-  title: annexTitle(piece),
-  entries: piece.annex.map((a) => ({
-    ...a, entry: piece.writing.citations === 'numbered' ? `[${a.n}] ${a.entry}` : a.entry, where: `Cited in ${a.sections.join('; ')}.`,
-  })),
-});
 
 // ---- Markdown -----------------------------------------------------------------------------
 

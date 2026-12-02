@@ -16,6 +16,7 @@ class ServerConfigDto {
   @ApiProperty({ description: 'Password accounts must confirm their email before signing in.' }) emailVerification!: boolean;
   @ApiProperty({ enum: ['github', 'google'], isArray: true }) providers!: string[];
   @ApiProperty({ type: UploadLimitsDto }) limits!: UploadLimitsDto;
+  @ApiProperty({ description: 'Pieces can be published at a public address (PUBLISHING=on).' }) publishing!: boolean;
 }
 
 /**

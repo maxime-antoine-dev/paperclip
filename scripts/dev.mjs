@@ -11,7 +11,8 @@ const procs = [
   ['api', ['--watch-path=api/dist', '--watch-path=core/dist', 'api/dist/main.js'], '.'],
   ['web', ['../node_modules/vite/bin/vite.js'], 'web'],
 ].map(([name, args, cwd]) => {
-  const p = spawn(process.execPath, args, { cwd, stdio: ['inherit', 'pipe', 'pipe'], env: process.env });
+  // Published pages load the reader from Vite's sources (lot 9).
+  const p = spawn(process.execPath, args, { cwd, stdio: ['inherit', 'pipe', 'pipe'], env: { READER_ASSETS: 'dev', ...process.env } });
   const prefix = (chunk) => chunk.toString().replace(/^(?=.)/gm, `[${name}] `);
   p.stdout.on('data', (c) => process.stdout.write(prefix(c)));
   p.stderr.on('data', (c) => process.stderr.write(prefix(c)));

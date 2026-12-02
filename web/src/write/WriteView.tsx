@@ -2,10 +2,11 @@
 // board order, grouped by section; on the right, the running text, one block per capsule.
 // Both are the board: typing changes a capsule's text, moving a block moves its capsule.
 // Drafts and checks from your AI arrive as suggestions on the blocks, to accept or reject.
+// Its owner publishes it from here (lot 9).
 
 import { useContext, useMemo, useRef, useState, type DragEvent } from 'react';
 import { useNavigate } from 'react-router';
-import { BookOpen, Download, FileText, LayoutGrid, Printer, Settings2, Sparkles, Square } from 'lucide-react';
+import { BookOpen, Download, FileText, Globe, LayoutGrid, Printer, Settings2, Sparkles, Square } from 'lucide-react';
 import type { Board } from '@paperclip/core/model';
 import type { Op } from '@paperclip/core/ops';
 import { BUILT_IN_PROMPTS, fillPrompt, promptVariables, type PromptScope, type PromptTarget } from '@paperclip/core/prompts';
@@ -14,6 +15,7 @@ import { Button, Menu, MenuItem, Spinner, StatusSwatch, useToast } from '../comp
 import { ChartSourcesContext } from '../charts/ChartThumb.tsx';
 import { ApiError, errorText } from '../server/client.ts';
 import type { AnySource } from '../server/library.ts';
+import { usePublication } from '../server/publishing.ts';
 import { runWrite, usePrompts } from '../server/writing.ts';
 import { Block, type PromptChoice, type Suggestion } from './Block.tsx';
 import { downloadPiece, exportedPiece, loadFigures, type ExportContext, type Figure } from './export.ts';
@@ -21,6 +23,8 @@ import { MarkdownLine } from './Markdown.tsx';
 import { CAPSULE_DRAG, isCapsuleDrag } from './moves.ts';
 import { PrintPiece } from './PrintPiece.tsx';
 import { PromptsDialog } from './PromptsDialog.tsx';
+import { publishedCharts } from './publish.ts';
+import { PublishDialog } from './PublishDialog.tsx';
 import { WritingSettingsDialog } from './WritingSettingsDialog.tsx';
 
 export type Choice = PromptChoice & { scope: PromptScope[]; body: string };
@@ -33,6 +37,16 @@ type Props = {
   canEdit: boolean;
   /** Signed in, a member, on a project you can edit: the AI is offered. */
   canAsk: boolean;
+  /**
+   * Publishing (lot 9): `publishing` when it is on, `member` when you are signed in and not
+   * on a share link (you see whether the piece is published), `owner` publishes. The board's
+   * version and its unsaved changes say whether the piece can be drawn for publishing yet.
+   */
+  publishing: boolean;
+  member: boolean;
+  owner: boolean;
+  boardVersion: number;
+  pending: number;
   dispatch: (op: Op) => string | null;
   sources: Map<string, AnySource>;
   onOpen: (capsuleId: string) => void;
@@ -44,14 +58,14 @@ type Props = {
 const FORMAT_LABEL: Record<ExportFormat, string> = { docx: 'Word (.docx)', pdf: 'PDF (print)', md: 'Markdown' };
 const FORMAT_ICON: Record<ExportFormat, typeof FileText> = { docx: FileText, pdf: Printer, md: Download };
 
-export function WriteView({ board, title, projectId, share, canEdit, canAsk, dispatch, sources, onOpen, onChat, onBoard }: Props) {
+export function WriteView({ board, title, projectId, share, canEdit, canAsk, publishing, member, owner, boardVersion, pending: unsaved, dispatch, sources, onOpen, onChat, onBoard }: Props) {
   const toast = useToast();
   const navigate = useNavigate();
   const chartSources = useContext(ChartSourcesContext);
   const viaOf = (id: string) => chartSources?.via(id) ?? { projectId, share };
   const [suggested, setSuggested] = useState<Map<string, Suggestion>>(new Map());
   const [running, setRunning] = useState<null | { name: string; done: number; total: number }>(null);
-  const [dialog, setDialog] = useState<null | 'prompts' | 'settings'>(null);
+  const [dialog, setDialog] = useState<null | 'prompts' | 'settings' | 'publish'>(null);
   const [exporting, setExporting] = useState(false);
   const [printing, setPrinting] = useState<null | { piece: Piece; figures: Map<string, Figure> }>(null);
   const [drop, setDropState] = useState<{ topic: string; before: string | null } | null>(null);
@@ -64,6 +78,9 @@ export function WriteView({ board, title, projectId, share, canEdit, canAsk, dis
   const piece = useMemo(() => assemblePiece(board, cites, { all: true }), [board, cites]);
   const preset = presetOf(piece.writing.preset);
   const custom = usePrompts(projectId, canAsk);
+  // Asked even with publishing off, so an owner can still take a published piece down.
+  const publication = usePublication(projectId, share, member);
+  const live = Boolean(publication.data?.publication?.live);
   const choices = useMemo<Choice[]>(() => [
     ...BUILT_IN_PROMPTS,
     ...(custom.data ?? []).map((p) => ({ id: p.id, name: p.name, help: p.mine ? 'Your prompt' : `Shared by ${p.owner.name}`, scope: p.scope, answers: p.answers, body: p.body })),
@@ -134,9 +151,11 @@ export function WriteView({ board, title, projectId, share, canEdit, canAsk, dis
     setSuggested(new Map());
   }
 
+  const exportContext = (): ExportContext => ({ board, title, cites, sources, projectId, share, via: (id) => viaOf(id) });
+
   async function exportAs(format: ExportFormat) {
     setExporting(true);
-    const ctx: ExportContext = { board, title, cites, sources, projectId, share, via: (id) => viaOf(id) };
+    const ctx = exportContext();
     try {
       if (format === 'pdf') {
         const p = exportedPiece(ctx);
@@ -243,6 +262,11 @@ export function WriteView({ board, title, projectId, share, canEdit, canAsk, dis
               return <MenuItem key={f} onClick={() => { close(); void exportAs(f); }}><Icon size={16} /> {FORMAT_LABEL[f]}</MenuItem>;
             })}
           </Menu>
+          {member && ((publishing && owner) || live) && (
+            <Button variant={live ? 'default' : 'primary'} onClick={() => { setDialog('publish'); void publication.refetch(); }} title={live ? 'Where it is published' : 'Publish the piece at a public address'}>
+              <Globe size={16} /> <span className="hide-sm">{live ? (publication.data?.publication?.stale && owner ? 'Published · changed' : 'Published') : 'Publish'}</span>
+            </Button>
+          )}
           <Button className="show-sm" onClick={onBoard} title="Back to the board"><LayoutGrid size={16} /></Button>
         </div>
 
@@ -302,6 +326,11 @@ export function WriteView({ board, title, projectId, share, canEdit, canAsk, dis
 
       {canAsk && <PromptsDialog open={dialog === 'prompts'} onClose={() => setDialog(null)} projectId={projectId} canShare={canEdit} builtIn={BUILT_IN_PROMPTS} custom={custom.data ?? []} />}
       {printing && <PrintPiece piece={printing.piece} title={title} figures={printing.figures} onDone={() => setPrinting(null)} />}
+      {member && (
+        <PublishDialog open={dialog === 'publish'} onClose={() => setDialog(null)} projectId={projectId} owner={owner} status={publication.data}
+          checking={publication.isFetching} boardVersion={boardVersion} pending={unsaved}
+          charts={() => { const ctx = exportContext(); return publishedCharts(exportedPiece(ctx), ctx); }} />
+      )}
       {canEdit && <WritingSettingsDialog open={dialog === 'settings'} onClose={() => setDialog(null)} writing={piece.writing} dispatch={dispatch} />}
     </div>
   );

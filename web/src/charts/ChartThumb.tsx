@@ -7,7 +7,7 @@ import { drawChart } from '@paperclip/core/chart-option';
 import type { Chart } from '@paperclip/core/charts';
 import type { AnySource } from '../server/library.ts';
 import { svgOf } from './echarts.ts';
-import { useChartTheme } from './theme.ts';
+import { useChartTheme } from './use-chart-theme.ts';
 import { isDataSource, useDocumentBytes, usePrepared, type Via } from './dataset.ts';
 
 /** What a card needs to draw its chart: the sources the board can read, and how to fetch them. */

@@ -43,6 +43,13 @@ export type Config = {
    * MCP=off turns it off.
    */
   mcpUrl: string | null;
+  /** Publishing pieces at a public address (lot 9). Off unless PUBLISHING=on. */
+  publishing: boolean;
+  /**
+   * Where a published page loads its reader script from: the built files (/reader/reader.js),
+   * or Vite's sources while developing (READER_ASSETS=dev, set by npm run dev).
+   */
+  readerAssets: 'built' | 'dev';
 };
 
 /** MCP's OAuth takes an HTTPS address, or plain HTTP on this machine only. */
@@ -107,5 +114,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       openrouter: env.OPENROUTER_BASE_URL || null,
     },
     mcpUrl: mcpUrlOf(appUrl, env),
+    publishing: env.PUBLISHING === 'on',
+    readerAssets: env.READER_ASSETS === 'dev' ? 'dev' : 'built',
   };
 }

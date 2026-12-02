@@ -15,11 +15,12 @@ board has its own sync engine. The board's rules come from [core](../core/README
 | [`board/`](src/board) | The board, the capsule panel, the share dialog, the trash. |
 | [`library/`](src/library) | The source library's pieces (lot 2): the source form and panel, the add-source dialog, the source picker of the capsule form, the import dialog with its preview, and `documents.ts`, which turns files and links brought to a board into sources and capsules. |
 | [`charts/`](src/charts) | Charts (lot 8): the graph maker and its steps editor, the chart in the capsule panel (`ChartView`), the small picture on a card (`ChartThumb`), ECharts loaded on demand (`echarts.ts`), the chart theme read from the tokens, and `dataset.ts`, which fetches a source's document and reads it. |
-| [`write/`](src/write) | Redact mode (lot 4): the piece beside its outline (`WriteView`), one block per capsule with its text editor and suggestions (`Block`), moving blocks (`moves.ts`), the prompts and writing settings dialogs, the exports (`export.ts`) and the print view (`PrintPiece`), and `Markdown.tsx`, which renders core's Markdown tree. |
+| [`write/`](src/write) | Redact mode (lot 4): the piece beside its outline (`WriteView`), one block per capsule with its text editor and suggestions (`Block`), moving blocks (`moves.ts`), the prompts and writing settings dialogs, the exports (`export.ts`) and the print view (`PrintPiece`), `Markdown.tsx`, which renders core's Markdown tree, and publishing (lot 9): the dialog (`PublishDialog`) and the charts it sends (`publish.ts`). |
+| [`reader/`](src/reader) | The script and stylesheet of published pieces (lot 9), a second Vite entry built to `/reader/reader.js` and `/reader/reader.css`: it turns each chart's still picture into the interactive chart. No React. |
 | [`ai/`](src/ai) | AI (lot 3): the chat panel of a board, the AI cards of the settings page (connections, connected apps), and **Fill in with AI** / **Fix with AI** in the source form. |
 | [`components/`](src/components) | Small building blocks (`ui.tsx`), the header, the kind and status icons. |
 | [`lib/`](src/lib) | The sync engine (`sync.ts`), the session (`session.tsx`), device storage that never throws (`storage.ts`), the service worker and install prompt, the theme, date and size formatting. |
-| [`server/`](src/server) | The typed API client (`client.ts`), the query client and its keys (`query-client.ts`), the generated `schema.d.ts`, and shared queries and calls: `projects.ts` (the project list, a board for a dialog) `library.ts` (your library, a project's sources, and every change to a source) and `ai.ts` (AI connections, the chat and its stream, connected apps, chart help) and `writing.ts` (prompts, and drafts and checks of the piece). |
+| [`server/`](src/server) | The typed API client (`client.ts`), the query client and its keys (`query-client.ts`), the generated `schema.d.ts`, and shared queries and calls: `projects.ts` (the project list, a board for a dialog) `library.ts` (your library, a project's sources, and every change to a source) and `ai.ts` (AI connections, the chat and its stream, connected apps, chart help) and `writing.ts` (prompts, and drafts and checks of the piece) and `publishing.ts` (whether the piece is published, publishing and unpublishing). |
 | [`styles/`](src/styles) | `tokens.css`, then `base`, `ui`, `app`, `board`, `library`, `ai`, `charts` and `write`. |
 | [`public/`](src/public) | Icons, served at the site root. |
 
@@ -122,7 +123,8 @@ settings and serves the file.
   chart whose data was not loaded since the page opened does not draw offline.
 - **Drawing**: core's `drawChart` builds the ECharts option; [`echarts.ts`](src/charts/echarts.ts)
   loads ECharts (its own chunk, about 225 KB gzipped) the first time a chart is shown, with
-  the SVG renderer. Colours are the `--chart-*` tokens, read by [`theme.ts`](src/charts/theme.ts),
+  the SVG renderer. Colours are the `--chart-*` tokens, read by [`theme.ts`](src/charts/theme.ts)
+  (no React, so the reader of published pages uses it too; the hook is `use-chart-theme.ts`),
   which redraws charts when the theme changes.
 - **The capsule panel** shows the chart with tooltips, legend switches and zoom, its
   source, **See the data**, and downloads: PNG and SVG (drawn off-screen with the title and
@@ -183,6 +185,18 @@ second copy of the text exists.
   is linked, not embedded. A preset's export mode adds numbered sections, a list of
   references, an annex of sources (investigation) or a script with timings, quotes to read
   out and show notes (podcast).
+- **Publish** (lot 9, when the server has `PUBLISHING=on`): the owner publishes the piece
+  from the bar; members see **Published** and the address. The dialog draws each chart as
+  the export does ([`publish.ts`](src/write/publish.ts)) and sends its table with only the
+  columns it draws, plus a still picture; the server assembles everything else from the
+  board. Charts over a limit (rows, count) are left out and named with the reason, and the
+  largest stills go first when the whole would not fit in one request. The dialog
+  refetches the status when it opens and publishes only once this device's changes are
+  saved, with the board version it drew from. It names the cited sources marked *Hide
+  from friends* before publishing, and says when the board changed since. With
+  publishing turned off later, the owner can still unpublish. The page itself is the API's; its script is
+  [`reader/main.ts`](src/reader/main.ts), which loads no data (each chart's table is on the
+  page) and draws charts in the reader's theme as they scroll into view.
 
 ## The board's sync engine
 

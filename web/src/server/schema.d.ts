@@ -4,6 +4,40 @@
  */
 
 export interface paths {
+    "/api/a/{id}/{version}/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A picture of a published piece */
+        get: operations["ReaderController_file"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/a/{ref}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A published piece, as a page (410 once unpublished) */
+        get: operations["ReaderController_page"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ai/chart": {
         parameters: {
             query?: never;
@@ -523,6 +557,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/publication": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the piece is published, where, and whether the board changed since */
+        get: operations["PublishingController_status"];
+        /** Publish the piece, or publish it again at the same address (the owner) */
+        put: operations["PublishingController_publish"];
+        post?: never;
+        /** Take the piece down: its address answers 410 until it is published again (the owner) */
+        delete: operations["PublishingController_unpublish"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{id}/sharing": {
         parameters: {
             query?: never;
@@ -914,7 +967,7 @@ export interface components {
              * @description A stable code for clients to branch on.
              * @enum {string}
              */
-            code: "INVALID_JSON" | "INVALID_REQUEST" | "INVALID_CHANGE" | "INVALID_SOURCE" | "INVALID_IMPORT" | "INVALID_PROMPT" | "SIGN_IN_REQUIRED" | "CROSS_SITE" | "READ_ONLY" | "OWNER_ONLY" | "WRONG_ACCOUNT" | "EMAIL_NOT_VERIFIED" | "NOT_FOUND" | "PROJECT_NOT_FOUND" | "ALREADY_MEMBER" | "AI_NOT_CONNECTED" | "AI_KEY_UNREADABLE" | "AI_BUSY" | "PROPOSAL_CLOSED" | "INVITE_CLOSED" | "TOO_LARGE" | "BOARD_FULL" | "UNSUPPORTED_FILE" | "AI_KEY_REFUSED" | "RATE_LIMITED" | "AI_RATE_LIMITED" | "SERVER_ERROR" | "AI_BAD_REQUEST" | "AI_UNAVAILABLE";
+            code: "INVALID_JSON" | "INVALID_REQUEST" | "INVALID_CHANGE" | "INVALID_SOURCE" | "INVALID_IMPORT" | "INVALID_PROMPT" | "SIGN_IN_REQUIRED" | "CROSS_SITE" | "READ_ONLY" | "OWNER_ONLY" | "PUBLISHING_OFF" | "WRONG_ACCOUNT" | "EMAIL_NOT_VERIFIED" | "NOT_FOUND" | "PROJECT_NOT_FOUND" | "ALREADY_MEMBER" | "AI_NOT_CONNECTED" | "AI_KEY_UNREADABLE" | "AI_BUSY" | "PROPOSAL_CLOSED" | "PUBLISHING_BUSY" | "INVITE_CLOSED" | "TOO_LARGE" | "BOARD_FULL" | "UNSUPPORTED_FILE" | "AI_KEY_REFUSED" | "RATE_LIMITED" | "AI_RATE_LIMITED" | "SERVER_ERROR" | "AI_BAD_REQUEST" | "AI_UNAVAILABLE";
             /** @description A sentence for people. Clients show it, and never branch on it. */
             error: string;
         };
@@ -1124,6 +1177,10 @@ export interface components {
             id: string;
             name: string;
         };
+        PrivateSourceDto: {
+            id: string;
+            title: string;
+        };
         ProjectCreatedDto: {
             project: components["schemas"]["ProjectRefDto"];
             /** @description What the import changed or skipped. Empty for a template. */
@@ -1230,6 +1287,56 @@ export interface components {
         ProposalResultDto: {
             proposal: components["schemas"]["ProposalDto"];
         };
+        PublicationDto: {
+            /** @enum {string} */
+            audience: "link" | "public";
+            /** @description False once unpublished: the address answers 410 until it is published again. */
+            live: boolean;
+            publishedAt: string;
+            /** @description The board changed since it was published. */
+            stale: boolean;
+            unpublishedAt: string | null;
+            updatedAt: string;
+            /** @description The public address: <APP_URL>/a/<id>-<slug>. */
+            url: string;
+        };
+        PublicationStatusDto: {
+            /** @description You own the project and publishing is on. */
+            canPublish: boolean;
+            /** @description Publishing is on for this server (PUBLISHING=on). */
+            enabled: boolean;
+            /** @description Sources the piece cites that are hidden from friends: publishing shows their citation to everyone. Listed for the owner only. */
+            privateSources: components["schemas"]["PrivateSourceDto"][];
+            publication: components["schemas"]["PublicationDto"] | null;
+        };
+        PublishDto: {
+            /**
+             * @description link: anyone with the address, not listed by search engines. public: listed.
+             * @enum {string}
+             */
+            audience: "link" | "public";
+            /** @description The version of the board the charts were drawn from. The server publishes only from that version (else PUBLISHING_BUSY). */
+            boardVersion: number;
+            /** @description Each chart of the piece, drawn by the browser. */
+            charts: components["schemas"]["PublishedChartDto"][];
+        };
+        PublishedChartDto: {
+            capsuleId: string;
+            /** @description The chart as a PNG, base64: the picture without scripts and in link previews. */
+            still?: string | null;
+            /** @description The table after the chart's steps. Only the columns the chart draws are kept. */
+            table: components["schemas"]["PublishedTableDto"];
+        };
+        PublishedColumnDto: {
+            name: string;
+            /** @enum {string} */
+            type: "number" | "date" | "category" | "text";
+        };
+        PublishedTableDto: {
+            columns: components["schemas"]["PublishedColumnDto"][];
+            /** @description Cells: text, a number or null. */
+            rows: unknown[][];
+        };
         RenameProjectDto: {
             title: string;
         };
@@ -1262,6 +1369,8 @@ export interface components {
             emailVerification: boolean;
             limits: components["schemas"]["UploadLimitsDto"];
             providers: ("github" | "google")[];
+            /** @description Pieces can be published at a public address (PUBLISHING=on). */
+            publishing: boolean;
             /** @enum {string} */
             signup: "open" | "invite-only";
             version: string;
@@ -1477,6 +1586,48 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    ReaderController_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                version: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ReaderController_page: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     AiController_chart: {
         parameters: {
             query?: never;
@@ -2334,6 +2485,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppliedOpsDto"];
+                };
+            };
+        };
+    };
+    PublishingController_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicationStatusDto"];
+                };
+            };
+        };
+    };
+    PublishingController_publish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicationStatusDto"];
+                };
+            };
+        };
+    };
+    PublishingController_unpublish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicationStatusDto"];
                 };
             };
         };

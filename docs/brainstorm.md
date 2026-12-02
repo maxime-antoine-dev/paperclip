@@ -14,7 +14,7 @@ from the product owner, the others from the first brainstorm.
 
 ## How the lots depend on each other
 
-Build order: 10 in the middle of 2, then the rest of 2, then 3, then 8, then 4 (all done), then 9. Lots 5, 6 and 7
+Build order: 10 in the middle of 2, then the rest of 2, then 3, then 8, then 4, then 9 (all done). Lots 5, 6 and 7
 are not ordered yet. "Leaves room for"
 means the lot must not close the door on a later one. It does not mean building it.
 
@@ -23,9 +23,9 @@ means the lot must not close the door on a later one. It does not mean building 
 | 2 Sources | 1 | Lot 5: each source's visibility, stored now. Lot 8: datasets as sources of kind *statistics and datasets*, CSV and JSON files, and later versions of a source's file (lot 2 stores one). Lot 3: the kind guesses marked unsure. |
 | 10 API and web app on CQRS | Lot 2's work so far committed, and nobody else editing the code | Every later lot, which is written in the new layout. |
 | 3 AI | 10 | Lot 8: AI proposals as previewed changes credited to the AI, reused for chart settings. MCP tools that later lots add to. A job queue in SQLite for long runs. |
-| 8 Data and charts | 2 and 10; 3 for its AI part | Lot 4: a chart is a block in redact mode. Lot 9: charts drawn from the chart format only, on the server as well. |
-| 4 Writing | 10, and 8 so that charts flow in redact mode from the start | Lot 9: the piece as core's Markdown tree (no HTML node to allow) and `assemblePiece`, so a published page renders the same blocks and citations. Exports draw charts in the browser; drawing them on the server is lot 9's. |
-| 9 Publishing | 4 and 8; on the public server, lot 7's abuse tools | Lot 5: the *friends* audience. |
+| 8 Data and charts | 2 and 10; 3 for its AI part | Lot 4: a chart is a block in redact mode. Lot 9: charts drawn from the chart format only (in the end, in the browser: see Decided). |
+| 4 Writing | 10, and 8 so that charts flow in redact mode from the start | Lot 9: the piece as core's Markdown tree (no HTML node to allow) and `assemblePiece`, so a published page renders the same blocks and citations. |
+| 9 Publishing | 4 and 8; on the public server, lot 7's abuse tools | Lot 5: the *friends* audience on the same page and snapshot. Lot 7: abuse reports and removal by the operator. Embeds and charts that follow the text: the snapshot keeps each chart's settings and table by block. |
 | 5 Working together | 2 for source visibility, 9 for sharing articles | |
 | 6 Everyday comfort | | |
 | 7 Public server | | Lot 9: abuse reports cover published pages. |
@@ -107,7 +107,8 @@ Left out, with reasons (all in STATUS.md): versions of a block's text, two peopl
 in one block (needs a CRDT and lot 5's presence), rich-text editing (the text is a
 Markdown textarea), word limits per section for grants, the capsule kinds a preset leans
 on, merging two blocks, several sources cited in one block, suggestions kept across a
-reload, notes at the foot of a printed page, and charts drawn on the server (lot 9).
+reload, notes at the foot of a printed page, and charts drawn on the server (lot 9 kept
+them in the browser).
 
 ## Lot 5: Working together
 
@@ -187,58 +188,25 @@ table typed by hand, AI that cleans a table or describes or checks a chart, char
 the chat or an AI app, offline charts, Excel files, maps, joining two datasets, live data
 from a URL, and two y axes (on purpose).
 
-## Lot 9: Publishing online
+## Lot 9: Publishing online (done)
 
-The goal is a public link to a finished piece, where the charts stay as interactive for
-readers as they are in the app. It is one more way out of redact mode, alongside the
-Word and PDF exports of lot 4.
+The owner of a project publishes its piece from redact mode at an address that never
+changes, `/a/<id>-<slug>`, readable without an account, for *anyone with the link* (not
+indexed) or *public*. It is a snapshot: the text, the citations, the pictures (copied)
+and, for each chart, only the columns it draws after its steps, with a still picture. The
+board changes nothing online until the owner publishes again, at the same address; the
+dialog says when the board changed since and names the cited sources hidden from friends.
+The page is HTML rendered by the server from core's Markdown tree, readable without
+scripts, light or dark, with notes that link both ways and meta tags for link previews;
+a small reader script turns each chart into the interactive one as it scrolls into view.
+Published pages have a strict Content-Security-Policy. Unpublishing, or deleting the
+project, makes the address answer 410. Publishing is off unless the operator sets
+`PUBLISHING=on`. How it works is in [docs/architecture.md](architecture.md#publishing);
+what was verified is in [STATUS.md](../STATUS.md).
 
-- **Publish an article online (you)**: from redact mode, *Publish* makes a public page at
-  a link you can share, such as `/a/k3f9x2-why-rents-rose`. Reading it needs no account.
-- **The charts stay interactive (you)**: readers hover and tap, show and hide series,
-  zoom and open the data table, as in the app.
-- **A published page is a snapshot.** Publishing freezes the text, the chart settings and
-  the data the charts need. Editing the project changes nothing online until you press
-  *Republish*. Readers never see a half-written edit, and a quote from your article stays
-  true. The link stays the same, and the page says when it was last updated.
-- **Only what the charts draw goes public.** The page carries the columns and rows the
-  charts use after their steps, not the uploaded file, which may hold columns you never
-  meant to show. A "Let readers download the data" box per chart adds its CSV.
-- **Who can read it**: one page, three audiences. *Friends* is lot 5's shared article
-  and needs lot 5. *Anyone with the link* is the default. *Public* also lets search
-  engines index the page. A page for friends or for anyone with the link asks search
-  engines not to index it. One reading page means one page to build and to secure.
-- **Citations**: footnotes and a list of sources at the end, in the project's citation
-  style (lot 4), and a source line under every chart. A published article shows its
-  readers every citation it uses, including sources marked "Hide from friends". paperclip
-  lists those before you publish.
-- **A page made for reading**: plain and fast, not the app. The text is in the HTML
-  itself, so it reads without JavaScript, and search engines and link previews see it.
-  Each chart shows a still image first and becomes interactive as it scrolls into view.
-  The link preview uses the title, the opening lines and the first chart.
-- **Unpublish**: the link answers that the page is gone (410). Publishing again brings back
-  the same link.
-- **Embed one chart**: each published chart gets a snippet to paste into a blog or a
-  newsletter. Every response forbids framing today (`X-Frame-Options: DENY`), so embeds get
-  their own route that allows it, and nothing else does.
-- **Safe to show strangers**: no HTML from authors. Text is rendered from Markdown with
-  an allow list, charts are drawn from the chart format only, and published pages get a
-  strict Content-Security-Policy from the start. The app's own policy stays a lot 7
-  follow-up.
-- **What it needs**: lot 4, since the article is the redacted text. Charts need lot 8, but
-  a piece without charts can publish without it. On the public server, lot 7's abuse
-  reports and removal must work before strangers can publish, because a public page is
-  the easiest thing to misuse on a free server. A self-hoster can turn publishing on
-  earlier.
-- Candidates for later:
-  - **Charts that follow the text**: the chart stays in place while the paragraphs scroll
-    past, and each paragraph sets what the chart shows: a highlighted series, a zoomed
-    period. This is what interactive news pieces do. In paperclip it is cheap, because a
-    paragraph is a capsule and a chart state is settings.
-  - **Numbers linked to the chart**: hovering a figure in the text marks its point on the
-    chart.
-  - A view count with no cookies and no tracking, and an RSS feed of a person's published
-    pieces.
+Left out, with reasons (all in STATUS.md): embedding one chart elsewhere, letting readers
+download a chart's data, charts that follow the text, numbers linked to the chart, a view
+count, an RSS feed, the page's language, a byline, and copying pictures from other sites.
 
 ## Lot 10: An API and a web app, on CQRS (done)
 
@@ -384,6 +352,36 @@ a log, and it has one), and Postgres (lot 7, with several servers).
       accepted or rejected; nothing waits in a job queue.
   - **A published page is a snapshot** (lot 9). Edits go online only when you press
     *Republish*, and the link never changes.
+  - **Lot 9, as built** (where it differs from the plan or settles it):
+    - **Still pictures are drawn in the browser, not on the server.** Link previews need a
+      PNG, and drawing one on the server needs ECharts, fonts and a canvas there. The
+      browser already draws the exports' pictures in the light theme, so it draws the
+      stills the same way and sends them with the charts' tables. The server runs core's
+      `drawChart` only for tables and big numbers, which are text.
+    - **The server assembles the piece; the browser sends only the charts.** The text,
+      citations and pictures come from the board and the library, so a modified client
+      cannot publish something the board does not say. A chart's table is cut to the
+      columns the chart draws on the server too, whatever the browser sent.
+    - **The page is rendered on each visit from the stored snapshot**, not stored as HTML,
+      so a fix to the page reaches every piece already published.
+    - **Only the owner publishes**, since a page under their project speaks for them;
+      members see whether it is published and where.
+    - **Off by default** (`PUBLISHING=on`) until lot 7's abuse reports and removal exist;
+      a self-hoster turns it on.
+    - **Pictures from other sites are links, not images**: a reader's browser calls no
+      other site, and the page's policy allows pictures from the site only.
+    - **The reader is a second entry of the web app's build**, with stable names and no
+      React. Style attributes are allowed on published pages (ECharts' tooltips use them);
+      scripts stay strict.
+    - **Unpublishing keeps the address.** The row stays without its snapshot and files, so
+      publishing again brings the same address back.
+    - **A publish names the board version its charts were drawn from**, and the server
+      publishes only from that version, so the text and the charts never come from two
+      different boards. The dialog waits for this device's changes to be saved.
+    - **The previous version's files stay one publish longer**, for a reader who opened the
+      page just before; older ones go.
+    - **The audience is checked by the command, not the table**, so lot 5's friends
+      audience needs no table rebuild.
   - **One reading page, three audiences** (lots 5 and 9): friends, anyone with the link,
     or public. Lot 5's shared article is this page with the audience set to friends.
 

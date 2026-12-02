@@ -15,6 +15,7 @@ import { LiveEventsModule } from './live-events/live-events.module';
 import { MailModule } from './mail/mail.module';
 import { McpModule } from './mcp/mcp.module';
 import { ProjectsModule } from './projects/projects.module';
+import { PublishingModule } from './publishing/publishing.module';
 import { SharingModule } from './sharing/sharing.module';
 import { SourcesModule } from './sources/sources.module';
 import { UploadsModule } from './uploads/uploads.module';
@@ -47,6 +48,7 @@ export class AppModule {
         SourcesModule,
         ExchangeModule,
         WritingModule,
+        PublishingModule,
       ],
     };
   }

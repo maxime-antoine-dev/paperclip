@@ -1,0 +1,210 @@
+// A published piece as an HTML page (lot 9), rendered from its snapshot on each visit. Every
+// word on it comes from people (the piece, the sources, the data), so everything is
+// escaped: the text is rendered from core's Markdown tree, which has no node for HTML and
+// only http(s) and mailto links. A chart is its still picture plus its data in a JSON
+// island, which the reader script (web/src/reader) turns into the interactive chart; with
+// no script, the picture stays. Notes link both ways.
+
+import { drawChart, escapeHtml, type ChartTheme } from '@paperclip/core/chart-option';
+import { parseInline, type Inline, type MdBlock } from '@paperclip/core/markdown';
+import { readingMinutes, type Audience, type PublishedBlock, type PublishedFigure, type Snapshot } from '@paperclip/core/publishing';
+
+export type PageContext = {
+  appUrl: string;
+  assets: 'built' | 'dev';
+  id: string;
+  slug: string;
+  version: number;
+  audience: Audience;
+  publishedAt: string;
+  updatedAt: string;
+};
+
+/** The address of a published piece. */
+export const pageUrl = (appUrl: string, id: string, slug: string) => `${appUrl}/a/${id}-${slug}`;
+/** The address of one of its files; the version in it changes with each publish. */
+export const fileUrl = (id: string, version: number, name: string) => `/a/${id}/${version}/${name}`;
+
+/**
+ * What the page may load: its own scripts and styles only. Style attributes are allowed
+ * because the charts set them (ECharts' tooltips); scripts stay strict. While developing,
+ * Vite injects styles and keeps a socket open.
+ */
+export function pageCsp(assets: PageContext['assets']): string {
+  return [
+    "default-src 'none'",
+    "script-src 'self'",
+    assets === 'dev' ? "style-src 'self' 'unsafe-inline'" : "style-src 'self'",
+    "style-src-attr 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    assets === 'dev' ? "connect-src 'self' ws:" : "connect-src 'self'",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'none'",
+  ].join('; ');
+}
+
+const e = escapeHtml;
+
+/** Tables and big numbers are laid out here; they take no colour from the theme. */
+const PLAIN: ChartTheme = {
+  palette: [], muted: '', sequential: ['', ''], diverging: ['', '', ''], text: '', faint: '', grid: '', surface: '', font: '',
+};
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+/** "2 December 2026", in UTC, the same on every server. */
+export function dayOf(iso: string): string {
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
+  return `${d} ${MONTHS[m - 1]} ${y}`;
+}
+
+// ---- Text ---------------------------------------------------------------------------------
+
+function inline(nodes: readonly Inline[]): string {
+  return nodes.map((n) => {
+    switch (n.t) {
+      case 'text': return e(n.v);
+      case 'br': return '<br>';
+      case 'em': return `<em>${inline(n.c)}</em>`;
+      case 'strong': return `<strong>${inline(n.c)}</strong>`;
+      case 'link': return `<a href="${e(n.href)}" rel="nofollow ugc noopener">${inline(n.c)}</a>`;
+    }
+  }).join('');
+}
+
+const line = (md: string) => inline(parseInline(md));
+
+/** Markdown blocks, with `after` (a note call or a citation mark) at the end of the last one. */
+function blocks(list: readonly MdBlock[], after: string): string {
+  return list.map((b, i) => {
+    const tail = i === list.length - 1 ? after : '';
+    switch (b.t) {
+      case 'p': return `<p>${inline(b.c)}${tail}</p>`;
+      case 'h': return `<h3>${inline(b.c)}${tail}</h3>`;
+      case 'quote': return `<blockquote><p>${inline(b.c)}${tail}</p></blockquote>`;
+      case 'list': {
+        const tag = b.ordered ? 'ol' : 'ul';
+        return `<${tag}>${b.items.map((item, j) => `<li>${inline(item)}${j === b.items.length - 1 ? tail : ''}</li>`).join('')}</${tag}>`;
+      }
+    }
+  }).join('');
+}
+
+function citeOf(b: PublishedBlock): string {
+  if (!b.cite) return '';
+  if ('note' in b.cite) return `<sup class="note-call"><a href="#note-${b.cite.note}" id="call-${b.cite.note}" aria-label="Note ${b.cite.note}">${b.cite.note}</a></sup>`;
+  return ` <span class="cite-mark">${line(b.cite.mark)}</span>`;
+}
+
+// ---- Figures ------------------------------------------------------------------------------
+
+const caption = (md: string) => (md ? `<figcaption class="chart__caption">${line(md)}</figcaption>` : '');
+
+function chartFigure(f: Extract<PublishedFigure, { kind: 'chart' }>, n: number, ctx: PageContext): string {
+  const { chart, table } = f;
+  const label = chart.title || 'Chart';
+  const head = chart.title || chart.subtitle
+    ? `<div class="chart__head">${chart.title ? `<p class="chart__title">${e(chart.title)}</p>` : ''}${chart.subtitle ? `<p class="chart__subtitle">${e(chart.subtitle)}</p>` : ''}</div>`
+    : '';
+  const drawn = drawChart(chart, table, PLAIN);
+  const notes = (list: readonly string[]) => (list.length ? `<ul class="chart__notes">${list.map((x) => `<li>${e(x)}</li>`).join('')}</ul>` : '');
+  switch (drawn.type) {
+    case 'problems':
+      return `<p class="figure-missing">[${e(label)}: ${e(drawn.problems[0] ?? 'it cannot be drawn')}]</p>`;
+    case 'number':
+      return `<figure class="chart">${head}<div class="chart-number"><span class="chart-number__value">${e(drawn.value)}</span>`
+        + `${drawn.label ? `<span class="chart-number__label">${e(drawn.label)}</span>` : ''}`
+        + `${drawn.change ? `<span class="chart-number__change" data-trend="${drawn.trend}">${e(drawn.change)}</span>` : ''}</div>`
+        + `${caption(f.caption)}${notes(drawn.notes)}</figure>`;
+    case 'table':
+      return `<figure class="chart">${head}<div class="chart-table"><table><thead><tr>${drawn.columns.map((c) => `<th data-type="${e(c.type)}">${e(c.name)}</th>`).join('')}</tr></thead>`
+        + `<tbody>${drawn.rows.map((r) => `<tr>${r.map((v, j) => `<td data-type="${e(drawn.columns[j]?.type ?? 'text')}">${e(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+        + `${caption(f.caption)}${notes(drawn.notes)}</figure>`;
+    case 'echarts': {
+      // The island is JSON in a script element: "<" is escaped so no text in it can close the element.
+      const data = JSON.stringify({ chart, table }).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
+      const still = f.still
+        ? `<img class="chart__still" src="${e(fileUrl(ctx.id, ctx.version, f.still))}" alt="${e(label)}" width="960" height="600" loading="lazy" decoding="async">`
+        : `<p class="figure-missing">[${e(label)}]</p>`;
+      return `<figure class="chart" data-chart="chart-data-${n}">${head}<div class="chart__drawing">${still}</div>`
+        + `${caption(f.caption)}${notes(drawn.notes)}<script type="application/json" id="chart-data-${n}">${data}</script></figure>`;
+    }
+  }
+}
+
+function figure(f: PublishedFigure, n: number, ctx: PageContext): string {
+  switch (f.kind) {
+    case 'chart': return chartFigure(f, n, ctx);
+    case 'image':
+      return `<figure class="figure"><img src="${e(fileUrl(ctx.id, ctx.version, f.file))}" alt="${e(f.alt)}" loading="lazy" decoding="async">${caption(f.caption)}</figure>`;
+    case 'link':
+      return `<figure class="figure figure--link"><p><a href="${e(f.href)}" rel="nofollow noopener noreferrer">${e(f.alt || 'A picture')}</a> (a picture on another site)</p>${caption(f.caption)}</figure>`;
+    case 'missing':
+      return `<p class="figure-missing">[${e(f.alt)}: ${e(f.reason)}]</p>`;
+  }
+}
+
+// ---- The page -----------------------------------------------------------------------------
+
+function head(title: string, extra: string, ctx: Pick<PageContext, 'assets'>): string {
+  const assets = ctx.assets === 'dev'
+    ? '<script type="module" src="/reader/main.ts"></script>'
+    : '<link rel="stylesheet" href="/reader/reader.css"><script type="module" src="/reader/reader.js"></script>';
+  return `<!doctype html>\n<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">`
+    + `<meta name="color-scheme" content="light dark"><title>${e(title)}</title>${extra}${assets}</head>`;
+}
+
+export function renderPage(snap: Snapshot, ctx: PageContext): string {
+  const url = pageUrl(ctx.appUrl, ctx.id, ctx.slug);
+  const image = snap.image ? `${ctx.appUrl}${fileUrl(ctx.id, ctx.version, snap.image)}` : '';
+  const meta = [
+    snap.description ? `<meta name="description" content="${e(snap.description)}">` : '',
+    `<link rel="canonical" href="${e(url)}">`,
+    ctx.audience === 'public' ? '' : '<meta name="robots" content="noindex">',
+    '<meta property="og:type" content="article">',
+    `<meta property="og:title" content="${e(snap.title)}">`,
+    snap.description ? `<meta property="og:description" content="${e(snap.description)}">` : '',
+    `<meta property="og:url" content="${e(url)}">`,
+    image ? `<meta property="og:image" content="${e(image)}">` : '',
+    `<meta name="twitter:card" content="${image ? 'summary_large_image' : 'summary'}">`,
+  ].join('');
+
+  let figures = 0;
+  const sections = snap.sections.map((s) => {
+    const body = s.blocks.map((b) => {
+      const fig = b.figure ? figure(b.figure, ++figures, ctx) : '';
+      const text = b.blocks.length
+        ? `<div class="block${b.readOut ? ' block--readout' : ''}">${b.readOut ? '<p class="block__readout">Read out</p>' : ''}${blocks(b.blocks, citeOf(b))}</div>`
+        : '';
+      return fig + text;
+    }).join('');
+    return `<section class="piece__section"><h2>${e(s.heading)}</h2>${body}</section>`;
+  }).join('');
+
+  const notes = snap.notes.length
+    ? `<section class="piece__end"><h2>Notes</h2><ol class="notes">${snap.notes.map((n, i) => `<li id="note-${i + 1}">${line(n)} <a href="#call-${i + 1}" class="note-back" aria-label="Back to the text">↩</a></li>`).join('')}</ol></section>`
+    : '';
+  const refs = snap.references.length
+    ? `<section class="piece__end"><h2>References</h2><ul class="piece__refs">${snap.references.map((r) => `<li>${line(r)}</li>`).join('')}</ul></section>`
+    : '';
+  const annex = snap.annex.entries.length
+    ? `<section class="piece__end"><h2>${e(snap.annex.title)}</h2><ul class="piece__refs">${snap.annex.entries.map((a) => `<li>${line(a.entry)} ${e(a.where)}</li>`).join('')}</ul></section>`
+    : '';
+  const updated = ctx.updatedAt.slice(0, 10) !== ctx.publishedAt.slice(0, 10) ? ` · Updated ${dayOf(ctx.updatedAt)}` : '';
+
+  return `${head(snap.title, meta, ctx)}<body class="reader-page"><main class="reader"><article class="piece piece--published">`
+    + `<header class="reader__head"><h1 class="piece__title">${e(snap.title)}</h1>`
+    + `<p class="reader__meta">${readingMinutes(snap.words)} min read · Published ${dayOf(ctx.publishedAt)}${updated}</p></header>`
+    + `${sections}${notes}${refs}${annex}</article>`
+    + `<footer class="reader__foot">Published with <a href="${e(ctx.appUrl)}/">paperclip</a>.</footer></main></body></html>\n`;
+}
+
+/** The page of an address that has nothing (404), or no longer has anything (410). */
+export function renderNotThere(gone: boolean, ctx: Pick<PageContext, 'assets' | 'appUrl'>): string {
+  const [title, text] = gone
+    ? ['This piece was unpublished', 'Its author took it down. The address will not show it again unless they publish it again.']
+    : ['Nothing here', 'No piece is published at this address. Check the link you were given.'];
+  return `${head(title, '<meta name="robots" content="noindex">', ctx)}<body class="reader-page"><main class="reader"><article class="piece piece--published">`
+    + `<h1 class="piece__title">${e(title)}</h1><p>${e(text)}</p></article>`
+    + `<footer class="reader__foot"><a href="${e(ctx.appUrl)}/">paperclip</a></footer></main></body></html>\n`;
+}

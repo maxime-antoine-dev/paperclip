@@ -285,6 +285,20 @@ export type Piece = {
   unsorted: number;
 };
 
+/** "1. Context (2.5 min)": a section's heading, with its timing in a script. */
+export function sectionHeading(piece: Piece, s: PieceSection): string {
+  const head = s.number ? `${s.number}. ${s.topic.title}` : s.topic.title;
+  return piece.mode.script && s.words ? `${head} (${s.minutes} min)` : head;
+}
+
+/** The annex or show notes, each entry numbered when the text cites by number. */
+export const annexOf = (piece: Piece) => ({
+  title: piece.mode.script ? 'Show notes' : 'Annex: the sources',
+  entries: piece.annex.map((a) => ({
+    ...a, entry: piece.writing.citations === 'numbered' ? `[${a.n}] ${a.entry}` : a.entry, where: `Cited in ${a.sections.join('; ')}.`,
+  })),
+});
+
 export function pieceWords(text: string | undefined): number {
   return text ? countWords(plainText(parseMarkdown(text))) : 0;
 }

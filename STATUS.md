@@ -10,13 +10,129 @@
 | 6 | Everyday comfort: undo, views, tags, languages | Proposed |
 | 7 | The public server: free, no billing; deployment on the owner's server, quotas and abuse limits, email, terms, admin, CSP, monitoring, backups | Proposed |
 | 8 | Data and charts: graph capsules from CSV or JSON, table steps, a graph maker with kinds that fit the data, columns to roles, colours, interactive charts, AI chart help | **Done**, not yet deployed anywhere |
-| 9 | Publishing online: a public link to a finished piece, with interactive charts, as a snapshot you republish, safe to show strangers | Proposed |
+| 9 | Publishing online: a public link to a finished piece, with interactive charts, as a snapshot you republish, safe to show strangers | **Done**, not yet deployed anywhere |
 | 10 | An API and a web app, on CQRS: a NestJS API with commands and queries, TypeORM on SQLite, OpenAPI, and the React app typed from it; a refactor with no change for users | **Done**, not yet deployed anywhere |
 
-Now: lot 9. Decisions so far are listed
+Now: lots 5, 6 and 7 are next, in an order not chosen yet. Decisions so far are listed
 in [docs/brainstorm.md](docs/brainstorm.md#decided).
 
 The scope of each proposed lot is in [docs/brainstorm.md](docs/brainstorm.md).
+
+## Lot 9: the boundary
+
+Fixed before any code was written. Scope that shows up during the lot goes on the
+follow-up list below, not into the diff.
+
+**In:**
+
+- **Publish from redact mode**: the project's owner publishes the piece at a link that
+  never changes, `/a/<id>-<slug>`, readable without an account. The id is random and long
+  enough not to be guessed.
+- **A snapshot**: publishing freezes the text, the citations, the pictures and what the
+  charts draw. Editing the project changes nothing online until **Republish**, which keeps
+  the link; the page says when it was last updated, and the dialog says when the board
+  changed since.
+- **Only what the charts draw goes public**: for each chart, the table after its steps,
+  with only the columns its roles use (never the uploaded file), and a still picture.
+  Pictures the piece shows are copied into the snapshot, so they stay as published.
+- **A page made for reading**: plain HTML rendered by the server from core's Markdown tree
+  (no HTML from authors), the same sections, notes, references and annex as the exports,
+  light and dark, readable without JavaScript. Each chart shows its still picture, then
+  becomes interactive (tooltips, legend, zoom) as it scrolls into view, drawn by core's
+  `drawChart` from its settings. Title, description and first picture for link previews.
+- **Who can read it**: *anyone with the link* (the default, not indexed by search engines)
+  or *public* (indexed). Lot 5's *friends* audience is left room for.
+- **Unpublish**: the link answers that the page is gone (410), its snapshot and pictures
+  deleted; publishing again brings back the same link. A deleted project's page is gone
+  too.
+- **Before publishing**, the dialog lists the cited sources marked *Hide from friends*,
+  since a published page shows every citation it uses.
+- **Safe to show strangers**: a strict Content-Security-Policy on published pages (scripts
+  and styles only from the site, no inline script), every value escaped, links only to
+  http, https and mailto. Publishing is off unless the operator turns it on
+  (`PUBLISHING=on`), because on a server open to strangers lot 7's abuse reports and
+  removal must come first; a self-hoster can turn it on now.
+
+**Leaves room for:** lot 5 (the *friends* audience on the same page and snapshot); lot 7
+(abuse reports and removal by the operator, the app's own CSP); embeds and charts that
+follow the text (the snapshot keeps each chart's settings and table by block).
+
+## Follow-ups (out of lot 9)
+
+Known gaps. Each one is a decision, not an oversight.
+
+- **Embedding one chart elsewhere** (in the brainstorm, not in the lot's row). It needs its
+  own route that allows framing while every other response forbids it.
+- **Letting readers download a chart's data** (in the brainstorm, not in the row): the
+  table is in the page already, so it is a button and a setting per chart.
+- **Charts that follow the text, numbers linked to the chart, a view count, an RSS feed**:
+  candidates in the brainstorm, not in the row.
+- **The page's language** (`<html lang>`): a piece has none yet. It comes with lot 6's
+  languages; until then screen readers use their own default.
+- **A byline**: the page names no author, so nothing about a person is published that the
+  text does not say. An opt-in byline is a setting for later.
+- **Pictures from other sites are links, not images**: copying them at publish time
+  means fetching arbitrary addresses from the server, which wants lot 7's outbound limits.
+- **A piece with many large charts can exceed the 10 MB body limit** of one publish (the
+  stills are PNGs in the JSON body). The browser keeps under 9 MB by leaving out the
+  largest stills first, and says so; past that it asks to filter the largest tables.
+  Sending the stills apart is worth it only if real pieces hit it.
+- **One publish at a time per project is an in-memory lock**, like the AI's: right for one
+  API process (see "Limits of this design" in docs/architecture.md), with the guarded
+  `WHERE` as the backstop.
+- **A reader with a version two publishes old open** loses its pictures: only the current
+  and the previous version's files are kept. Keeping them by age instead of by count is
+  cheap if it shows up.
+
+## Lot 9: what was verified
+
+- `npm run check` passes: type-check, lint, 237 tests (15 new), the production build, and
+  the OpenAPI file and web types are current.
+- **The snapshot** (`core/test/publishing.test.ts`, 7 tests): the columns each chart kind
+  draws, a table checked and cut to them (names, types, row length, numbers, dates, long
+  text), the piece described and slugged, the snapshot's sections, notes, references and
+  annex, a podcast's timed headings, and the reading time.
+- **The API** (`api/test/publishing.test.ts`, 8 tests): the config flag; only the owner
+  publishes, members see the status without the private sources; a bad audience, a
+  missing or older `boardVersion`, a still that is not a PNG and a bad table are refused;
+  the page escaped (a `<script>` in the text stays text), Markdown rendered, links marked,
+  notes linked both ways, the data island with only the drawn columns and `<` escaped,
+  the still and the copied picture served, a picture on another site a link; `stale`
+  after an edit and after a rename; republishing at the same address with the audience
+  changed and `noindex` gone; the previous version's files still served, the one before
+  removed; unpublishing answers 410, removes the files and returns the private sources,
+  and republishing keeps the address; a deleted project's page answers 410; deleting the
+  account removes the published files; with publishing off nothing is served or
+  published.
+- **In Chrome, against `npm run dev`** (a scripted run over the DevTools protocol, 7
+  checks): the owner publishes from Write, warned about a source marked *Hide from
+  friends*; the page reads as text, with its meta description, `noindex` and `og:image`;
+  the chart turns interactive (the still hidden, a styled tooltip) and its island has no
+  unused column; the copied picture shows, the outside one is a link; light, dark and
+  phone width without sideways scroll and with no console error; an editor sees the
+  address without Publish, Unpublish or the private sources; after an edit the owner sees
+  **Published · changed**, publishes again once the status is fresh, and the reader gets
+  version 2 at the same address; Unpublish makes the address answer 410 with a page that
+  says so.
+- **In Docker** (`docker compose up --build` with `PUBLISHING=on`, before the review fixes,
+  which changed neither nginx nor the reader's build): the same 7 checks through nginx;
+  the strict Content-Security-Policy header with no violation in the console; `/reader/`
+  served with `no-cache`; a `POST` to `/a/` refused with 403.
+
+## Lot 9: what was not verified
+
+- **Link previews in real chat apps and social networks**: the meta tags were checked,
+  not what a chat app shows.
+- **Behind a real HTTPS proxy**, and on a real domain: only `localhost`.
+- **Safari and Firefox** reading a page, in particular `style-src-attr` (the charts'
+  tooltips); Safari has supported it since 15.4, but no page was opened there.
+- **The browser's limits** (a chart over 5,000 rows, more than 60 charts, a body over
+  9 MB dropping the stills): written and type-checked, not exercised in a browser.
+- **Unpublishing with publishing turned off later**: the API allows it (the command does
+  not check the flag) and the dialog offers it to the owner, but no run turned the flag off
+  over a published piece.
+- **Two API processes**: the one-publish-at-a-time lock is in memory (see the follow-ups).
+- **Screen readers** on the published page.
 
 ## Lot 4: the boundary
 

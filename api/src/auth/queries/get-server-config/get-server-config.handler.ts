@@ -14,6 +14,8 @@ export type ServerConfig = {
   providers: ('github' | 'google')[];
   /** Upload limits in bytes, so the app can refuse a file before sending it. */
   limits: { image: number; document: number };
+  /** Pieces can be published at a public address (lot 9, PUBLISHING=on). */
+  publishing: boolean;
 };
 
 /** api/package.json, from src/ in the tests and from dist/ once built. */
@@ -37,6 +39,7 @@ export class GetServerConfigHandler implements IQueryHandler<GetServerConfigQuer
       emailVerification: this.config.smtpUrl !== null,
       providers,
       limits: { image: this.config.maxUploadBytes, document: this.config.maxDocumentBytes },
+      publishing: this.config.publishing,
     });
   }
 }
