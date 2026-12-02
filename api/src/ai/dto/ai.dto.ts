@@ -140,3 +140,30 @@ export class DecideProposalDto {
 export class ProposalResultDto {
   @ApiProperty({ type: ProposalDto }) proposal!: ProposalDto;
 }
+
+export class WriteTargetDto {
+  @ApiPropertyOptional({ description: 'A capsule id: run on that block.' }) block?: string;
+  @ApiPropertyOptional({ description: 'A topic id: run on that section.' }) topic?: string;
+}
+
+export class WriteAiDto {
+  @ApiProperty({ description: 'A built-in prompt id (draft, introduction, conclusion, shorter, tone, check-sources) or the id of a custom prompt.' })
+  prompt!: string;
+  @ApiProperty({ type: WriteTargetDto }) target!: WriteTargetDto;
+  @ApiPropertyOptional({ maxLength: 1000, description: 'Something the writer adds to the prompt this once.' }) ask?: string;
+  @ApiPropertyOptional({ description: 'Which of your AI connections to use; your default one otherwise.' }) connectionId?: string;
+}
+
+export class WriteSuggestionDto {
+  @ApiProperty() capsuleId!: string;
+  @ApiPropertyOptional({ description: 'A text for the block, in Markdown (prompts that answer text).' }) text?: string;
+  @ApiPropertyOptional({ description: 'A "to check" note (prompts that answer notes).' }) check?: string;
+}
+
+export class WriteAiResultDto {
+  @ApiProperty({ enum: ['text', 'check'] }) answers!: 'text' | 'check';
+  @ApiProperty({ type: [WriteSuggestionDto], description: 'In board order. Nothing is saved: each is accepted, edited or rejected in the editor.' })
+  suggestions!: WriteSuggestionDto[];
+  @ApiProperty({ description: 'A sentence from the AI about its answer, or empty.' }) note!: string;
+  @ApiProperty() model!: string;
+}

@@ -106,6 +106,8 @@ function outline(board: Board, cites: ReadonlyMap<string, string>, detail: numbe
       if (c.chart) marks.push(`${c.chart.kind} chart${c.chart.y.length ? ` of ${c.chart.y.join(', ')}` : ''}`);
       let line = `- ${c.id} [${marks.join(' · ')}] ${oneLine(c.title)}`;
       if (detail && c.detail) line += `: ${cut(oneLine(c.detail), detail)}`;
+      // The written text (lot 4): its start while the budget allows, else how long it is.
+      if (c.text) line += detail ? ` — written: “${cut(oneLine(c.text), detail)}”` : ` — written (${c.text.length} characters)`;
       const cite = c.sourceId ? cites.get(c.sourceId) : undefined;
       if (cite) line += ` (cites ${cite}${c.locator ? `, ${oneLine(c.locator)}` : ''}; source ${c.sourceId})`;
       else if (c.source) line += ` (source: ${cut(oneLine(c.source), 120)})`;
@@ -161,6 +163,8 @@ export function describeOps(board: Board, ops: readonly Op[]): string[] {
         return `Move ${capName(op.id)} to the trash`;
       case 'restoreCapsule':
         return `Restore ${capName(op.id)} from the trash`;
+      case 'updateWriting':
+        return `Change the writing settings: ${Object.keys(op.patch).join(', ')}`;
       default:
         return 'A change';
     }

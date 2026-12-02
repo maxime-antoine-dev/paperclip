@@ -75,3 +75,19 @@ describe('charts in a board file (lot 8)', () => {
     expect(r.warnings.join(' ')).toContain('its chart could not be read');
   });
 });
+
+describe('writing in a board file (lot 4)', () => {
+  it('keeps the written text and the settings that read, and warns about the others', () => {
+    const file = {
+      topics: [{ id: 't-a', title: 'A' }],
+      capsules: [{ id: 'c-a', title: 'A', type: 'text', status: 'written', topic: 't-a', text: '  Some *text*.  ' }, { id: 'c-b', title: 'B', type: 'idea', status: 'new', topic: 't-a', text: 42 }],
+      writing: { preset: 'podcast', citations: 'mla', style: 'Warm.', length: 1200 },
+    };
+    const r = importBoard(file, me, NOW);
+    expect(r.board.capsules.find((c) => c.id === 'c-a')?.text).toBe('Some *text*.');
+    expect(r.board.capsules.find((c) => c.id === 'c-b')).not.toHaveProperty('text');
+    expect(r.board.writing).toEqual({ preset: 'podcast', citations: 'numbered', style: 'Warm.', length: 1200 });
+    expect(r.warnings).toContain('Writing settings: A citation style is notes, author-date or numbered.');
+    expect(importBoard({ topics: [], capsules: [] }, me, NOW).board).not.toHaveProperty('writing');
+  });
+});

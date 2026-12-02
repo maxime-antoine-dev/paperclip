@@ -574,6 +574,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/write": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run a writing prompt on a block or a section: texts or notes to check, as suggestions. Nothing is saved */
+        post: operations["WriteController_run"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/prompts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your prompts, and with `project`, the ones its members shared with it */
+        get: operations["WritingController_list"];
+        put?: never;
+        /** Write a prompt, private or shared with a project you can edit */
+        post: operations["WritingController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/prompts/{pid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete one of your prompts */
+        delete: operations["WritingController_remove"];
+        options?: never;
+        head?: never;
+        /** Change one of your prompts */
+        patch: operations["WritingController_update"];
+        trace?: never;
+    };
     "/api/share/{token}": {
         parameters: {
             query?: never;
@@ -844,7 +897,7 @@ export interface components {
             import?: {
                 [key: string]: unknown;
             };
-            /** @description A template id from core (article, essay...). The first template when unknown. */
+            /** @description A preset id from core/writing.ts (blank, article, investigation, thesis, podcast, grant): its starting topics and writing settings. Blank when unknown. */
             template?: string;
             /** @description Required unless importing a board file, whose title is used when this is empty. */
             title?: string;
@@ -861,7 +914,7 @@ export interface components {
              * @description A stable code for clients to branch on.
              * @enum {string}
              */
-            code: "INVALID_JSON" | "INVALID_REQUEST" | "INVALID_CHANGE" | "INVALID_SOURCE" | "INVALID_IMPORT" | "SIGN_IN_REQUIRED" | "CROSS_SITE" | "READ_ONLY" | "OWNER_ONLY" | "WRONG_ACCOUNT" | "EMAIL_NOT_VERIFIED" | "NOT_FOUND" | "PROJECT_NOT_FOUND" | "ALREADY_MEMBER" | "AI_NOT_CONNECTED" | "AI_KEY_UNREADABLE" | "AI_BUSY" | "PROPOSAL_CLOSED" | "INVITE_CLOSED" | "TOO_LARGE" | "BOARD_FULL" | "UNSUPPORTED_FILE" | "AI_KEY_REFUSED" | "RATE_LIMITED" | "AI_RATE_LIMITED" | "SERVER_ERROR" | "AI_BAD_REQUEST" | "AI_UNAVAILABLE";
+            code: "INVALID_JSON" | "INVALID_REQUEST" | "INVALID_CHANGE" | "INVALID_SOURCE" | "INVALID_IMPORT" | "INVALID_PROMPT" | "SIGN_IN_REQUIRED" | "CROSS_SITE" | "READ_ONLY" | "OWNER_ONLY" | "WRONG_ACCOUNT" | "EMAIL_NOT_VERIFIED" | "NOT_FOUND" | "PROJECT_NOT_FOUND" | "ALREADY_MEMBER" | "AI_NOT_CONNECTED" | "AI_KEY_UNREADABLE" | "AI_BUSY" | "PROPOSAL_CLOSED" | "INVITE_CLOSED" | "TOO_LARGE" | "BOARD_FULL" | "UNSUPPORTED_FILE" | "AI_KEY_REFUSED" | "RATE_LIMITED" | "AI_RATE_LIMITED" | "SERVER_ERROR" | "AI_BAD_REQUEST" | "AI_UNAVAILABLE";
             /** @description A sentence for people. Clients show it, and never branch on it. */
             error: string;
         };
@@ -1135,6 +1188,31 @@ export interface components {
         ProjectSourcesDto: {
             sources: components["schemas"]["ProjectSourceDto"][];
         };
+        PromptDto: {
+            /** @enum {string} */
+            answers: "text" | "check" | "chat";
+            body: string;
+            id: string;
+            /** @description Yours, so you can change it. */
+            mine: boolean;
+            name: string;
+            owner: components["schemas"]["PromptOwnerDto"];
+            /** @description The project it is shared with, or null. */
+            projectId: string | null;
+            projectTitle: string | null;
+            scope: ("block" | "topic" | "piece")[];
+            updatedAt: string;
+        };
+        PromptListDto: {
+            prompts: components["schemas"]["PromptDto"][];
+        };
+        PromptOwnerDto: {
+            id: string;
+            name: string;
+        };
+        PromptResultDto: {
+            prompt: components["schemas"]["PromptDto"];
+        };
         ProposalDto: {
             actor: components["schemas"]["ActorDto"];
             createdAt: string;
@@ -1154,6 +1232,20 @@ export interface components {
         };
         RenameProjectDto: {
             title: string;
+        };
+        SavePromptDto: {
+            /**
+             * @description Block texts, "to check" notes, or a message to the project chat.
+             * @enum {string}
+             */
+            answers: "text" | "check" | "chat";
+            /** @description What to ask the AI. Variables in double braces are filled: {{topic}}, {{capsules}}, {{sources}}, {{text}}, {{outline}}, {{style}}, {{length}}. */
+            body: string;
+            name: string;
+            /** @description Share it with this project (you must be able to edit it), or null to keep it private. */
+            projectId?: string | null;
+            /** @description Where it is offered: on a block, a section, the whole piece. */
+            scope: ("block" | "topic" | "piece")[];
         };
         SendChatDto: {
             /** @description The connection to use; else your default. */
@@ -1344,6 +1436,37 @@ export interface components {
             name: string;
             /** @description What a capsule stores to show it: `file:<id>`. */
             ref: string;
+        };
+        WriteAiDto: {
+            /** @description Something the writer adds to the prompt this once. */
+            ask?: string;
+            /** @description Which of your AI connections to use; your default one otherwise. */
+            connectionId?: string;
+            /** @description A built-in prompt id (draft, introduction, conclusion, shorter, tone, check-sources) or the id of a custom prompt. */
+            prompt: string;
+            target: components["schemas"]["WriteTargetDto"];
+        };
+        WriteAiResultDto: {
+            /** @enum {string} */
+            answers: "text" | "check";
+            model: string;
+            /** @description A sentence from the AI about its answer, or empty. */
+            note: string;
+            /** @description In board order. Nothing is saved: each is accepted, edited or rejected in the editor. */
+            suggestions: components["schemas"]["WriteSuggestionDto"][];
+        };
+        WriteSuggestionDto: {
+            capsuleId: string;
+            /** @description A "to check" note (prompts that answer notes). */
+            check?: string;
+            /** @description A text for the block, in Markdown (prompts that answer text). */
+            text?: string;
+        };
+        WriteTargetDto: {
+            /** @description A capsule id: run on that block. */
+            block?: string;
+            /** @description A topic id: run on that section. */
+            topic?: string;
         };
     };
     responses: never;
@@ -2275,6 +2398,121 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    WriteController_run: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WriteAiDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WriteAiResultDto"];
+                };
+            };
+        };
+    };
+    WritingController_list: {
+        parameters: {
+            query?: {
+                project?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptListDto"];
+                };
+            };
+        };
+    };
+    WritingController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePromptDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptResultDto"];
+                };
+            };
+        };
+    };
+    WritingController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkDto"];
+                };
+            };
+        };
+    };
+    WritingController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePromptDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromptResultDto"];
+                };
             };
         };
     };

@@ -1,0 +1,243 @@
+// One block of the piece (lot 4): a capsule's picture or chart, then its written text. The
+// text is edited in place and saved as the capsule's `text` a moment after typing stops,
+// and when the block is left. A suggestion from the AI shows under it, to accept or reject.
+
+import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type RefObject } from 'react';
+import { ArrowDown, ArrowUp, Check, ExternalLink, GripVertical, Scissors, Sparkles, X } from 'lucide-react';
+import { parseMarkdown, plainText } from '@paperclip/core/markdown';
+import { LIMITS, KINDS, newId, type Board } from '@paperclip/core/model';
+import type { Op } from '@paperclip/core/ops';
+import type { PieceBlock } from '@paperclip/core/writing';
+import { Button, IconButton, KindBadge, Menu, MenuItem, useToast } from '../components/ui.tsx';
+import { CitedChart } from '../charts/CitedChart.tsx';
+import type { Via } from '../charts/dataset.ts';
+import { imageUrl } from '../lib/sync.ts';
+import type { AnySource } from '../server/library.ts';
+import { MarkdownBlocks, MarkdownLine } from './Markdown.tsx';
+import { CAPSULE_DRAG, moveBy } from './moves.ts';
+
+export type Suggestion = { kind: 'text' | 'check'; value: string; by: string };
+export type PromptChoice = { id: string; name: string; help: string; answers: 'text' | 'check' | 'chat' };
+
+const KIND_LABEL: Record<string, string> = Object.fromEntries(KINDS.map((k) => [k.id, k.label]));
+/** A pause this long in typing saves the text. */
+const SAVE_AFTER_MS = 900;
+
+/** How the block is cited, as the export will show it. */
+function citeLine(block: PieceBlock, notes: string[]): string {
+  const { cite } = block;
+  if (!cite) return '';
+  if ('note' in cite) return `Note ${cite.note}: ${notes[cite.note - 1] ?? ''}`;
+  return `Cited as ${cite.mark}`;
+}
+
+type Props = {
+  block: PieceBlock;
+  board: Board;
+  notes: string[];
+  projectId: string;
+  share: string | null;
+  canEdit: boolean;
+  dispatch: (op: Op) => string | null;
+  source: AnySource | undefined;
+  via: Via;
+  suggestion: Suggestion | undefined;
+  onSuggestion: (s: Suggestion | null) => void;
+  prompts: PromptChoice[];
+  onPrompt: (p: PromptChoice) => void;
+  busy: boolean;
+  onOpen: () => void;
+  dropBefore: boolean;
+  onDragOver: (e: DragEvent, id: string) => void;
+  onDrop: (e: DragEvent) => void;
+};
+
+export function Block({ block, board, notes, projectId, share, canEdit, dispatch, source, via, suggestion, onSuggestion, prompts, onPrompt, busy, onOpen, dropBefore, onDragOver, onDrop }: Props) {
+  const toast = useToast();
+  const c = block.capsule;
+  const editor = useRef<HTMLTextAreaElement>(null);
+  const reset = useRef<((text: string) => void) | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const change = (op: Op) => { const err = dispatch(op); if (err) toast(err); return !err; };
+
+  function split() {
+    const el = editor.current;
+    const value = el?.value ?? '';
+    const at = el?.selectionStart ?? 0;
+    const first = value.slice(0, at).trimEnd();
+    const second = value.slice(at).trimStart();
+    if (!first || !second) { toast('Put the cursor inside the text, where the block should split.'); return; }
+    const list = board.capsules.filter((x) => x.topic === c.topic).sort((a, b) => a.order - b.order);
+    const next = list[list.findIndex((x) => x.id === c.id) + 1]?.id ?? null;
+    const words = plainText(parseMarkdown(second)).replace(/\s+/g, ' ').trim();
+    const title = words.length > 60 ? `${words.slice(0, 59).trimEnd()}…` : words || `${c.title} (2)`;
+    // The editor holds the first half now, so leaving it does not save the whole text back.
+    reset.current?.(first);
+    // The second half is a capsule of its own: the same kind, status, topic and source.
+    if (!change({ op: 'updateCapsule', id: c.id, patch: { text: first } })) return;
+    change({
+      op: 'addCapsule',
+      capsule: {
+        id: newId('c'), title, type: c.type, status: c.status, topic: c.topic, before: next, text: second,
+        ...(c.sourceId ? { sourceId: c.sourceId } : {}), ...(c.locator ? { locator: c.locator } : {}), source: c.source, link: c.link,
+      },
+    });
+  }
+
+  function accept(edit: boolean) {
+    if (!suggestion) return;
+    const ok = change({ op: 'updateCapsule', id: c.id, patch: suggestion.kind === 'text' ? { text: suggestion.value } : { check: suggestion.value } });
+    if (!ok) return;
+    onSuggestion(null);
+    if (edit) setTimeout(() => editor.current?.focus(), 0);
+  }
+
+  const move = (dir: -1 | 1) => { const op = moveBy(board, c.id, dir); if (op) change(op); };
+  const img = block.figure?.kind === 'image' ? imageUrl(c.image, projectId, share) : null;
+  const cite = citeLine(block, notes);
+
+  return (
+    <div ref={root} className={`block${dropBefore ? ' block--drop' : ''}${suggestion ? ' block--suggested' : ''}`} data-capsule={c.id}
+      onDragOver={(e) => onDragOver(e, c.id)} onDrop={onDrop}>
+      {canEdit && (
+        <div className="block__handle" draggable title="Drag to move the block, and its capsule"
+          onDragStart={(e) => {
+            e.dataTransfer.setData(CAPSULE_DRAG, c.id);
+            e.dataTransfer.effectAllowed = 'move';
+            if (root.current) e.dataTransfer.setDragImage(root.current, 16, 16);
+          }}>
+          <GripVertical size={16} aria-hidden="true" />
+        </div>
+      )}
+      <div className="block__body">
+        <div className="block__label">
+          <KindBadge kind={c.type} />
+          <button type="button" className="block__title" onClick={onOpen} title={`Open “${c.title}”`}>{c.title}</button>
+          {c.check && <span className="mark mark--check" title={`To check: ${c.check}`}>!</span>}
+          <span className="block__words">{block.words ? `${block.words} words` : ''}</span>
+        </div>
+
+        {block.figure?.kind === 'chart' && c.chart && (
+          <div className="block__figure"><CitedChart chart={c.chart} source={source} via={via} canEdit={canEdit} downloads={false} /></div>
+        )}
+        {img && (
+          <figure className="block__figure">
+            <img src={img} alt={c.title} loading="lazy" />
+            {block.figure?.caption && <figcaption className="block__caption"><MarkdownLine text={block.figure.caption} /></figcaption>}
+          </figure>
+        )}
+
+        {canEdit
+          ? <TextEditor capsuleId={c.id} text={c.text ?? ''} editor={editor} reset={reset} dispatch={change}
+            placeholder={block.figure ? 'A sentence about this figure, or nothing.' : `Not written yet. ${KIND_LABEL[c.type] ?? ''}${c.detail ? `: ${c.detail.replace(/\s+/g, ' ').slice(0, 140)}` : ''}`} />
+          : block.blocks.length
+            ? <div className="block__text block__text--read"><MarkdownBlocks blocks={block.blocks}
+              after={block.cite ? ('note' in block.cite ? <sup className="block__note">{block.cite.note}</sup> : <span className="block__mark"> <MarkdownLine text={block.cite.mark} /></span>) : null} /></div>
+            : !block.figure && <p className="block__empty">Not written yet.</p>}
+        {canEdit && cite && <p className="block__cite"><MarkdownLine text={cite} /></p>}
+
+        {suggestion && (
+          <div className="suggestion" role="group" aria-label={`Suggestion from ${suggestion.by}`}>
+            <p className="suggestion__by"><Sparkles size={14} aria-hidden="true" /> {suggestion.kind === 'text' ? `Suggested text (${suggestion.by})` : `To check (${suggestion.by})`}</p>
+            {suggestion.kind === 'text'
+              ? <div className="suggestion__text"><MarkdownBlocks blocks={parseMarkdown(suggestion.value)} /></div>
+              : <p className="suggestion__text">{suggestion.value}</p>}
+            <div className="row">
+              <Button size="sm" variant="primary" onClick={() => accept(false)}><Check size={14} /> Accept</Button>
+              {suggestion.kind === 'text' && <Button size="sm" onClick={() => accept(true)}>Accept and edit</Button>}
+              <Button size="sm" variant="ghost" onClick={() => onSuggestion(null)}><X size={14} /> Reject</Button>
+            </div>
+          </div>
+        )}
+      </div>
+      {canEdit && (
+        <div className="block__actions">
+          <IconButton label="Split the block at the cursor" onMouseDown={(e) => e.preventDefault()} onClick={split}><Scissors size={15} /></IconButton>
+          <IconButton label="Move up" onClick={() => move(-1)}><ArrowUp size={15} /></IconButton>
+          <IconButton label="Move down" onClick={() => move(1)}><ArrowDown size={15} /></IconButton>
+          <IconButton label="Open the capsule" onClick={onOpen}><ExternalLink size={15} /></IconButton>
+          {prompts.length > 0 && (
+            <Menu label="Ask your AI about this block" icon={<Sparkles size={15} />} disabled={busy}>
+              {(close) => prompts.map((p) => (
+                <MenuItem key={p.id} onClick={() => { close(); onPrompt(p); }}>
+                  <span className="menu__two"><strong>{p.name}</strong><span>{p.help}</span></span>
+                </MenuItem>
+              ))}
+            </Menu>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The text of a block, kept here while it is typed and saved a moment after typing stops,
+ * and when it is left. Only typing saves: a block clicked into and left again never writes
+ * back over a newer text from someone else. The board's copy replaces this one whenever
+ * nothing typed here is waiting, except under the cursor, which it never moves; it is
+ * shown when the block is left. Two people typing in one block: the last whole text wins.
+ */
+function TextEditor({ capsuleId, text, editor, reset, dispatch, placeholder }: {
+  capsuleId: string; text: string; editor: RefObject<HTMLTextAreaElement | null>;
+  /** Set here: replaces what the editor holds, as typed and saved (a split). */
+  reset: RefObject<((text: string) => void) | null>;
+  dispatch: (op: Op) => boolean; placeholder: string;
+}) {
+  const [draft, setDraft] = useState(text);
+  const focused = useRef(false);
+  const timer = useRef<number | null>(null);
+  /** The board's text, the latest seen. */
+  const board = useRef(text);
+  /** Typed here and not saved yet. */
+  const dirty = useRef(false);
+  const latest = useRef(draft);
+  latest.current = draft;
+
+  useEffect(() => {
+    board.current = text;
+    if (!focused.current && !dirty.current) setDraft(text);
+  }, [text]);
+
+  const stopTimer = () => { if (timer.current != null) { clearTimeout(timer.current); timer.current = null; } };
+  const save = (value: string) => {
+    stopTimer();
+    if (!dirty.current) return;
+    dirty.current = false;
+    if (value.trim() === board.current.trim()) return;
+    dispatch({ op: 'updateCapsule', id: capsuleId, patch: { text: value } });
+  };
+  reset.current = (value: string) => {
+    stopTimer();
+    dirty.current = false;
+    board.current = value;
+    setDraft(value);
+  };
+  // Leaving the page or the view saves what was typed.
+  useEffect(() => () => { save(latest.current); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useLayoutEffect(() => {
+    const el = editor.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight + 2}px`;
+  }, [draft, editor]);
+
+  return (
+    <textarea ref={editor} className="block__text block__input" value={draft} placeholder={placeholder} maxLength={LIMITS.text.text}
+      aria-label="The text of this block" rows={2} spellCheck
+      onFocus={() => { focused.current = true; }}
+      onBlur={() => {
+        focused.current = false;
+        if (dirty.current) save(draft);
+        else setDraft(board.current);
+      }}
+      onChange={(e) => {
+        const v = e.target.value;
+        setDraft(v);
+        dirty.current = true;
+        stopTimer();
+        timer.current = window.setTimeout(() => save(v), SAVE_AFTER_MS);
+      }} />
+  );
+}

@@ -9,15 +9,17 @@ phones and computers, and keeps working offline.
 paperclip is an API and a web app, with a single SQLite file. You can use the hosted
 version or run your own.
 
-> Status: **lot 1 (foundation)**, **lot 2 (sources)** and **lot 3 (AI)** are done, and
-> **lot 10** moved paperclip to an API and a web app. What is built, what is verified and what comes next
+> Status: **lot 1 (foundation)**, **lot 2 (sources)**, **lot 3 (AI)**, **lot 8 (charts)**
+> and **lot 4 (writing)** are done, and **lot 10** moved paperclip to an API and a web app. What is built, what is verified and what comes next
 > are in [STATUS.md](STATUS.md). The feature roadmap is in [docs/brainstorm.md](docs/brainstorm.md).
 
 ## What it does today
 
 - **Accounts**: email and password, sign-in links by email, optional GitHub and Google
   sign-in, password reset, account export and deletion.
-- **Projects**: start blank, from the *article* template, or by importing a board file.
+- **Projects**: start from a preset (blank, article or essay, investigation, thesis chapter,
+  podcast episode, grant proposal), which sets the topics, the citation style and how
+  the piece exports, or by importing a board file.
 - **Board**: topics with capsules, drag and drop (mouse and touch), search, filters by
   status, kind and "to check", a trash with restore, and the history of each capsule.
 - **Live sync**: edits appear on every open device within a second. Offline edits are
@@ -60,6 +62,16 @@ version or run your own.
   chart is interactive in the capsule, a small picture on the card, and downloads as PNG,
   SVG or CSV. Your AI can suggest charts or change one as you ask; it sees a summary of
   the data, never the file.
+- **Write the piece beside the board**: **Write** shows the board as the text it becomes,
+  each topic a section and each capsule a block you write in, with its chart or picture
+  and its source cited as a note, an author and year, or a number. Move blocks by
+  dragging, split one at the cursor, follow the word count against a target. Your AI
+  drafts a block, a section or the whole piece, writes an introduction or a conclusion,
+  shortens, changes the tone or finds claims without a source, always as suggestions you
+  accept or reject. Write your own prompts with variables and share them with a project.
+  Export to Word (with real footnotes), PDF or Markdown, laid out as the preset says: an
+  annex of sources for an investigation, a script with timings and show notes for a
+  podcast.
 - **Install**: a Progressive Web App. Use "Install" in the browser, or "Add to Home
   Screen" on iPhone and iPad.
 - **Export**: any project downloads as JSON, with the sources it cites, and imports back.

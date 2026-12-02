@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ProjectsModule } from '../projects/projects.module';
 import { SourcesModule } from '../sources/sources.module';
+import { WritingModule } from '../writing/writing.module';
 import { AiBoardService } from './ai-board.service';
 import { AiConnectionsService } from './ai-connections.service';
 import { AiController } from './ai.controller';
@@ -13,17 +14,19 @@ import { FormatSourceHandler } from './commands/format-source/format-source.hand
 import { RemoveConnectionHandler } from './commands/remove-connection/remove-connection.handler';
 import { SendChatMessageHandler } from './commands/send-chat-message/send-chat-message.handler';
 import { UpdateConnectionHandler } from './commands/update-connection/update-connection.handler';
+import { WriteAiHandler } from './commands/write-ai/write-ai.handler';
 import { GetChatHandler } from './queries/get-chat/get-chat.handler';
 import { ListConnectionsHandler } from './queries/list-connections/list-connections.handler';
 import { ListModelsHandler } from './queries/list-models/list-models.handler';
 import { SecretBox } from './secret-box.service';
+import { WriteController } from './write.controller';
 
 @Module({
-  imports: [ProjectsModule, SourcesModule],
-  controllers: [AiController, ChatController],
+  imports: [ProjectsModule, SourcesModule, WritingModule],
+  controllers: [AiController, ChatController, WriteController],
   providers: [
     SecretBox, AiConnectionsService, AiBoardService,
-    AddConnectionHandler, UpdateConnectionHandler, RemoveConnectionHandler, FormatSourceHandler, ChartAiHandler,
+    AddConnectionHandler, UpdateConnectionHandler, RemoveConnectionHandler, FormatSourceHandler, ChartAiHandler, WriteAiHandler,
     SendChatMessageHandler, DecideProposalHandler, ClearChatHandler,
     ListConnectionsHandler, ListModelsHandler, GetChatHandler,
   ],

@@ -7,7 +7,7 @@ export class CreateProjectDto {
   @ApiPropertyOptional({ description: 'Required unless importing a board file, whose title is used when this is empty.', maxLength: 160 })
   title?: string;
 
-  @ApiPropertyOptional({ description: 'A template id from core (article, essay...). The first template when unknown.' })
+  @ApiPropertyOptional({ description: 'A preset id from core/writing.ts (blank, article, investigation, thesis, podcast, grant): its starting topics and writing settings. Blank when unknown.' })
   template?: string;
 
   @ApiPropertyOptional({

@@ -523,7 +523,7 @@
             "type": "object"
           },
           "template": {
-            "description": "A template id from core (article, essay...). The first template when unknown.",
+            "description": "A preset id from core/writing.ts (blank, article, investigation, thesis, podcast, grant): its starting topics and writing settings. Blank when unknown.",
             "type": "string"
           },
           "title": {
@@ -567,6 +567,7 @@
               "INVALID_CHANGE",
               "INVALID_SOURCE",
               "INVALID_IMPORT",
+              "INVALID_PROMPT",
               "SIGN_IN_REQUIRED",
               "CROSS_SITE",
               "READ_ONLY",
@@ -1623,6 +1624,110 @@
         ],
         "type": "object"
       },
+      "PromptDto": {
+        "properties": {
+          "answers": {
+            "enum": [
+              "text",
+              "check",
+              "chat"
+            ],
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "mine": {
+            "description": "Yours, so you can change it.",
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/PromptOwnerDto"
+          },
+          "projectId": {
+            "description": "The project it is shared with, or null.",
+            "nullable": true,
+            "type": "string"
+          },
+          "projectTitle": {
+            "nullable": true,
+            "type": "string"
+          },
+          "scope": {
+            "items": {
+              "enum": [
+                "block",
+                "topic",
+                "piece"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "body",
+          "scope",
+          "answers",
+          "projectId",
+          "projectTitle",
+          "owner",
+          "mine",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "PromptListDto": {
+        "properties": {
+          "prompts": {
+            "items": {
+              "$ref": "#/components/schemas/PromptDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "prompts"
+        ],
+        "type": "object"
+      },
+      "PromptOwnerDto": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "PromptResultDto": {
+        "properties": {
+          "prompt": {
+            "$ref": "#/components/schemas/PromptDto"
+          }
+        },
+        "required": [
+          "prompt"
+        ],
+        "type": "object"
+      },
       "ProposalDto": {
         "properties": {
           "actor": {
@@ -1701,6 +1806,52 @@
         },
         "required": [
           "title"
+        ],
+        "type": "object"
+      },
+      "SavePromptDto": {
+        "properties": {
+          "answers": {
+            "description": "Block texts, \"to check\" notes, or a message to the project chat.",
+            "enum": [
+              "text",
+              "check",
+              "chat"
+            ],
+            "type": "string"
+          },
+          "body": {
+            "description": "What to ask the AI. Variables in double braces are filled: {{topic}}, {{capsules}}, {{sources}}, {{text}}, {{outline}}, {{style}}, {{length}}.",
+            "maxLength": 8000,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "projectId": {
+            "description": "Share it with this project (you must be able to edit it), or null to keep it private.",
+            "nullable": true,
+            "type": "string"
+          },
+          "scope": {
+            "description": "Where it is offered: on a block, a section, the whole piece.",
+            "items": {
+              "enum": [
+                "block",
+                "topic",
+                "piece"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "body",
+          "scope",
+          "answers"
         ],
         "type": "object"
       },
@@ -2401,6 +2552,95 @@
           "ref",
           "name"
         ],
+        "type": "object"
+      },
+      "WriteAiDto": {
+        "properties": {
+          "ask": {
+            "description": "Something the writer adds to the prompt this once.",
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "connectionId": {
+            "description": "Which of your AI connections to use; your default one otherwise.",
+            "type": "string"
+          },
+          "prompt": {
+            "description": "A built-in prompt id (draft, introduction, conclusion, shorter, tone, check-sources) or the id of a custom prompt.",
+            "type": "string"
+          },
+          "target": {
+            "$ref": "#/components/schemas/WriteTargetDto"
+          }
+        },
+        "required": [
+          "prompt",
+          "target"
+        ],
+        "type": "object"
+      },
+      "WriteAiResultDto": {
+        "properties": {
+          "answers": {
+            "enum": [
+              "text",
+              "check"
+            ],
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "note": {
+            "description": "A sentence from the AI about its answer, or empty.",
+            "type": "string"
+          },
+          "suggestions": {
+            "description": "In board order. Nothing is saved: each is accepted, edited or rejected in the editor.",
+            "items": {
+              "$ref": "#/components/schemas/WriteSuggestionDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "answers",
+          "suggestions",
+          "note",
+          "model"
+        ],
+        "type": "object"
+      },
+      "WriteSuggestionDto": {
+        "properties": {
+          "capsuleId": {
+            "type": "string"
+          },
+          "check": {
+            "description": "A \"to check\" note (prompts that answer notes).",
+            "type": "string"
+          },
+          "text": {
+            "description": "A text for the block, in Markdown (prompts that answer text).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "capsuleId"
+        ],
+        "type": "object"
+      },
+      "WriteTargetDto": {
+        "properties": {
+          "block": {
+            "description": "A capsule id: run on that block.",
+            "type": "string"
+          },
+          "topic": {
+            "description": "A topic id: run on that section.",
+            "type": "string"
+          }
+        },
         "type": "object"
       }
     },
@@ -3764,6 +4004,178 @@
         "summary": "The document of a source the project cites",
         "tags": [
           "Sources"
+        ]
+      }
+    },
+    "/api/projects/{id}/write": {
+      "post": {
+        "operationId": "WriteController_run",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriteAiDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WriteAiResultDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Run a writing prompt on a block or a section: texts or notes to check, as suggestions. Nothing is saved",
+        "tags": [
+          "AI"
+        ]
+      }
+    },
+    "/api/prompts": {
+      "get": {
+        "operationId": "WritingController_list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromptListDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Your prompts, and with `project`, the ones its members shared with it",
+        "tags": [
+          "Writing"
+        ]
+      },
+      "post": {
+        "operationId": "WritingController_create",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavePromptDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromptResultDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Write a prompt, private or shared with a project you can edit",
+        "tags": [
+          "Writing"
+        ]
+      }
+    },
+    "/api/prompts/{pid}": {
+      "delete": {
+        "operationId": "WritingController_remove",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Delete one of your prompts",
+        "tags": [
+          "Writing"
+        ]
+      },
+      "patch": {
+        "operationId": "WritingController_update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavePromptDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromptResultDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Change one of your prompts",
+        "tags": [
+          "Writing"
         ]
       }
     },

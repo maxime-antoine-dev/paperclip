@@ -65,7 +65,7 @@ export class AiBoardService {
       return {
         id: c.id, topic: c.topic, title: c.title, kind: c.type, status: c.status, detail: c.detail, source: c.source,
         link: c.link, reference: c.ref, next: c.next, check: c.check, optional: c.optional, sourceId: c.sourceId || null,
-        locator: c.locator || null,
+        locator: c.locator || null, text: c.text || null,
       };
     });
     return JSON.stringify(out, null, 1);

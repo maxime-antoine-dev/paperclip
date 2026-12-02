@@ -14,7 +14,7 @@ from the product owner, the others from the first brainstorm.
 
 ## How the lots depend on each other
 
-Build order: 10 in the middle of 2, then the rest of 2, then 3, then 8 (all done), then 4, 9. Lots 5, 6 and 7
+Build order: 10 in the middle of 2, then the rest of 2, then 3, then 8, then 4 (all done), then 9. Lots 5, 6 and 7
 are not ordered yet. "Leaves room for"
 means the lot must not close the door on a later one. It does not mean building it.
 
@@ -24,7 +24,7 @@ means the lot must not close the door on a later one. It does not mean building 
 | 10 API and web app on CQRS | Lot 2's work so far committed, and nobody else editing the code | Every later lot, which is written in the new layout. |
 | 3 AI | 10 | Lot 8: AI proposals as previewed changes credited to the AI, reused for chart settings. MCP tools that later lots add to. A job queue in SQLite for long runs. |
 | 8 Data and charts | 2 and 10; 3 for its AI part | Lot 4: a chart is a block in redact mode. Lot 9: charts drawn from the chart format only, on the server as well. |
-| 4 Writing | 10, and 8 so that charts flow in redact mode from the start | Lot 9: Markdown rendered with an allow list, and charts drawn on the server for exports. |
+| 4 Writing | 10, and 8 so that charts flow in redact mode from the start | Lot 9: the piece as core's Markdown tree (no HTML node to allow) and `assemblePiece`, so a published page renders the same blocks and citations. Exports draw charts in the browser; drawing them on the server is lot 9's. |
 | 9 Publishing | 4 and 8; on the public server, lot 7's abuse tools | Lot 5: the *friends* audience. |
 | 5 Working together | 2 for source visibility, 9 for sharing articles | |
 | 6 Everyday comfort | | |
@@ -83,68 +83,31 @@ and a cost estimate first), a cost estimate and turning AI off per project, form
 many sources at once, Ollama at an address people choose, read-only connections for AI
 apps, and browser-based MCP clients.
 
-## Lot 4: Writing and drafting
+## Lot 4: Writing and drafting (done)
 
-The board is the plan, and this lot turns it into text. The text stays made of the
-capsules: there is no separate document to keep in step with the board.
+The board is the plan, and this lot turns it into text without a second document: each
+capsule holds its written text (a small Markdown), and **Write**, beside **Board**, shows
+the piece in board order, each topic but Unsorted a section and each capsule a block,
+with its chart or picture between the paragraphs and its source cited after its last
+words (a note, an author and year, or a number). Typing, splitting a block at the cursor,
+dragging blocks across sections and **Move up** or **Move down** are ordinary board
+changes, so they sync, work offline and keep their history; a capsule with text becomes
+*written* by itself. Your AI runs built-in prompts or your own (variables, where it runs,
+text or checks as its answer, private or shared with a project) on a block, a section or
+the whole piece, section by section and stoppable, and every answer is a suggestion to
+accept, edit or reject; the outline prompt goes to the chat. A project's writing settings
+(preset, citation style, style, target length) are part of the board. Presets set a new
+project's topics and how the piece exports: Word with real footnotes, PDF through a print
+view, Markdown as a zip with its figures and their data, with references, an annex of
+sources (investigation) or a script with timings and show notes (podcast). How it works
+is in [docs/architecture.md](architecture.md#writing); what was verified is in
+[STATUS.md](../STATUS.md).
 
-- **A "redacted" section on every capsule (you)**: each capsule stores its written text.
-  The piece is the redacted text and images of all capsules, in board order, with topics
-  as headings. That makes traceability structural: every paragraph belongs to a capsule.
-- **Redact mode (you)**: a split view of the project.
-  - **Left**: the capsules in one vertical list, in order, grouped by topic.
-  - **Right**: the running text, one block per capsule. A block is a paragraph, or the
-    image of a picture or figure capsule, so images and paragraphs flow together.
-  - **Both sides are the same data.** Editing text on the right updates that capsule's
-    redacted text. Moving a capsule on the left moves its text and images on the right.
-    Dragging a block on the right moves its capsule.
-  - **Blocks move whole.** The text on the right shows drag handles per block. You cannot
-    move half a block: it is all or nothing.
-  - **Capsules with no text yet show as empty blocks**, so the gaps in the piece are visible.
-  - **A capsule becomes *written* by itself** once it has redacted text.
-- **Block actions on hover (you)**: hovering a block shows its editing options. These
-  include **split in two (you)**, which splits it into two blocks, and therefore two
-  capsules. The new capsule copies the source, kind, status and topic of the first.
-  Further candidates: rewrite with AI, mark written, open the capsule, merge
-  with the next block.
-- **Draft a section (you)**: draft the redacted text of a topic's capsules from their
-  material and sources, with citations kept. Each block arrives as a suggestion to
-  accept, edit or reject.
-- **Full draft (you)**: draft every capsule of the piece from the structure, topic by
-  topic, in order, with the same per-block review.
-- A word count per topic and for the whole piece, with a target length.
-- **Built-in prompts (you)**: a library for outlines, a section draft, an introduction,
-  a conclusion, a shorter version, a change of tone, and a check that every claim has a source.
-- **Custom prompts (you)**: write your own prompt with variables such as `{{topic}}`,
-  `{{capsules}}`, `{{sources}}`, `{{style}}` and `{{length}}`. Keep it private or share
-  it with a project.
-- **Style guide per project**: voice, audience, language and citation style, fed to every prompt.
-- **Versions**: earlier versions of each block's text, to compare and restore, AI drafts
-  included.
-- **Export** of the redact view to Markdown, Word and PDF, with a bibliography in the
-  chosen style.
-- **Presets, each with its own export mode (you)**: one preset per kind of writing. A
-  preset sets the starting topics, the capsule kinds it leans on, and how the piece is
-  exported. Examples:
-  - **article**: Markdown or Word, with footnotes;
-  - **investigation**: long form, with an annex of sources;
-  - **thesis chapter**: numbered sections, an academic citation style and a bibliography;
-  - **podcast episode**: a script with segments, timings and quotes to read out, plus
-    show notes with links;
-  - **grant proposal**: the required sections, with their word limits checked.
-
-  The starting structures can ship at any time. The export modes need the export above.
-- Two people typing in the same block at once need real co-editing of the text (a
-  CRDT such as Yjs). The current sync keeps the last whole value. Until then, show who
-  is editing a block.
-
-### Charts in the writing (from lot 8)
-
-- In redact mode, a chart capsule is a block like a picture. It flows between the
-  paragraphs and stays interactive in the editor.
-- Exports to Word and PDF get a still image of each chart, drawn on the server from the
-  same settings (core's `drawChart` and ECharts' SVG renderer), with the source line under
-  it. Markdown gets the image and a CSV file.
+Left out, with reasons (all in STATUS.md): versions of a block's text, two people typing
+in one block (needs a CRDT and lot 5's presence), rich-text editing (the text is a
+Markdown textarea), word limits per section for grants, the capsule kinds a preset leans
+on, merging two blocks, several sources cited in one block, suggestions kept across a
+reload, notes at the foot of a printed page, and charts drawn on the server (lot 9).
 
 ## Lot 5: Working together
 
@@ -400,6 +363,25 @@ a log, and it has one), and Postgres (lot 7, with several servers).
       and shown beside yours before you use one. Small local models often need that.
     - **Each chart has its own language** for numbers and dates until projects have one
       (lot 6).
+  - **Lot 4, as built** (where it differs from the plan or settles it):
+    - **Presets replace the templates.** The template a new project starts from is a
+      preset, which also sets its citation style and export mode; the settings are part of
+      the board (`board.writing`, the `updateWriting` operation), so they sync and travel in
+      an export.
+    - **The text is a small Markdown, parsed by core into a tree** that every output
+      renders. There is no HTML node, so nothing an author writes becomes markup, and lot 9
+      can render the same tree.
+    - **Citations are per block**: a capsule's source is cited once, after its block's
+      last words, and only when the block has words; a figure gets its source as a caption.
+      Several sources in one block is a follow-up.
+    - **Exports are built in the browser**: Word with the `docx` library, Markdown as a
+      zip, PDF as the browser's print of a print view (notes at the end, since browsers do
+      not place notes at the foot of a printed page). Charts are drawn again there, in the
+      light theme. The server renders no documents and needs no headless browser; drawing
+      charts on the server waits for lot 9's pages.
+    - **The AI only suggests, and a whole piece runs one section at a time** from the
+      browser, each a request that can be stopped. Suggestions live in the page until
+      accepted or rejected; nothing waits in a job queue.
   - **A published page is a snapshot** (lot 9). Edits go online only when you press
     *Republish*, and the link never changes.
   - **One reading page, three audiences** (lots 5 and 9): friends, anyone with the link,

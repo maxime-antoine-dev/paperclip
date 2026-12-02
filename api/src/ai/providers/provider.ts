@@ -24,12 +24,17 @@ export type ChatStop = 'done' | 'refused' | 'limit' | 'steps';
 
 export type ChatResult = { text: string; stop: ChatStop; usage: { input: number; output: number } };
 
+export type JsonRequest = { system: string; prompt: string; signal: AbortSignal; maxTokens?: number };
+
 export interface AiProvider {
   /** Model ids, newest first when the provider says. Fails when the key is refused. */
   listModels(signal?: AbortSignal): Promise<string[]>;
   chat(run: ChatRun): Promise<ChatResult>;
-  /** A short answer expected to be JSON (the caller parses it forgivingly). */
-  json(req: { system: string; prompt: string; signal: AbortSignal }): Promise<string>;
+  /**
+   * An answer expected to be JSON (the caller parses it forgivingly). `maxTokens` caps its
+   * length where the provider needs a cap (4000 when not given).
+   */
+  json(req: JsonRequest): Promise<string>;
 }
 
 /** At most this many tool rounds in one answer. */

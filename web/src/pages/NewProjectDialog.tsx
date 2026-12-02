@@ -2,7 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { Button, Dialog, Field, useToast } from '../components/ui.tsx';
 import { client, unwrap, formBody, errorText } from '../server/client.ts';
-import { TEMPLATES, newId, type Board, type TemplateId } from '@paperclip/core/model';
+import { newId, type Board } from '@paperclip/core/model';
+import { PRESETS, type PresetId } from '@paperclip/core/writing';
 
 const IMAGE_RE = /\.(png|jpe?g|gif|webp|avif)$/i;
 
@@ -15,7 +16,7 @@ export function NewProjectDialog({ mode, onClose }: { mode: null | 'new' | 'impo
   const navigate = useNavigate();
   const toast = useToast();
   const [title, setTitle] = useState('');
-  const [template, setTemplate] = useState<TemplateId>('article');
+  const [template, setTemplate] = useState<PresetId>('article');
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -79,12 +80,13 @@ export function NewProjectDialog({ mode, onClose }: { mode: null | 'new' | 'impo
             </Field>
             <fieldset className="choices">
               <legend>Start with</legend>
-              {TEMPLATES.map((t) => (
+              {PRESETS.map((t) => (
                 <label key={t.id} className="choice">
                   <input type="radio" name="template" value={t.id} checked={template === t.id} onChange={() => setTemplate(t.id)} />
                   <span>
                     <strong>{t.label}</strong>
-                    <span className="muted">{t.topics.length ? t.topics.map((x) => x.title).join(' · ') : 'Only the Unsorted area. Add topics as you go.'}</span>
+                    <span className="muted">{t.help}</span>
+                    {t.topics.length > 0 && <span className="muted">{t.topics.map((x) => x.title).join(' · ')}</span>}
                   </span>
                 </label>
               ))}

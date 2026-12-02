@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
-import { ArrowLeft, Check, CloudOff, Download, FilePlus, FolderInput, ListFilter, LogOut, MessageSquareQuote, MoreHorizontal, Plus, Search, Share2, Sparkles, Trash2 } from 'lucide-react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { ArrowLeft, Check, CloudOff, Download, FilePlus, FolderInput, LayoutGrid, ListFilter, LogOut, MessageSquareQuote, MoreHorizontal, PenLine, Plus, Search, Share2, Sparkles, Trash2 } from 'lucide-react';
 import { AppHeader } from '../components/AppHeader.tsx';
 import { Button, Dialog, Menu, MenuItem, Spinner, KindBadge, StatusSwatch, useToast } from '../components/ui.tsx';
 import { useSession } from '../lib/session.tsx';
@@ -18,6 +18,7 @@ import { CapsulePanel, type PanelState } from '../board/CapsulePanel.tsx';
 import { ShareDialog } from '../board/ShareDialog.tsx';
 import { TrashDialog } from '../board/TrashDialog.tsx';
 import { ChartSourcesContext, type ChartSources } from '../charts/ChartThumb.tsx';
+import { WriteView } from '../write/WriteView.tsx';
 import { INBOX, KINDS, STATUSES, newId, sourceIdsOf, type Capsule, type KindId, type StatusId } from '@paperclip/core/model';
 import { DOCUMENT_ACCEPT } from '@paperclip/core/sources';
 
@@ -70,6 +71,11 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
   const [panel, setPanel] = useState<PanelState>(null);
   // The chat stays mounted once opened, so an answer keeps streaming while a capsule is open.
   const [chat, setChat] = useState<'closed' | 'open' | 'hidden'>('closed');
+  const [chatDraft, setChatDraft] = useState<{ text: string; n: number } | null>(null);
+  // The board, or the piece written from it (lot 4): kept in the address, so a link opens either.
+  const [params, setParams] = useSearchParams();
+  const view = params.get('view') === 'write' ? 'write' : 'board';
+  const setView = (v: 'board' | 'write') => setParams((p) => { const n = new URLSearchParams(p); if (v === 'write') n.set('view', 'write'); else n.delete('view'); return n; }, { replace: true });
   const [filters, setFilters] = useState<Filters>({ kinds: new Set(), statuses: new Set(), marks: new Set(), q: '' });
   const [showFilters, setShowFilters] = useState(false);
   const [dialog, setDialog] = useState<null | 'share' | 'trash' | 'delete' | 'import'>(null);
@@ -246,6 +252,11 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
 
       <div className="board-toolbar">
         <div className="board-toolbar__inner">
+          <div className="segmented" role="group" aria-label="View">
+            <button type="button" aria-pressed={view === 'board'} onClick={() => setView('board')} title="The board"><LayoutGrid size={16} /> <span className="hide-sm">Board</span></button>
+            <button type="button" aria-pressed={view === 'write'} onClick={() => setView('write')} title="Write the piece from the board"><PenLine size={16} /> <span className="hide-sm">Write</span></button>
+          </div>
+          {view === 'board' && <>
           <label className="search">
             <Search size={16} aria-hidden="true" />
             <span className="visually-hidden">Search capsules</span>
@@ -255,6 +266,7 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
             <ListFilter size={16} /> <span className="hide-sm">Filters</span>{activeFilters ? ` (${activeFilters})` : ''}
           </Button>
           {(activeFilters > 0 || filters.q) && <span className="muted hide-sm">{shown} of {board.capsules.length}</span>}
+          </>}
           {bringing && <span className="sync"><Spinner label="Adding documents" /> Adding {Math.min(bringing.done + 1, bringing.total)} of {bringing.total}…</span>}
           <div className="grow" />
           {me && !share && (
@@ -263,19 +275,19 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
               <Sparkles size={16} /> <span className="hide-sm">Ask AI</span>
             </Button>
           )}
-          {canBring && (
+          {canBring && view === 'board' && (
             <Button onClick={() => pickDocuments(INBOX)} disabled={Boolean(bringing)} title="Add files as sources, each with a capsule">
               <FilePlus size={16} /> <span className="hide-sm">Add documents</span>
             </Button>
           )}
-          {canEdit && (
+          {canEdit && view === 'board' && (
             <Button className="hide-sm" onClick={() => {
               const id = newId('t');
               const err = sync.dispatch({ op: 'addTopic', topic: { id, title: 'New topic' } });
               if (err) toast(err); else setTimeout(() => document.querySelector(`[data-topic="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
             }}><FolderInput size={16} /> New topic</Button>
           )}
-          {canEdit && <Button variant="primary" className="hide-sm" onClick={() => setPanel({ mode: 'add', topic: 'inbox' })}><Plus size={16} /> New capsule</Button>}
+          {canEdit && view === 'board' && <Button variant="primary" className="hide-sm" onClick={() => setPanel({ mode: 'add', topic: 'inbox' })}><Plus size={16} /> New capsule</Button>}
           <Menu label="Project options" icon={<MoreHorizontal size={18} />}>
             {(close) => (
               <>
@@ -296,7 +308,7 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
             )}
           </Menu>
         </div>
-        {showFilters && (
+        {showFilters && view === 'board' && (
           <div className="board-toolbar__inner filters">
             <div className="chips" role="group" aria-label="Kind">
               {KINDS.map((k) => (
@@ -329,20 +341,30 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
         )}
       </div>
 
-      <main className="board" {...dropProps}>
-        <BoardView board={board} canEdit={canEdit} openId={panel && 'id' in panel ? panel.id : null} matches={matches}
-          onOpen={(id) => setPanel({ mode: 'view', id })} onAdd={(topic) => setPanel({ mode: 'add', topic })} dispatch={dispatch}
-          dropTopic={dropTopic} onAddDocuments={canBring ? pickDocuments : undefined} />
-      </main>
+      {view === 'write' ? (
+        <main className="write-page">
+          <WriteView board={board} title={project.title} projectId={projectId} share={share} canEdit={canEdit}
+            canAsk={canEdit && Boolean(me) && !share} dispatch={dispatch} sources={sources}
+            onOpen={(id) => setPanel({ mode: 'view', id })}
+            onChat={(text) => { setPanel(null); setChat('open'); setChatDraft((d) => ({ text, n: (d?.n ?? 0) + 1 })); }}
+            onBoard={() => setView('board')} />
+        </main>
+      ) : (
+        <main className="board" {...dropProps}>
+          <BoardView board={board} canEdit={canEdit} openId={panel && 'id' in panel ? panel.id : null} matches={matches}
+            onOpen={(id) => setPanel({ mode: 'view', id })} onAdd={(topic) => setPanel({ mode: 'add', topic })} dispatch={dispatch}
+            dropTopic={dropTopic} onAddDocuments={canBring ? pickDocuments : undefined} />
+        </main>
+      )}
       <input ref={filePicker} type="file" multiple accept={DOCUMENT_ACCEPT} hidden
         onChange={(e) => { const files = [...(e.target.files ?? [])]; e.target.value = ''; if (files.length) void bring({ files, links: [] }, pickInto.current); }} />
 
-      {canEdit && (
+      {canEdit && view === 'board' && (
         <button type="button" className="fab show-sm" aria-label="New capsule" onClick={() => setPanel({ mode: 'add', topic: 'inbox' })}><Plus size={24} /></button>
       )}
 
       {chat !== 'closed' && me && !share && (
-        <ChatPanel projectId={projectId} canEdit={canEdit} hidden={chat === 'hidden' || panel !== null} onClose={() => setChat('hidden')} />
+        <ChatPanel projectId={projectId} canEdit={canEdit} hidden={chat === 'hidden' || panel !== null} onClose={() => setChat('hidden')} draft={chatDraft} />
       )}
       <CapsulePanel state={panel} setState={setPanel} board={board} projectId={projectId} share={share} canEdit={canEdit} dispatch={dispatch}
         sources={sources} library={library.data ?? []} signedIn={Boolean(me)} />

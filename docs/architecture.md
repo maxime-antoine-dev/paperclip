@@ -27,7 +27,7 @@ stripping does not run). The web app is built by Vite.
 ### Modules, commands and queries
 
 Each domain module lives in `api/src/<module>/`: `projects`, `board`, `sharing`,
-`uploads`, `sources`, `exchange`, `accounts`, `ai`, `mcp`, `auth`, `health`, plus
+`uploads`, `sources`, `exchange`, `accounts`, `ai`, `writing`, `mcp`, `auth`, `health`, plus
 `live-events` and `mail`, which other modules use. Writes are **commands** and reads are **queries**
 ([`@nestjs/cqrs`](https://docs.nestjs.com/recipes/cqrs)), one folder per use case:
 
@@ -85,6 +85,7 @@ overlap in time would interleave their statements and lose writes. So:
 | `upload` | Capsule images, stored on disk under `DATA_DIR/uploads/<project>/`. |
 | `source` | The source library (lot 2): one row per source, with its citation fields, notes, tags and at most one document, stored under `DATA_DIR/sources/<owner>/`. |
 | `project_source` | The sources a project's capsules point to, kept in step with the board on every change, so members can open what the project cites without seeing the rest of the library (lot 2). |
+| `writing_prompt` | Writing prompts people wrote (lot 4): private to their owner, or shared with one project, whose members can run them. The built-in prompts are in core. |
 | `_migration`, `typeorm_migration` | Which migrations ran. |
 
 The entities in `api/src/*/entities/` describe these tables, and
@@ -121,7 +122,11 @@ A project is one **board**, stored as a JSON document in `project.state`:
   study, external, analysis, figure, text, idea), a status (new, todo, progress, ready,
   written), text fields, an optional image, a "to check" flag, an optional request for
   AI help, and a short history. Since lot 2 it may point to a library source, with a
-  locator such as a page; capsules saved before lot 2 have neither field.
+  locator such as a page; capsules saved before lot 2 have neither field. Since lot 4 it
+  may hold its written `text` (a small Markdown) and since lot 8 a `chart`.
+- **writing** (lot 4): the project's preset (how the piece is laid out and exported), its
+  citation style, a style for the AI and a target length. A board saved before lot 4 has
+  none and reads as the blank preset with notes.
 - **trash**: deleted capsules, kept so they can be restored.
 
 Limits on sizes and counts are in `LIMITS` (`core/src/model.ts`). A board is capped at
@@ -241,6 +246,28 @@ Lot 3 brings AI in two ways, both on the person's own account, never the operato
 An AI's actor is `{ kind: 'ai' }`, named after the model or the app. The person who
 accepted, or whose token it is, stays the op's `user_id`.
 
+## Writing
+
+Lot 4 turns the board into the piece it becomes, without a second copy of the text:
+
+- **The piece is assembled, not stored.** Core's `assemblePiece` reads the board in order:
+  each topic but Unsorted is a section, each capsule a block with its `text`, its figure
+  (chart or picture) and its citation. The editor, the exports and the AI prompts all read
+  it, so they agree on the order, the words and the notes.
+- **Text is Markdown, rendered from a tree.** Core's `parseMarkdown` gives paragraphs,
+  emphasis, links (http, https and mailto only), quotes, lists and small headings; React,
+  Word and the print view render that tree. No output takes HTML from an author.
+- **Citations are per block**: the capsule's source, after the block's last words, as a
+  note, an author and year, or a number, with the list of references or an annex as the
+  preset says.
+- **The AI only suggests.** `POST /api/projects/:id/write` runs a prompt on a block or a
+  section and returns text or checks per capsule; nothing is saved until the person accepts
+  a suggestion, which is an ordinary `updateCapsule`. A prompt for the whole piece runs one
+  section at a time from the browser, so each request stays small and can be stopped.
+- **Exports are built in the browser**: Word (the `docx` library, with real footnotes),
+  Markdown (a zip with its figures) and PDF (the browser's print of a print view). The
+  server does not render documents; lot 9's published pages are where it will draw charts.
+
 ## Charts
 
 Lot 8 puts charts on capsules, drawn in the browser from a dataset the capsule cites:
@@ -258,7 +285,8 @@ Lot 8 puts charts on capsules, drawn in the browser from a dataset the capsule c
   machine's locale.
 - **ECharts is loaded on demand** in the web app, with the SVG renderer. Because the
   option object comes from core and ECharts can render SVG without a browser, the API can
-  draw the same chart later (exports in lot 4, published pages in lot 9).
+  draw the same chart later (published pages in lot 9). Lot 4's exports draw it in the
+  browser, in the light theme.
 - **AI chart help** goes through `POST /api/ai/chart` on the person's AI: the browser
   sends `summarizeTable` (columns, ranges, a few rows), never the file, and fits each
   answer to the real table before showing it.

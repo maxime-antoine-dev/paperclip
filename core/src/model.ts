@@ -3,6 +3,7 @@
 // and the server, which apply every change with the same code (see ops.ts).
 
 import type { Chart } from './charts.ts';
+import type { Writing } from './writing.ts';
 
 export const KINDS = [
   { id: 'event', label: 'Event', group: 'material' },
@@ -64,6 +65,11 @@ export type CapsuleFields = {
    * before lot 8.
    */
   chart?: Chart;
+  /**
+   * The capsule's written text in the piece (lot 4), in the small Markdown of markdown.ts.
+   * Absent on capsules with none, which includes every capsule saved before lot 4.
+   */
+  text?: string;
 };
 
 export type Capsule = CapsuleFields & {
@@ -86,6 +92,8 @@ export type Board = {
   capsules: Capsule[];
   trash: TrashedCapsule[];
   updatedAt?: string;
+  /** The writing settings (lot 4). Absent on boards made before lot 4, which get the defaults. */
+  writing?: Writing;
 };
 
 export type Role = 'owner' | 'editor' | 'viewer';
@@ -95,7 +103,7 @@ export const INBOX = 'inbox';
 export const LIMITS = {
   text: {
     title: 160, detail: 20000, source: 1000, link: 1000, ref: 400, next: 2000, check: 2000, image: 400, blurb: 2000,
-    locator: 200,
+    locator: 200, text: 20000,
   },
   capsules: 5000,
   topics: 200,
@@ -126,12 +134,13 @@ export function byOrder(a: { order?: number; id: string }, b: { order?: number; 
   return (a.order ?? 0) - (b.order ?? 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 }
 
-export function emptyBoard(topics: { id: string; title: string; blurb?: string }[] = []): Board {
+export function emptyBoard(topics: readonly { id: string; title: string; blurb?: string }[] = [], writing?: Writing): Board {
   return {
     schema: 1,
     topics: [{ id: INBOX, title: 'Unsorted', blurb: '' }, ...topics.map((t) => ({ blurb: '', ...t }))],
     capsules: [],
     trash: [],
+    ...(writing ? { writing } : {}),
   };
 }
 
@@ -162,21 +171,3 @@ export function summarize(board: Board): Summary {
   }
   return { capsules: board.capsules.length, topics: board.topics.length, byStatus, toCheck, aiWaiting };
 }
-
-export const TEMPLATES = [
-  { id: 'blank', label: 'Blank', topics: [] },
-  {
-    id: 'article',
-    label: 'Article or essay',
-    topics: [
-      { id: 'hook', title: 'The hook', blurb: 'The opening: a scene, a quote, a number.' },
-      { id: 'context', title: 'Context', blurb: 'What the reader needs to know first.' },
-      { id: 'method', title: 'Data and method', blurb: 'Where the evidence comes from.' },
-      { id: 'findings', title: 'Findings', blurb: '' },
-      { id: 'counter', title: 'Counter-arguments', blurb: 'The best case against the argument.' },
-      { id: 'conclusion', title: 'What remains', blurb: '' },
-    ],
-  },
-] as const;
-
-export type TemplateId = (typeof TEMPLATES)[number]['id'];

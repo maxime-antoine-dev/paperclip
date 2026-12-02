@@ -1,8 +1,8 @@
 # ai
 
 AI on a board (lot 3), on each person's own key: their connections to AI providers,
-formatting a source, the chat in a project with the changes it proposes, and help with a
-chart (lot 8). What an AI
+formatting a source, the chat in a project with the changes it proposes, help with a
+chart (lot 8), and drafts and checks of the written piece (lot 4). What an AI
 sees of a board and the check its changes go through ([`ai-board.service.ts`](ai-board.service.ts))
 are shared with [mcp](../mcp/README.md), where an AI app works on the board itself. The
 board text, the changes in plain words and the actors are in
@@ -20,6 +20,7 @@ board text, the changes in plain words and the actors are in
 | `GET` | `/api/ai/ollama/models` | signed in | `ListModelsQuery` (null connection) |
 | `POST` | `/api/ai/format-source` | signed in | `FormatSourceCommand` |
 | `POST` | `/api/ai/chart` | signed in | `ChartAiCommand` |
+| `POST` | `/api/projects/:id/write` | editor | `WriteAiCommand` (lot 4) |
 | `GET` | `/api/projects/:id/chat` | member | `GetChatQuery` |
 | `POST` | `/api/projects/:id/chat` | member | `SendChatMessageCommand`, answered as Server-Sent Events ([docs/API.md](../../../docs/API.md#the-chat-stream-lot-3)) |
 | `DELETE` | `/api/projects/:id/chat` | member | `ClearChatCommand` |
@@ -44,10 +45,22 @@ board text, the changes in plain words and the actors are in
   is dropped, and none at all is `AI_BAD_REQUEST`. A change keeps the chart's read settings.
   Nothing is saved: the graph maker fits each chart to the real table (it leaves out steps
   that cannot run and picks columns again) and shows it before it is used.
+- `WriteAiCommand` (lot 4): runs a writing prompt (a built-in one or a custom one, through
+  [writing](../writing/README.md)'s `WritingPromptsService`) on one block or one section of
+  the piece. The prompt's variables are filled by core's `promptVariables` from the board
+  and the sources it cites; the capsules, each with its id, are added when the prompt does
+  not ask for them, and so is `ask` (1000 characters at most). A prompt for the whole piece
+  runs one section at a time, from the web app. The AI answers JSON (`writeSystem`): text
+  for blocks (`answers: text`) or a sentence to check (`answers: check`). Answers for
+  capsules not asked about are dropped, the first answer per capsule kept, and each text
+  goes through `cleanText`. No text at all is `AI_BAD_REQUEST`; no check is an answer.
+  Nothing is saved: the editor shows each answer as a suggestion, and accepting one is an
+  ordinary change by the person. A chat prompt is refused here: the web app puts it in the
+  chat. 180 s, 8000 tokens of answer.
 - `SendChatMessageCommand`: saves the question and an answer marked `running`, sends the
   board outline and the last 30 messages to the AI, streams the answer, and saves it however
-  it ends. The AI may call `read_capsules` and `search_library`, and editors' AIs
-  `propose_changes`.
+  it ends. The AI may call `read_capsules` (every field, the written text in full since lot 4)
+  and `search_library`, and editors' AIs `propose_changes`.
 - `DecideProposalCommand`: accepting applies the changes through `ApplyOpsCommand`, credited
   to the AI. `ClearChatCommand`: deletes your messages and proposals in the project.
 

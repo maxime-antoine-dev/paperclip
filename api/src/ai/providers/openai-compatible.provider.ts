@@ -1,5 +1,5 @@
 import OpenAI from 'openai';
-import { MAX_STEPS, ProviderError, type AiProvider, type ChatResult, type ChatRun } from './provider';
+import { MAX_STEPS, ProviderError, type AiProvider, type ChatResult, type ChatRun, type JsonRequest } from './provider';
 
 type Call = { id: string; name: string; args: string };
 
@@ -114,7 +114,7 @@ export class OpenAiCompatibleProvider implements AiProvider {
     return { text: parts.join('\n\n'), stop: 'steps', usage };
   }
 
-  async json(req: { system: string; prompt: string; signal: AbortSignal }): Promise<string> {
+  async json(req: JsonRequest): Promise<string> {
     const messages: OpenAI.Chat.ChatCompletionMessageParam[] = [
       { role: 'system', content: req.system },
       { role: 'user', content: req.prompt },

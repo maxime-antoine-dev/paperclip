@@ -3,6 +3,7 @@
 // log. applyOp is deterministic (no clock, no randomness), so all three end up identical.
 
 import { ChartError, cleanChart } from './charts.ts';
+import { cleanWriting, writingOf, WritingError, type Writing } from './writing.ts';
 import {
   INBOX, LIMITS, ID_RE, KIND_IDS, SOURCE_ID_RE, STATUS_IDS, STATUSES, byOrder, newId,
   type Actor, type Board, type Capsule, type CapsuleFields, type AiRequest,
@@ -24,7 +25,8 @@ export type Op =
   | { op: 'addTopic'; topic: { id: string; title: string; blurb?: string } }
   | { op: 'updateTopic'; id: string; patch: { title?: string; blurb?: string } }
   | { op: 'moveTopic'; id: string; dir: -1 | 1 }
-  | { op: 'deleteTopic'; id: string };
+  | { op: 'deleteTopic'; id: string }
+  | { op: 'updateWriting'; patch: Partial<Writing> };
 
 export type OpName = Op['op'];
 
@@ -42,14 +44,17 @@ function fail(message: string): never {
 
 const OP_NAMES: ReadonlySet<string> = new Set([
   'addCapsule', 'updateCapsule', 'moveCapsule', 'deleteCapsule', 'restoreCapsule',
-  'addTopic', 'updateTopic', 'moveTopic', 'deleteTopic',
+  'addTopic', 'updateTopic', 'moveTopic', 'deleteTopic', 'updateWriting',
 ]);
 
 const FIELD_LABEL: Record<string, string> = {
   title: 'title', detail: 'detail', source: 'source', link: 'link', ref: 'reference', next: 'next step',
   check: 'what to check', image: 'image', type: 'kind', optional: 'optional flag',
-  sourceId: 'library source', locator: 'locator', chart: 'chart',
+  sourceId: 'library source', locator: 'locator', chart: 'chart', text: 'text',
 };
+
+/** Edits of the text by one person this close together make one history line. */
+const TEXT_EDIT_MERGE_MS = 10 * 60 * 1000;
 const STATUS_LABEL: Record<string, string> = Object.fromEntries(STATUSES.map((s) => [s.id, s.label]));
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -67,7 +72,7 @@ export function cleanText(field: TextField, value: unknown): string {
 /** Validates the capsule fields present in `input`; returns only those. */
 export function cleanFields(input: Record<string, unknown>): CapsulePatch {
   const out: CapsulePatch = {};
-  for (const f of ['title', 'detail', 'source', 'link', 'ref', 'image', 'next', 'check', 'locator'] as const) {
+  for (const f of ['title', 'detail', 'source', 'link', 'ref', 'image', 'next', 'check', 'locator', 'text'] as const) {
     if (f in input) out[f] = cleanText(f, input[f]);
   }
   if ('sourceId' in input) {
@@ -154,6 +159,9 @@ export function normalizeOp(raw: unknown): Op {
       return { op: 'moveTopic', id: id(raw.id, 'topic'), dir: raw.dir === -1 ? -1 : 1 };
     case 'deleteTopic':
       return { op: 'deleteTopic', id: id(raw.id, 'topic') };
+    case 'updateWriting':
+      if (!isObj(raw.patch)) fail('Nothing to change.');
+      return { op: 'updateWriting', patch: raw.patch as Partial<Writing> };
     default:
       return fail('Unknown change.');
   }
@@ -193,14 +201,16 @@ export function applyOp(board: Board, op: Op, ctx: { at: string; by: Actor }): B
       const f = cleanFields(input as Record<string, unknown>);
       if (!f.title) fail('A capsule needs a title.');
       const topic = input.topic && topicOf(input.topic) ? input.topic : INBOX;
+      // A capsule with written text is written, unless the change says otherwise.
       const c: Capsule = {
-        id: input.id, title: f.title, type: f.type ?? 'idea', status: f.status ?? 'new', topic, order: 0,
+        id: input.id, title: f.title, type: f.type ?? 'idea', status: f.status ?? (f.text ? 'written' : 'new'), topic, order: 0,
         detail: f.detail ?? '', source: f.source ?? '', link: f.link ?? '', ref: f.ref ?? '', image: f.image ?? '',
         next: f.next ?? '', check: f.check ?? '', optional: f.optional ?? false, aiRequest: f.aiRequest ?? null,
         // Written only when set, so capsules without a library source look as they did in lot 1.
         ...(f.sourceId ? { sourceId: f.sourceId } : {}),
         ...(f.locator ? { locator: f.locator } : {}),
         ...(f.chart ? { chart: f.chart } : {}),
+        ...(f.text ? { text: f.text } : {}),
         origin: by, createdAt: at, updatedAt: at, history: [],
       };
       b.capsules.push(c);
@@ -211,6 +221,8 @@ export function applyOp(board: Board, op: Op, ctx: { at: string; by: Actor }): B
     case 'updateCapsule': {
       const c = capsuleOf(op.id);
       const patch = cleanFields(op.patch as Record<string, unknown>);
+      // A capsule that gets its text is written by itself (lot 4), unless the change sets a status.
+      if (patch.text && !c.text && !('status' in patch) && c.status !== 'written') patch.status = 'written';
       const changed = (Object.keys(patch) as (keyof CapsuleFields)[])
         .filter((k) => JSON.stringify(c[k] ?? '') !== JSON.stringify(patch[k] ?? ''));
       if (!changed.length) return board;
@@ -222,9 +234,17 @@ export function applyOp(board: Board, op: Op, ctx: { at: string; by: Actor }): B
       const edited = changed.filter((k) => k !== 'status' && k !== 'aiRequest').map((k) => FIELD_LABEL[k] ?? k);
       if (edited.length) notes.push(`Edited ${edited.join(', ')}`);
       Object.assign(c, patch);
-      // A removed chart leaves no trace, as on capsules that never had one.
+      // A removed chart or text leaves no trace, as on capsules that never had one.
       if (c.chart == null) delete c.chart;
-      log(c, notes.join(' · '));
+      if (!c.text) delete c.text;
+      const note = notes.join(' · ');
+      const last = c.history?.at(-1);
+      // Typing makes a change at every pause: the same person's text edits merge into one line.
+      if (note === 'Edited text' && last?.note === note && last.by.id === by.id && last.by.kind === by.kind
+        && Date.parse(at) - Date.parse(last.at) < TEXT_EDIT_MERGE_MS) {
+        c.history = [...c.history.slice(0, -1), { at, by, note }];
+        c.updatedAt = at;
+      } else log(c, note);
       break;
     }
     case 'moveCapsule': {
@@ -285,6 +305,20 @@ export function applyOp(board: Board, op: Op, ctx: { at: string; by: Actor }): B
       if (!topicOf(op.id)) return board;
       if (b.capsules.some((c) => c.topic === op.id)) fail('Move or delete its capsules first.');
       b.topics = b.topics.filter((t) => t.id !== op.id);
+      break;
+    }
+    case 'updateWriting': {
+      let patch: Partial<Writing>;
+      try {
+        patch = cleanWriting(op.patch);
+      } catch (e) {
+        if (e instanceof WritingError) fail(e.message);
+        throw e;
+      }
+      const now = writingOf(b);
+      const next = { ...now, ...patch };
+      if (b.writing && JSON.stringify(next) === JSON.stringify(now)) return board;
+      b.writing = next;
       break;
     }
     default:

@@ -2,7 +2,7 @@ import { Injectable, Logger, type OnApplicationShutdown } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { createMcpHandler, McpServer, type CallToolResult, type McpHttpHandler, type McpRequestContext } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import { TEMPLATES } from '@paperclip/core/model';
+import { PRESETS } from '@paperclip/core/writing';
 import { SOURCE_KINDS, type Source } from '@paperclip/core/sources';
 import { OPS_GUIDE } from '../ai/prompts';
 import { ApiError } from '../common/api-error';
@@ -135,10 +135,10 @@ export class McpServerService implements OnApplicationShutdown {
 
     server.registerTool('create_project', {
       title: 'Create a project',
-      description: `Starts a new project owned by the person, and gives its id. Its board starts empty, or with the topics of a template: ${TEMPLATES.map((t) => `${t.id} (${t.label.toLowerCase()}${t.topics.length ? `: ${t.topics.map((x) => x.title).join(', ')}` : ''})`).join('; ')}.`,
+      description: `Starts a new project owned by the person, and gives its id. Its board starts empty, or with the topics of a preset, which also sets how the piece is exported: ${PRESETS.map((t) => `${t.id} (${t.label.toLowerCase()}${t.topics.length ? `: ${t.topics.map((x) => x.title).join(', ')}` : ''})`).join('; ')}.`,
       inputSchema: z.object({
         title: z.string().min(1).max(160),
-        template: z.enum(TEMPLATES.map((t) => t.id) as [string, ...string[]]).optional(),
+        template: z.enum(PRESETS.map((t) => t.id) as [string, ...string[]]).optional(),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     }, ({ title, template }) => run(async () => {

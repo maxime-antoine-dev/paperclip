@@ -150,3 +150,58 @@ describe('a chart on a capsule (lot 8)', () => {
     expect(fig.capsules[0].chart?.kind).toBe('bar');
   });
 });
+
+describe('written text on a capsule (lot 4)', () => {
+  const other: Actor = { kind: 'user', id: 'u2', name: 'Other' };
+  const at = (min: number) => new Date(Date.UTC(2026, 11, 2, 12, min)).toISOString();
+  const edit = (b: Board, text: string, min: number, by = me) => applyOp(b, { op: 'updateCapsule', id: 'c-a', patch: { text } }, { at: at(min), by });
+
+  it('makes a capsule written when it gets text, unless the change sets a status', () => {
+    let b = run(emptyBoard(), add('c-a', 'A'), add('c-b', 'B'));
+    b = edit(b, 'First words.', 0);
+    expect(b.capsules.find((c) => c.id === 'c-a')).toMatchObject({ text: 'First words.', status: 'written' });
+    expect(b.capsules.find((c) => c.id === 'c-a')?.history.at(-1)?.note).toBe('Status: Written · Edited text');
+    b = run(b, { op: 'updateCapsule', id: 'c-b', patch: { text: 'Draft.', status: 'progress' } });
+    expect(b.capsules.find((c) => c.id === 'c-b')?.status).toBe('progress');
+    // A new capsule with text, as a split makes, is written unless it says otherwise.
+    b = run(b, { op: 'addCapsule', capsule: { id: 'c-c', title: 'C', text: 'Second half.' } });
+    expect(b.capsules.find((c) => c.id === 'c-c')?.status).toBe('written');
+  });
+
+  it('merges one person\'s edits minutes apart into one history line, and keeps others apart', () => {
+    let b = run(emptyBoard(), add('c-a', 'A'));
+    b = edit(b, 'One.', 0);
+    b = edit(b, 'One. Two.', 1);
+    b = edit(b, 'One. Two. Three.', 5);
+    const notes = () => b.capsules[0].history.map((h) => `${h.by.id} ${h.note}`);
+    expect(notes()).toEqual(['u1 Added', 'u1 Status: Written · Edited text', 'u1 Edited text']);
+    expect(b.capsules[0].history.at(-1)?.at).toBe(at(5));
+    b = edit(b, 'One. Two. Three. Four.', 6, other);
+    b = edit(b, 'One. Two. Three. Four. Five.', 30, other);
+    expect(notes().slice(-2)).toEqual(['u2 Edited text', 'u2 Edited text']);
+  });
+
+  it('removes the field when the text is cleared, and replays to the same board', () => {
+    const log: Op[] = [add('c-a', 'A'), { op: 'updateCapsule', id: 'c-a', patch: { text: '  Hello  ' } }, { op: 'updateCapsule', id: 'c-a', patch: { text: '' } }];
+    const replay = () => log.reduce((acc, op, i) => applyOp(acc, op, { at: at(i), by: me }), emptyBoard());
+    const b = replay();
+    expect(b.capsules[0]).not.toHaveProperty('text');
+    expect(b.capsules[0].status).toBe('written');
+    expect(JSON.stringify(replay())).toBe(JSON.stringify(b));
+    expect(() => run(b, { op: 'updateCapsule', id: 'c-a', patch: { text: 'x'.repeat(20_001) } })).toThrow(/text is too long/);
+  });
+});
+
+describe('writing settings (lot 4)', () => {
+  it('start from the defaults, change by updateWriting, and refuse what cannot be stored', () => {
+    const b0 = emptyBoard();
+    const b = run(b0, normalizeOp({ op: 'updateWriting', patch: { preset: 'thesis', citations: 'author-date', style: ' For a jury. ', length: '8000' } }));
+    expect(b.writing).toEqual({ preset: 'thesis', citations: 'author-date', style: 'For a jury.', length: 8000 });
+    expect(applyOp(b, { op: 'updateWriting', patch: { length: 8000 } }, ctx())).toBe(b);
+    expect(run(b, { op: 'updateWriting', patch: { length: null } }).writing?.length).toBeNull();
+    expect(() => run(b, { op: 'updateWriting', patch: { preset: 'novel' as never } })).toThrow(OpError);
+    expect(() => run(b, { op: 'updateWriting', patch: { citations: 'mla' as never } })).toThrow('A citation style is notes, author-date or numbered.');
+    expect(() => run(b, { op: 'updateWriting', patch: { length: 2.5 } })).toThrow(/whole number of words/);
+    expect(() => normalizeOp({ op: 'updateWriting' })).toThrow('Nothing to change.');
+  });
+});

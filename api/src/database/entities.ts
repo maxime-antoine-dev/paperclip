@@ -13,12 +13,15 @@ import { ShareLinkEntity } from '../sharing/entities/share-link.entity';
 import { ProjectSourceEntity } from '../sources/entities/project-source.entity';
 import { SourceEntity } from '../sources/entities/source.entity';
 import { UploadEntity } from '../uploads/entities/upload.entity';
+import { WritingPromptEntity } from '../writing/entities/writing-prompt.entity';
 import { Baseline1796169600000 } from '../migrations/1796169600000-Baseline';
 import { AiChat1796256000000 } from '../migrations/1796256000000-AiChat';
+import { WritingPrompts1796342400000 } from '../migrations/1796342400000-WritingPrompts';
 
 export const ENTITIES = [
   UserEntity, ProjectEntity, ProjectMemberEntity, ShareLinkEntity, ProjectInviteEntity, OpLogEntryEntity,
   UploadEntity, SourceEntity, ProjectSourceEntity, AiConnectionEntity, AiMessageEntity, AiProposalEntity,
+  WritingPromptEntity,
 ];
 
-export const MIGRATIONS = [Baseline1796169600000, AiChat1796256000000];
+export const MIGRATIONS = [Baseline1796169600000, AiChat1796256000000, WritingPrompts1796342400000];

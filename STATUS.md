@@ -5,7 +5,7 @@
 | 1 | Foundation: accounts, projects, board, live sync, offline, PWA, sharing, import and export, Docker | **Done**, not yet deployed anywhere |
 | 2 | Sources and documents: drag and drop, source library sorted by kind, import from past AI conversations with a preview, JSON export and import of sources | **Done**, not yet deployed anywhere |
 | 3 | AI: own keys, Ollama, Sign in with ChatGPT, MCP connector, project chat, source formatting | **Done**, not yet deployed anywhere; Sign in with ChatGPT left out (see follow-ups) |
-| 4 | Writing: redact mode (capsules and running text kept in step), a redacted text per capsule, section and full drafts, built-in and custom prompts, presets with their own export modes | Proposed |
+| 4 | Writing: redact mode (capsules and running text kept in step), a redacted text per capsule, section and full drafts, built-in and custom prompts, presets with their own export modes | **Done**, not yet deployed anywhere |
 | 5 | Working together: friends and their source libraries, comments, presence, activity, ownership transfer | Proposed |
 | 6 | Everyday comfort: undo, views, tags, languages | Proposed |
 | 7 | The public server: free, no billing; deployment on the owner's server, quotas and abuse limits, email, terms, admin, CSP, monitoring, backups | Proposed |
@@ -13,10 +13,187 @@
 | 9 | Publishing online: a public link to a finished piece, with interactive charts, as a snapshot you republish, safe to show strangers | Proposed |
 | 10 | An API and a web app, on CQRS: a NestJS API with commands and queries, TypeORM on SQLite, OpenAPI, and the React app typed from it; a refactor with no change for users | **Done**, not yet deployed anywhere |
 
-Now: lot 4. Then lot 9. Decisions so far are listed
+Now: lot 9. Decisions so far are listed
 in [docs/brainstorm.md](docs/brainstorm.md#decided).
 
 The scope of each proposed lot is in [docs/brainstorm.md](docs/brainstorm.md).
+
+## Lot 4: the boundary
+
+Fixed before any code was written. Scope that shows up during the lot goes on the
+follow-up list below, not into the diff.
+
+**In:**
+
+- **A written text on every capsule** (`text`), in a small Markdown (paragraphs,
+  emphasis, links, quotes, lists), changed by `updateCapsule` like any field, so it syncs,
+  works offline and has history. Edits by one person a few minutes apart make one history
+  line, not one per pause. A capsule that gets text becomes *written* by itself.
+- **Redact mode**, a second view of the project beside the board: on the left the capsules
+  in board order, grouped by topic; on the right the running text, one block per capsule
+  under its topic's heading. Both are the same data: typing on the right changes the
+  capsule's text, moving a capsule on either side moves its block. Blocks move whole, by a
+  handle. A capsule with no text shows as an empty block; a picture shows its image and a
+  chart is drawn, interactive, between the paragraphs. Word counts per topic and for the
+  piece. Block actions on hover: split in two (a new capsule after it, copying the source,
+  kind, status and topic), open the capsule, and draft it with AI. People who can only view
+  read the text, rendered.
+- **Drafts with AI**, on the person's AI from lot 3: draft a section (a topic's capsules)
+  or the whole piece (topic by topic, in order, stoppable). Each block arrives as a
+  suggestion to accept, edit or reject; nothing is written until accepted. The AI gets the
+  capsules' material and the sources they cite; a block keeps its capsule's citation.
+- **Prompts**: built-in ones (a section draft, an introduction, a conclusion, a shorter
+  version, a change of tone, a check that every claim has a source, an outline) and your
+  own, with variables (`{{topic}}`, `{{capsules}}`, `{{sources}}`, `{{style}}`,
+  `{{length}}`, `{{text}}`), private or shared with a project. A prompt runs on a block, a
+  topic or the piece, and answers block texts or "to check" notes as suggestions; an
+  outline prompt goes to the project chat, which proposes board changes as in lot 3.
+- **Writing settings per project**, in the board (a new op), so they sync and travel in an
+  export: the preset, the citation style (notes, author and year, or numbered), a few
+  lines on style (voice, audience, language) and a target length, fed to every prompt.
+- **Presets, each with its export mode**: article (footnotes, Markdown or Word),
+  investigation (long form with an annex of sources), thesis chapter (numbered sections,
+  author and year, a bibliography), podcast episode (a script with segments, timings and
+  quotes to read out, then show notes with links) and grant proposal (its required
+  sections). A preset sets a new project's starting topics, and the export of any project.
+- **Export of the piece**: Markdown (a `.zip` with each chart's picture and CSV when there
+  are charts), Word (`.docx`) and PDF (a print view saved by the browser), with each
+  block's citation as a note or in the text, and a bibliography in the chosen style.
+  Charts are still pictures with their source line, drawn from the same settings.
+
+**Leaves room for:** lot 9 (the piece is blocks of Markdown rendered through an allow list,
+so a published page renders the same blocks; charts draw from their settings anywhere);
+lot 5 (who is editing a block, comments on blocks); lot 6 (a project's language).
+
+## Follow-ups (out of lot 4)
+
+Known gaps. Each one is a decision, not an oversight.
+
+- **Versions of a block's text**, to compare and restore. Not in the lot's row; the history
+  says when the text changed and who changed it, not what it was.
+- **Two people typing in one block** keep the last whole value, as every field does.
+  Real co-editing needs a CRDT (such as Yjs), and showing who is editing needs lot 5's
+  presence.
+- **Rich-text editing.** A block is a Markdown textarea with the rendered text for
+  viewers. A WYSIWYG editor is a dependency and a design pass of its own, and the
+  Markdown tree it would write is already the format.
+- **Word limits per section** (grant proposals). The piece has one target length; limits
+  per topic need a field on topics, and no one has asked yet.
+- **The capsule kinds a preset leans on** (in the brainstorm's preset idea): a preset sets
+  topics, citations and exports; suggesting kinds changes the capsule form, not writing.
+- **Merging a block with the next one.** Split is in; merge has to decide what happens to
+  the second capsule's source, history and status, which needs its own design.
+- **Several sources in one block.** A capsule cites one source, so a block has one
+  citation. Citing more needs inline citation marks in the text, a format decision.
+- **Suggestions kept across a reload.** They live in the page; saving them means a table
+  and a lifetime, and accepting one is already instant.
+- **Notes at the foot of a printed page.** Browsers do not lay out footnotes; the print
+  view puts notes at the end. Word gets real footnotes. A paged-media renderer on the
+  server would do it, with lot 9's server drawing.
+- **Charts drawn on the server.** Exports draw them in the browser (decided); lot 9's
+  published pages need server drawing anyway, and exports can move then.
+- **Authors that are organisations** ("World Bank") are cut to their last word in an
+  author-and-year citation, as in the library's author line. Writing them "World Bank,"
+  keeps them whole; a proper field for corporate authors belongs to the source form.
+- **A chat prompt longer than a chat message** (8,000 characters) is cut when it fills the
+  chat box. The built-in outline prompt is short; a long custom one shows cut in the box
+  before it is sent.
+
+## Lot 4: what was verified
+
+- `npm run check` passes: type-check, lint, 222 tests (34 new), the production build, and
+  the OpenAPI file and web types are current.
+- **The text format** (`core/test/markdown.test.ts`, 6 tests): paragraphs, emphasis and
+  strong (nested, and `_` only at word edges), links only to http, https and mailto (a
+  `javascript:` link stays text), bare links without their trailing punctuation, quotes,
+  lists, small headings, escapes, and words counted in any script.
+- **The piece** (`core/test/writing.test.ts`, 12 tests): settings on a board from before
+  lot 4, each preset's export mode and topics; notes and references, and a title with
+  Markdown marks kept as written; the piece in board order without Unsorted, numbered
+  sections, citations only on blocks with words, author-and-year marks with family names,
+  numbers in order of first citation, references sorted without a locale, an annex with
+  the sections citing each source, script timings and quotes to read out, a figure with
+  its source as a caption and no citation, and no block for a picture never uploaded;
+  references listed whenever the text carries marks, whatever the preset, sorted by
+  family name; and the editor numbering citations as the export does.
+- **Prompts** (`core/test/prompts.test.ts`, 5 tests): `cleanPrompt`'s refusals, the
+  capsules a block, a section or the piece covers, every variable filled from the board,
+  an unknown variable left as written, `{{toString}}` not read from the prototype, and
+  every built-in prompt valid and using only variables paperclip fills.
+- **Text on a capsule** (`core/test/ops.test.ts`, 4 tests, and one in `importer.test.ts`):
+  an empty text removes the field and the op replays to the same board, *written* set once when text arrives
+  (not over a status sent with it), edits by one person within ten minutes one history
+  line, `updateWriting` checked and a no-op when nothing changes, and an import keeping
+  text and writing settings and dropping bad settings with a warning.
+- **The API** (`api/test/writing.test.ts`, 6 tests, against a fake provider): a project
+  from a preset gets its topics and settings; a prompt stays private until shared, only
+  its owner changes it, a viewer cannot share into a project and a stranger sees nothing;
+  a section draft returns suggestions in board order, drops answers for capsules not asked
+  about and duplicates, and changes nothing on the board; the AI is sent the section's
+  capsules with their ids and the project's style; a custom check prompt with `ask`; the
+  chat's `read_capsules` giving a capsule's whole text, which the outline cuts; and the
+  refusals (a viewer, a chat prompt, the wrong scope, an empty section, an unknown
+  block or prompt, no AI connected, an empty answer).
+- **In a browser** (headless Chrome against `npm run dev`, a fresh data folder, a fake
+  OpenAI-compatible AI on Ollama's address), 18 checks:
+  - **Write** opens at `?view=write` with six sections, the Unsorted capsule left out and
+    counted, a chart drawn and an uploaded picture shown between the blocks, and the
+    quote's note "Note 1: Hannah Arendt, The Human Condition, …, p. 12.";
+  - typing saves the text after a pause and the capsule becomes *written*, with one
+    history line;
+  - **Draft** on a section gives two suggestions and changes nothing until **Accept
+    all**; **Check the sources** on a block proposes a claim, and accepting it marks the
+    capsule;
+  - **Split** at the cursor keeps the first half in the block, even once it is left, and
+    makes the second half a new capsule after it, of the same kind and section;
+  - a block clicked into and left without typing keeps a newer text that arrived from
+    elsewhere meanwhile, and shows it;
+  - **Move up**, and a drag by the handle into another section, move the capsule;
+  - **Settings** to author and year shows "(Arendt 1958, p. 12)" and the target "of
+    400";
+  - a prompt of your own, written with a variable chip and shared with the project, runs
+    from a block; **Outline** opens the chat with the message ready to send;
+  - **Word**: a `.docx` with a real footnote, the accepted draft and both pictures (the
+    chart as PNG); **Markdown**: a zip with the text, `[^1]` notes, the chart's PNG and
+    CSV and the picture; **PDF**: the print view, in the light theme while printing and
+    back after, printed by Chrome to an 88 KB PDF whose pages were looked at;
+  - a podcast preset exports segments with timings, the quote marked to read out,
+    numbered citations and numbered show notes; an investigation exports an annex with
+    the sections citing each source;
+  - a viewer reads the rendered text with its note numbers, with no editor, handles or
+    AI;
+  - light, dark and phone-width screenshots looked at; no sideways scroll on a phone.
+- Four bugs the browser found and fixed: a drop that came before React rendered the last
+  dragover did nothing; text menus had no name for screen readers on a phone (only an
+  icon shows there); author-and-year citations used a single author's full name; and the
+  block actions, stacked in a column, made every block 200 px tall.
+- The lot's code review found ten more, fixed with tests: **Split** put the whole text back
+  in the first block when it was left; a block clicked into and left again, without
+  typing, wrote its older text over someone else's newer one; the chat and AI apps could
+  rewrite a capsule's text but not read it in full; an article with numbered or
+  author-and-year citations exported marks with no list of references; the editor
+  numbered citations differently from the export when an empty block cited a source;
+  references sorted a single author by first name; a podcast's read-out marker broke a
+  quote in Markdown; figure captions were wrapped in a second pair of asterisks; listing
+  prompts for someone with none read the whole user table; and pictures for exports were
+  fetched outside the typed API client.
+
+## Lot 4: what was not verified
+
+- **Drafts from a real model.** Only the fake provider answered; no Claude, OpenAI,
+  OpenRouter or local model drafted a section. How well the built-in prompts write is
+  untested.
+- **Word, LibreOffice and Google Docs opening the `.docx`.** The file's XML was checked
+  (footnotes, media, text), not opened in an office suite.
+- **Printing from Safari and Firefox**, and a real print dialog: the run replaced
+  `window.print` and printed through Chrome's DevTools.
+- **Two devices typing in one block** at once: the last whole text saved wins, as
+  designed, but it was not exercised.
+- **Touch**: dragging blocks uses HTML drag and drop, which phones do not offer; **Move
+  up** and **Move down** are the way there. Only checked at phone width in Chrome.
+- **Screen readers** in redact mode.
+- **A long piece** (hundreds of blocks): no performance check of the editor or the
+  exports.
 
 ## Lot 3: the boundary
 

@@ -8,7 +8,7 @@ import { DataError, dataFormatOf, readData, type ReadResult, type ReadSettings, 
 import { runSteps, type Step, type StepProblem } from '@paperclip/core/steps';
 import type { SourceFile } from '@paperclip/core/sources';
 import { client, shareHeaders, unwrap } from '../server/client.ts';
-import { keys } from '../server/query-client.ts';
+import { keys, queryClient } from '../server/query-client.ts';
 
 /** Through the project (anyone on the board can read it) or from your own library. */
 export type Via = { projectId: string; share: string | null } | null;
@@ -28,16 +28,22 @@ async function fetchDocument(sourceId: string, via: Via): Promise<Uint8Array> {
   return new Uint8Array(data as ArrayBuffer);
 }
 
+const versionOf = (source: HasFile | null | undefined) => (source?.file ? `${source.updatedAt}:${source.file.size}` : '');
+const KEEP = { staleTime: Infinity, gcTime: 10 * 60_000 };
+
 /** The bytes of a source's document, kept per version of the file. */
 export function useDocumentBytes(source: HasFile | null | undefined, via: Via) {
-  const version = source?.file ? `${source.updatedAt}:${source.file.size}` : '';
   return useQuery({
-    queryKey: keys.dataset(source?.id ?? '', version),
+    queryKey: keys.dataset(source?.id ?? '', versionOf(source)),
     enabled: Boolean(source?.file),
-    staleTime: Infinity,
-    gcTime: 10 * 60_000,
+    ...KEEP,
     queryFn: () => fetchDocument(source!.id, via),
   });
+}
+
+/** The same bytes, outside a component (an export): from the cache when a chart already showed them. */
+export function loadDocumentBytes(source: HasFile, via: Via): Promise<Uint8Array> {
+  return queryClient.fetchQuery({ queryKey: keys.dataset(source.id, versionOf(source)), ...KEEP, queryFn: () => fetchDocument(source.id, via) });
 }
 
 // A read is kept per file and settings: thumbnails of the same data share it.

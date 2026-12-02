@@ -79,7 +79,10 @@ export function Dialog({ open, onClose, title, children, wide, full }: { open: b
 }
 
 /** A button that opens a small list of actions. */
-export function Menu({ label, icon, children, align = 'end' }: { label: string; icon: ReactNode; children: (close: () => void) => ReactNode; align?: 'start' | 'end' }) {
+/** A menu behind a button: an icon alone, or with `text` beside it (hidden on phones). */
+export function Menu({ label, icon, children, align = 'end', text, disabled }: {
+  label: string; icon: ReactNode; children: (close: () => void) => ReactNode; align?: 'start' | 'end'; text?: string; disabled?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -92,7 +95,9 @@ export function Menu({ label, icon, children, align = 'end' }: { label: string; 
   }, [open]);
   return (
     <div className="menu" ref={ref}>
-      <IconButton label={label} aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen((o) => !o)}>{icon}</IconButton>
+      {text
+        ? <Button aria-label={label} aria-expanded={open} aria-haspopup="menu" title={label} disabled={disabled} onClick={() => setOpen((o) => !o)}>{icon} <span className="hide-sm">{text}</span></Button>
+        : <IconButton label={label} aria-expanded={open} aria-haspopup="menu" disabled={disabled} onClick={() => setOpen((o) => !o)}>{icon}</IconButton>}
       {open && <div className={`menu__list menu__list--${align}`} role="menu">{children(() => setOpen(false))}</div>}
     </div>
   );

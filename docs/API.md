@@ -53,6 +53,7 @@ everything thrown into this shape. An unexpected error is logged on the server a
 | `INVALID_CHANGE` | 400 | A board operation was refused by core (`OpError`): unknown capsule, bad field, a chart that cannot be stored, a limit reached. |
 | `INVALID_SOURCE` | 400 | A source was refused (`SourceError`), or it has neither a title nor a link. |
 | `INVALID_IMPORT` | 400 | An import file or import request was refused (`ImportError`). Nothing was imported. |
+| `INVALID_PROMPT` | 400 | A writing prompt was refused (`PromptError`, lot 4): no name or text, no scope, an unknown answer kind, too long, or over 100 prompts. |
 | `SIGN_IN_REQUIRED` | 401 | The route needs an account. |
 | `CROSS_SITE` | 403 | A write came from another site. |
 | `READ_ONLY` | 403 | You can view this project but not change it. |
@@ -74,7 +75,7 @@ everything thrown into this shape. An unexpected error is logged on the server a
 | `RATE_LIMITED` | 429 | Too many invitations sent in the last hour (40 per person). |
 | `AI_RATE_LIMITED` | 429 | The AI provider says the key is over its rate or spending limit. |
 | `SERVER_ERROR` | 500 | Something unexpected went wrong. |
-| `AI_BAD_REQUEST` | 502 | The AI provider refused the request (a model the key cannot use, an answer it declined), or its answer could not be used (no chart that reads, for `POST /api/ai/chart`). |
+| `AI_BAD_REQUEST` | 502 | The AI provider refused the request (a model the key cannot use, an answer it declined), or its answer could not be used (no chart that reads, for `POST /api/ai/chart`; no text for any of the blocks asked, for `POST /api/projects/:id/write`). |
 | `AI_UNAVAILABLE` | 502 | The AI provider could not be reached, answered with an error, or did not answer in time. |
 
 Better Auth's own routes (below) answer with Better Auth's error shape,

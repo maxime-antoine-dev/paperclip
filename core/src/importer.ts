@@ -3,6 +3,7 @@
 // Every field is rebuilt and checked: an imported file is untrusted input.
 
 import { cleanChart, type Chart } from './charts.ts';
+import { cleanWriting, defaultWriting, WritingError, type Writing } from './writing.ts';
 import {
   INBOX, LIMITS, ID_RE, KIND_IDS, SOURCE_ID_RE, STATUS_IDS, byOrder, newId,
   type Actor, type Board, type Capsule, type HistoryEntry, type Topic, type TrashedCapsule, type KindId, type StatusId,
@@ -75,6 +76,7 @@ export function importBoard(raw: unknown, importer: Actor, now: string): ImportR
     // server's: the caller maps them to the importer's library with remapSources().
     const sourceId = typeof c.sourceId === 'string' && SOURCE_ID_RE.test(c.sourceId) ? c.sourceId : '';
     const locator = text('locator', c.locator, where);
+    const written = text('text', c.text, where);
     // Charts (lot 8) are checked like any change; one that does not read is dropped, not the capsule.
     let chart: Chart | null = null;
     if (c.chart != null) {
@@ -96,6 +98,7 @@ export function importBoard(raw: unknown, importer: Actor, now: string): ImportR
       ...(sourceId ? { sourceId } : {}),
       ...(locator ? { locator } : {}),
       ...(chart ? { chart } : {}),
+      ...(written ? { text: written } : {}),
       origin: actor(c.origin),
       createdAt: iso(c.createdAt),
       updatedAt: iso(c.updatedAt),
@@ -114,7 +117,16 @@ export function importBoard(raw: unknown, importer: Actor, now: string): ImportR
     capsules.filter((c) => c.topic === t.id).sort(byOrder).forEach((c, i) => { c.order = i; });
   }
 
-  const board: Board = { schema: 1, topics: ordered, capsules, trash, updatedAt: now };
+  // The writing settings (lot 4): a field that does not read is left at its default.
+  let writing: Writing | null = null;
+  if (isObj(raw.writing)) {
+    writing = defaultWriting(typeof raw.writing.preset === 'string' ? raw.writing.preset : undefined);
+    for (const [k, v] of Object.entries(raw.writing)) {
+      try { Object.assign(writing, cleanWriting({ [k]: v })); } catch (e) { if (e instanceof WritingError) warn(`Writing settings: ${e.message}`); else throw e; }
+    }
+  }
+
+  const board: Board = { schema: 1, topics: ordered, capsules, trash, updatedAt: now, ...(writing ? { writing } : {}) };
   const size = JSON.stringify(board).length;
   if (size > LIMITS.boardBytes) throw new Error(`This board is too large (${size} bytes, at most ${LIMITS.boardBytes}).`);
   const title = typeof raw.meta?.title === 'string' ? raw.meta.title.trim().slice(0, 160)

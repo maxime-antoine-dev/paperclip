@@ -1,0 +1,374 @@
+// Writing (lot 4): a project's writing settings, the presets that set them, citations in
+// three styles, and the piece itself, assembled from the board: its topics as sections and
+// its capsules as blocks, in board order. The editor, the exports and the AI all read the
+// piece from here, so they agree on what is in it, in what order, and how it is cited.
+
+import { countWords, escapeMarkdown, parseMarkdown, plainText, type MdBlock } from './markdown.ts';
+import { INBOX, byOrder, type Board, type Capsule, type Topic } from './model.ts';
+import { authorLine, cleanDoi, sourceHref, sourceTitle, type SourceFields } from './sources.ts';
+
+// ---- Settings and presets -----------------------------------------------------------------
+
+export const CITATION_STYLES = [
+  { id: 'notes', label: 'Notes', help: 'A numbered note for each citation, at the foot of the page.' },
+  { id: 'author-date', label: 'Author and year', help: '(Arendt 1958, p. 12) in the text, and a list of references.' },
+  { id: 'numbered', label: 'Numbered', help: '[3] in the text, and a numbered list of references.' },
+] as const;
+export type CitationStyle = (typeof CITATION_STYLES)[number]['id'];
+
+export type ExportFormat = 'docx' | 'md' | 'pdf';
+
+/** How a preset lays the piece out when it is exported. */
+export type ExportMode = {
+  /** The formats offered, the usual one first. */
+  formats: ExportFormat[];
+  /** Sections numbered 1, 2, 3. */
+  numbered: boolean;
+  /** A list of the sources cited, after the text. */
+  bibliography: boolean;
+  /** An annex of sources: each one in full, with the sections that cite it. */
+  annex: boolean;
+  /** A script to read out: each section a segment with its timing, quotes marked, then show notes. */
+  script: boolean;
+};
+
+const mode = (over: Partial<ExportMode>): ExportMode => ({
+  formats: ['docx', 'pdf', 'md'], numbered: false, bibliography: true, annex: false, script: false, ...over,
+});
+
+/** Spoken words a minute, for a script's timings. */
+export const WORDS_PER_MINUTE = 150;
+
+export const PRESETS = [
+  {
+    id: 'blank', label: 'Blank', help: 'No topics yet. Exports as an article.',
+    topics: [], citations: 'notes', export: mode({}),
+  },
+  {
+    id: 'article', label: 'Article or essay', help: 'Notes at the foot of the page. Word or Markdown.',
+    topics: [
+      { id: 'hook', title: 'The hook', blurb: 'The opening: a scene, a quote, a number.' },
+      { id: 'context', title: 'Context', blurb: 'What the reader needs to know first.' },
+      { id: 'method', title: 'Data and method', blurb: 'Where the evidence comes from.' },
+      { id: 'findings', title: 'Findings', blurb: '' },
+      { id: 'counter', title: 'Counter-arguments', blurb: 'The best case against the argument.' },
+      { id: 'conclusion', title: 'What remains', blurb: '' },
+    ],
+    citations: 'notes', export: mode({ formats: ['docx', 'md', 'pdf'], bibliography: false }),
+  },
+  {
+    id: 'investigation', label: 'Investigation', help: 'Long form, with an annex of every source and where it is used.',
+    topics: [
+      { id: 'summary', title: 'In short', blurb: 'What was found, in a few lines.' },
+      { id: 'question', title: 'The question', blurb: 'What was looked into, and why it matters.' },
+      { id: 'found', title: 'What we found', blurb: '' },
+      { id: 'how', title: 'How we know', blurb: 'Documents, data, interviews: the evidence and its limits.' },
+      { id: 'responses', title: 'Responses', blurb: 'What the people and organisations named said.' },
+      { id: 'next', title: 'What happens next', blurb: '' },
+    ],
+    citations: 'notes', export: mode({ bibliography: false, annex: true }),
+  },
+  {
+    id: 'thesis', label: 'Thesis chapter', help: 'Numbered sections, author and year in the text, a bibliography.',
+    topics: [
+      { id: 'introduction', title: 'Introduction', blurb: 'The question, and the plan of the chapter.' },
+      { id: 'literature', title: 'Literature review', blurb: 'What is known, and the gap.' },
+      { id: 'method', title: 'Method', blurb: '' },
+      { id: 'results', title: 'Results', blurb: '' },
+      { id: 'discussion', title: 'Discussion', blurb: 'What the results mean, and their limits.' },
+      { id: 'conclusion', title: 'Conclusion', blurb: '' },
+    ],
+    citations: 'author-date', export: mode({ numbered: true }),
+  },
+  {
+    id: 'podcast', label: 'Podcast episode', help: 'A script with segments, timings and quotes to read out, then show notes with links.',
+    topics: [
+      { id: 'cold-open', title: 'Cold open', blurb: 'The first thirty seconds.' },
+      { id: 'intro', title: 'Introduction', blurb: 'Who we are, and what this episode is about.' },
+      { id: 'segment-1', title: 'First segment', blurb: '' },
+      { id: 'segment-2', title: 'Second segment', blurb: '' },
+      { id: 'wrap-up', title: 'Wrap-up', blurb: 'What to remember, and what comes next.' },
+    ],
+    citations: 'numbered', export: mode({ formats: ['docx', 'md', 'pdf'], bibliography: false, script: true }),
+  },
+  {
+    id: 'grant', label: 'Grant proposal', help: 'The sections funders usually ask for, numbered.',
+    topics: [
+      { id: 'summary', title: 'Summary', blurb: 'The project in one paragraph.' },
+      { id: 'objectives', title: 'Objectives', blurb: '' },
+      { id: 'background', title: 'Background', blurb: 'The state of the art, and why now.' },
+      { id: 'methodology', title: 'Methodology', blurb: '' },
+      { id: 'work-plan', title: 'Work plan', blurb: 'Tasks, people and milestones.' },
+      { id: 'budget', title: 'Budget justification', blurb: '' },
+      { id: 'impact', title: 'Impact', blurb: 'Who benefits, and how it will be shared.' },
+    ],
+    citations: 'numbered', export: mode({ numbered: true }),
+  },
+] as const satisfies readonly {
+  id: string; label: string; help: string; topics: readonly { id: string; title: string; blurb: string }[]; citations: CitationStyle; export: ExportMode;
+}[];
+
+export type PresetId = (typeof PRESETS)[number]['id'];
+export type Preset = (typeof PRESETS)[number];
+const PRESET_IDS: ReadonlySet<string> = new Set(PRESETS.map((p) => p.id));
+
+export const presetOf = (id: string | undefined): Preset => PRESETS.find((p) => p.id === id) ?? PRESETS[0];
+
+/** A project's writing settings, kept in its board so they sync and travel in an export. */
+export type Writing = {
+  preset: PresetId;
+  citations: CitationStyle;
+  /** Voice, audience, language, house rules: a few lines fed to every prompt. */
+  style: string;
+  /** The length aimed at, in words, or null. */
+  length: number | null;
+};
+
+export const WRITING_LIMITS = { style: 2000, length: 200_000 } as const;
+
+export function defaultWriting(preset?: string): Writing {
+  const p = presetOf(preset);
+  return { preset: p.id, citations: p.citations, style: '', length: null };
+}
+
+/** The settings of a board; boards from before lot 4 have none and get the defaults. */
+export const writingOf = (board: Pick<Board, 'writing'>): Writing => ({ ...defaultWriting(), ...board.writing });
+
+/** A change to the settings that cannot be stored; the message is for the person. */
+export class WritingError extends Error {}
+
+/** Checks a change to the writing settings and returns only the fields it sets. */
+export function cleanWriting(raw: unknown): Partial<Writing> {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw new WritingError('The writing settings must be an object.');
+  const r = raw as Record<string, unknown>;
+  const out: Partial<Writing> = {};
+  if ('preset' in r) {
+    if (typeof r.preset !== 'string' || !PRESET_IDS.has(r.preset)) throw new WritingError(`Unknown preset "${String(r.preset)}".`);
+    out.preset = r.preset as PresetId;
+  }
+  if ('citations' in r) {
+    if (!CITATION_STYLES.some((c) => c.id === r.citations)) throw new WritingError('A citation style is notes, author-date or numbered.');
+    out.citations = r.citations as CitationStyle;
+  }
+  if ('style' in r) {
+    if (r.style != null && typeof r.style !== 'string') throw new WritingError('The style notes must be text.');
+    const style = (r.style ?? '').replace(/\r\n/g, '\n').trim();
+    if (style.length > WRITING_LIMITS.style) throw new WritingError(`The style notes are at most ${WRITING_LIMITS.style} characters.`);
+    out.style = style;
+  }
+  if ('length' in r) {
+    const n = r.length == null || r.length === '' ? null : Number(r.length);
+    if (n != null && (!Number.isInteger(n) || n < 1 || n > WRITING_LIMITS.length)) throw new WritingError(`A target length is a whole number of words, up to ${WRITING_LIMITS.length}.`);
+    out.length = n;
+  }
+  return out;
+}
+
+// ---- Citations ----------------------------------------------------------------------------
+
+export type CiteSource = Pick<SourceFields, 'kind' | 'title' | 'authors' | 'year' | 'publishedIn' | 'publisher' | 'doi' | 'url' | 'pages' | 'accessed'> & { id: string };
+
+/** Kinds whose title is a part of something else (a journal, a site), set in quotes. */
+const PART_KINDS: ReadonlySet<string> = new Set(['article', 'news', 'chapter', 'web', 'social', 'video', 'audio', 'interview']);
+
+const md = escapeMarkdown;
+const end = (s: string) => (/[.!?]$/.test(s) ? s : `${s}.`);
+
+/** "Hannah Arendt", "Arendt and Shklar", "Arendt et al.": as written, cut past three. */
+function authorsAsWritten(authors: readonly string[]): string {
+  if (!authors.length) return '';
+  if (authors.length > 3) return `${authors[0]} et al.`;
+  if (authors.length === 1) return authors[0];
+  return `${authors.slice(0, -1).join(', ')} and ${authors.at(-1)}`;
+}
+
+/** The title as a reference sets it: a part in quotes, a whole work in italics. */
+function titlePart(s: CiteSource, comma = false): string {
+  const t = sourceTitle(s);
+  if (!PART_KINDS.has(s.kind)) return `*${md(t)}*${comma ? ',' : ''}`;
+  return `“${md(t)}${comma ? ',' : ''}”`;
+}
+
+function link(s: CiteSource): string {
+  const doi = cleanDoi(s.doi || '');
+  if (doi) return `https://doi.org/${doi}`;
+  return sourceHref(s) ?? '';
+}
+
+/** A note at the foot of the page: Hannah Arendt, *The Human Condition*, University of Chicago Press, 1958, p. 12. */
+export function noteText(s: CiteSource, locator = ''): string {
+  const who = authorsAsWritten(s.authors);
+  const where = PART_KINDS.has(s.kind) ? (s.publishedIn ? `*${md(s.publishedIn)}*` : '') : md(s.publisher || s.publishedIn);
+  const when = s.year == null ? '' : String(s.year);
+  const pub = [where, when].filter(Boolean).join(', ');
+  const parts = [who ? md(who) : '', titlePart(s), pub, md(locator)].filter(Boolean);
+  const url = link(s);
+  return end(parts.join(', ')) + (url ? ` ${url}` : '');
+}
+
+/** An entry in the list of references, in the chosen style. */
+export function referenceEntry(s: CiteSource, style: CitationStyle): string {
+  const who = md(authorsAsWritten(s.authors));
+  const year = s.year == null ? 'n.d.' : String(s.year);
+  const container = PART_KINDS.has(s.kind) ? (s.publishedIn ? `*${md(s.publishedIn)}*` : '') : '';
+  const publisher = md(PART_KINDS.has(s.kind) ? s.publisher : s.publisher || s.publishedIn);
+  const pages = s.pages ? `pp. ${md(s.pages)}` : '';
+  const url = link(s);
+  const accessed = !cleanDoi(s.doi || '') && url && s.accessed ? ` (accessed ${s.accessed})` : '';
+  const tail = [container, pages].filter(Boolean).join(', ');
+  if (style === 'author-date') {
+    return [who ? `${who} (${year}).` : `${titlePart(s)} (${year}).`, who ? end(titlePart(s)) : '', tail ? end(tail) : '', publisher ? end(publisher) : '', url ? `${url}${accessed}` : '']
+      .filter(Boolean).join(' ');
+  }
+  return [who ? end(who) : '', end(titlePart(s)), tail ? end(tail) : '', publisher || s.year != null ? end([publisher, s.year == null ? '' : year].filter(Boolean).join(', ')) : '', url ? `${url}${accessed}` : '']
+    .filter(Boolean).join(' ');
+}
+
+/** A family name: "Arendt, Hannah" and "Hannah Arendt" give Arendt. */
+const familyName = (a: string) => (a.includes(',') ? a.split(',')[0].trim() : a.trim().split(/\s+/).at(-1) ?? a);
+
+/** The authors by family name: "Arendt", "Piketty and Zucman", "Ostrom et al.". */
+const familyNames = (authors: readonly string[]) => (authors.length === 1 ? familyName(authors[0]) : authorLine([...authors]));
+
+/** "Arendt 1958", the name and year an author-and-year citation shows: family names only. */
+function nameYear(s: CiteSource): string {
+  const who = familyNames(s.authors) || sourceTitle(s).split(/\s+/).slice(0, 4).join(' ');
+  return `${md(who)} ${s.year ?? 'n.d.'}`;
+}
+
+/** A key that sorts references by author, then year, the same way everywhere (no locale). */
+const sortKey = (s: CiteSource) => `${(familyNames(s.authors) || sourceTitle(s)).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()}\u0000${s.year ?? 9999}\u0000${s.id}`;
+
+// ---- The piece ----------------------------------------------------------------------------
+
+export type PieceBlock = {
+  capsule: Capsule;
+  /** The written text, parsed. Empty for a capsule with no text yet. */
+  blocks: MdBlock[];
+  words: number;
+  /** The capsule's picture or chart, shown before its text. */
+  figure: null | { kind: 'image' | 'chart'; caption: string };
+  /**
+   * How the block cites its capsule's source, after its last words: a note number (notes),
+   * "(Arendt 1958, p. 12)" (author and year) or "[3, p. 12]" (numbered). Markdown.
+   */
+  cite: null | { note: number } | { mark: string };
+  /** A quote to read out, in a script. */
+  readOut: boolean;
+};
+
+export type PieceSection = {
+  topic: Topic;
+  /** "1", "2"... when the preset numbers its sections, else "". */
+  number: string;
+  blocks: PieceBlock[];
+  words: number;
+  /** In a script, the minutes this segment takes to read. */
+  minutes: number;
+};
+
+export type Piece = {
+  writing: Writing;
+  mode: ExportMode;
+  sections: PieceSection[];
+  /** Notes at the foot of the page (notes style), in order, Markdown. */
+  notes: string[];
+  /** The list of references (other styles, when the preset has one), Markdown. */
+  references: string[];
+  /**
+   * Every source cited, in full, with the sections citing it: an investigation's annex, a
+   * script's show notes. `n` is the number a numbered citation shows.
+   */
+  annex: { n: number; entry: string; sections: string[] }[];
+  words: number;
+  /** Capsules still in Unsorted, which are not part of the piece. */
+  unsorted: number;
+};
+
+export function pieceWords(text: string | undefined): number {
+  return text ? countWords(plainText(parseMarkdown(text))) : 0;
+}
+
+/**
+ * The piece, from the board: topics in order (Unsorted is not part of it), capsules in
+ * order. `all` keeps capsules with nothing to show (the editor shows them as gaps); an
+ * export leaves them out. `sources` holds the library sources the board cites.
+ */
+export function assemblePiece(board: Board, sources: ReadonlyMap<string, CiteSource>, opts: { all?: boolean } = {}): Piece {
+  const writing = writingOf(board);
+  const preset = presetOf(writing.preset);
+  const style = writing.citations;
+  const notes: string[] = [];
+  const cited = new Map<string, { source: CiteSource | null; text: string; n: number; sections: string[] }>();
+  // Numbered style numbers sources in the order they are first cited.
+  const citeOnce = (key: string, source: CiteSource | null, text: string, section: string) => {
+    let c = cited.get(key);
+    if (!c) { c = { source, text, n: cited.size + 1, sections: [] }; cited.set(key, c); }
+    if (!c.sections.includes(section)) c.sections.push(section);
+    return c;
+  };
+
+  const sections: PieceSection[] = [];
+  const topics = board.topics.filter((t) => t.id !== INBOX);
+  for (const topic of topics) {
+    const number = preset.export.numbered ? String(sections.length + 1) : '';
+    const heading = number ? `${number}. ${topic.title}` : topic.title;
+    const blocks: PieceBlock[] = [];
+    for (const capsule of board.capsules.filter((c) => c.topic === topic.id).sort(byOrder)) {
+      const parsed = capsule.text ? parseMarkdown(capsule.text) : [];
+      // A bare file name from an imported board was never uploaded: there is nothing to show.
+      const image = /^(file:|https:\/\/)/.test(capsule.image) ? capsule.image : '';
+      const figureKind = capsule.chart && capsule.sourceId ? 'chart' : image ? 'image' : null;
+      if (!opts.all && !parsed.length && !figureKind) continue;
+      const source = capsule.sourceId ? sources.get(capsule.sourceId) ?? null : null;
+      const free = !source && capsule.source ? capsule.source : '';
+      const locator = capsule.locator ?? '';
+      let cite: PieceBlock['cite'] = null;
+      let caption = '';
+      // An empty block cites nothing yet, in the editor too: the numbers match the export.
+      if ((source || free) && (parsed.length || figureKind)) {
+        const key = source ? `s:${source.id}` : `t:${free}`;
+        const c = citeOnce(key, source, free, heading);
+        const full = source ? noteText(source, locator) : end([md(free), md(locator)].filter(Boolean).join(', '));
+        caption = `Source: ${source ? noteText(source, '') : md(free)}`;
+        // Only written words are cited in the text: a figure has its source line, an empty block nothing yet.
+        if (parsed.length) {
+          if (style === 'notes') { notes.push(full); cite = { note: notes.length }; }
+          else if (style === 'author-date') cite = { mark: `(${source ? nameYear(source) : md(free)}${locator ? `, ${md(locator)}` : ''})` };
+          else cite = { mark: `[${c.n}${locator ? `, ${md(locator)}` : ''}]` };
+        }
+      }
+      const words = parsed.length ? countWords(plainText(parsed)) : 0;
+      blocks.push({
+        capsule, blocks: parsed, words, cite, readOut: capsule.type === 'quote',
+        figure: figureKind ? { kind: figureKind, caption } : null,
+      });
+    }
+    const words = blocks.reduce((s, b) => s + b.words, 0);
+    sections.push({ topic, number, blocks, words, minutes: Math.round((words / WORDS_PER_MINUTE) * 10) / 10 });
+  }
+
+  const all = [...cited.values()];
+  const entry = (c: (typeof all)[number]) => (c.source ? referenceEntry(c.source, style) : end(md(c.text)));
+  // Numbered keeps the order of first citation; the others sort by author and year.
+  const ordered = style === 'numbered' ? all : all.slice().sort((a, b) => {
+    const ka = a.source ? sortKey(a.source) : a.text.toLowerCase();
+    const kb = b.source ? sortKey(b.source) : b.text.toLowerCase();
+    return ka < kb ? -1 : ka > kb ? 1 : 0;
+  });
+  // Marks in the text need a list to point to: one comes with them when the preset has
+  // neither a bibliography nor an annex (notes carry the whole citation themselves).
+  const annexed = preset.export.annex || preset.export.script;
+  const listed = preset.export.bibliography || (style !== 'notes' && !annexed);
+  const references = listed ? ordered.map((c) => (style === 'numbered' ? `[${c.n}] ${entry(c)}` : entry(c))) : [];
+  return {
+    writing,
+    mode: preset.export,
+    sections,
+    notes,
+    references,
+    annex: annexed ? ordered.map((c) => ({ n: c.n, entry: entry(c), sections: c.sections })) : [],
+    words: sections.reduce((s, x) => s + x.words, 0),
+    unsorted: board.capsules.filter((c) => c.topic === INBOX).length,
+  };
+}

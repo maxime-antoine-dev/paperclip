@@ -1,6 +1,7 @@
 import { CommandHandler, type ICommandHandler } from '@nestjs/cqrs';
 import { DataSource } from 'typeorm';
-import { emptyBoard, TEMPLATES } from '@paperclip/core/model';
+import { emptyBoard } from '@paperclip/core/model';
+import { defaultWriting, presetOf } from '@paperclip/core/writing';
 import { ProjectsService, projectTitle } from '../../projects.service';
 import type { ProjectCreatedDto } from '../../dto/project.dto';
 import { CreateProjectCommand } from './create-project.command';
@@ -14,8 +15,10 @@ export class CreateProjectHandler implements ICommandHandler<CreateProjectComman
 
   async execute({ user, title, template }: CreateProjectCommand): Promise<ProjectCreatedDto> {
     const name = projectTitle(title);
-    const tpl = TEMPLATES.find((t) => t.id === template) ?? TEMPLATES[0];
-    const project = await this.dataSource.transaction((m) => this.projects.create(m, user.id, name, emptyBoard([...tpl.topics])));
+    // A preset (lot 4) gives the starting topics and the writing settings.
+    const preset = presetOf(typeof template === 'string' ? template : undefined);
+    const board = emptyBoard(preset.topics, defaultWriting(preset.id));
+    const project = await this.dataSource.transaction((m) => this.projects.create(m, user.id, name, board));
     return { project: { id: project.id, title: project.title }, warnings: [] };
   }
 }

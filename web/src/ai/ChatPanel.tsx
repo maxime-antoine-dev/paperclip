@@ -17,12 +17,19 @@ const STOPS: Record<string, string> = {
   running: 'This answer did not finish.',
 };
 
+/** The longest question, as the API takes it. */
+const MESSAGE_CHARS = 8000;
+
 /**
  * The chat in a project (lot 3): ask your AI about the board. It reads the board and your
  * library, and proposes changes as cards you accept or reject. Each person has their own
  * chat; what they accept shows in the board's history as made by the AI.
  */
-export function ChatPanel({ projectId, canEdit, hidden, onClose }: { projectId: string; canEdit: boolean; hidden: boolean; onClose: () => void }) {
+export function ChatPanel({ projectId, canEdit, hidden, onClose, draft }: {
+  projectId: string; canEdit: boolean; hidden: boolean; onClose: () => void;
+  /** A message put in the box, ready to send or change (a prompt from redact mode); `n` tells two apart. */
+  draft?: { text: string; n: number } | null;
+}) {
   const toast = useToast();
   const settings = useAiSettings();
   const connected = (settings.data?.connections ?? []).some((c) => c.usable);
@@ -36,6 +43,13 @@ export function ChatPanel({ projectId, canEdit, hidden, onClose }: { projectId: 
   const liveRef = useRef<Live | null>(null);
   const show = (next: Live | null) => { liveRef.current = next; setLive(next); };
   const end = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (!draft) return;
+    setText(draft.text.slice(0, MESSAGE_CHARS));
+    requestAnimationFrame(() => box.current?.focus());
+  }, [draft?.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => () => abort.current?.abort(), []);
   useEffect(() => {
@@ -166,7 +180,7 @@ export function ChatPanel({ projectId, canEdit, hidden, onClose }: { projectId: 
             <div ref={end} />
           </div>
           <form className="chat__ask" onSubmit={ask}>
-            <textarea rows={2} value={text} placeholder="Ask about this board" aria-label="Your question" maxLength={8000}
+            <textarea ref={box} rows={2} value={text} placeholder="Ask about this board" aria-label="Your question" maxLength={MESSAGE_CHARS}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }} />
             {live

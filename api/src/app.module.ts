@@ -18,6 +18,7 @@ import { ProjectsModule } from './projects/projects.module';
 import { SharingModule } from './sharing/sharing.module';
 import { SourcesModule } from './sources/sources.module';
 import { UploadsModule } from './uploads/uploads.module';
+import { WritingModule } from './writing/writing.module';
 
 installTransactionSerializer();
 
@@ -45,6 +46,7 @@ export class AppModule {
         UploadsModule,
         SourcesModule,
         ExchangeModule,
+        WritingModule,
       ],
     };
   }

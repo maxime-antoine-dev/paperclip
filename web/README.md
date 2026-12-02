@@ -15,11 +15,12 @@ board has its own sync engine. The board's rules come from [core](../core/README
 | [`board/`](src/board) | The board, the capsule panel, the share dialog, the trash. |
 | [`library/`](src/library) | The source library's pieces (lot 2): the source form and panel, the add-source dialog, the source picker of the capsule form, the import dialog with its preview, and `documents.ts`, which turns files and links brought to a board into sources and capsules. |
 | [`charts/`](src/charts) | Charts (lot 8): the graph maker and its steps editor, the chart in the capsule panel (`ChartView`), the small picture on a card (`ChartThumb`), ECharts loaded on demand (`echarts.ts`), the chart theme read from the tokens, and `dataset.ts`, which fetches a source's document and reads it. |
+| [`write/`](src/write) | Redact mode (lot 4): the piece beside its outline (`WriteView`), one block per capsule with its text editor and suggestions (`Block`), moving blocks (`moves.ts`), the prompts and writing settings dialogs, the exports (`export.ts`) and the print view (`PrintPiece`), and `Markdown.tsx`, which renders core's Markdown tree. |
 | [`ai/`](src/ai) | AI (lot 3): the chat panel of a board, the AI cards of the settings page (connections, connected apps), and **Fill in with AI** / **Fix with AI** in the source form. |
 | [`components/`](src/components) | Small building blocks (`ui.tsx`), the header, the kind and status icons. |
 | [`lib/`](src/lib) | The sync engine (`sync.ts`), the session (`session.tsx`), device storage that never throws (`storage.ts`), the service worker and install prompt, the theme, date and size formatting. |
-| [`server/`](src/server) | The typed API client (`client.ts`), the query client and its keys (`query-client.ts`), the generated `schema.d.ts`, and shared queries and calls: `projects.ts` (the project list, a board for a dialog) `library.ts` (your library, a project's sources, and every change to a source) and `ai.ts` (AI connections, the chat and its stream, connected apps, chart help). |
-| [`styles/`](src/styles) | `tokens.css`, then `base`, `ui`, `app`, `board`, `library`, `ai` and `charts`. |
+| [`server/`](src/server) | The typed API client (`client.ts`), the query client and its keys (`query-client.ts`), the generated `schema.d.ts`, and shared queries and calls: `projects.ts` (the project list, a board for a dialog) `library.ts` (your library, a project's sources, and every change to a source) and `ai.ts` (AI connections, the chat and its stream, connected apps, chart help) and `writing.ts` (prompts, and drafts and checks of the piece). |
+| [`styles/`](src/styles) | `tokens.css`, then `base`, `ui`, `app`, `board`, `library`, `ai`, `charts` and `write`. |
 | [`public/`](src/public) | Icons, served at the site root. |
 
 The API client lives in `server/`, not `api/`. Vite serves `src/` at the site root, so a
@@ -142,6 +143,47 @@ settings and serves the file.
   until you use it or go back. Saving dispatches `updateCapsule` with the chart, and the
   data as the capsule's source.
 
+## Redact mode
+
+**Write**, beside **Board** in a project's toolbar (`?view=write`, so a link opens it),
+shows the board as the piece it becomes: each topic but Unsorted a section, each capsule a
+block, in board order, as core's `assemblePiece` lays them out. It is the same board: no
+second copy of the text exists.
+
+- **Typing** edits the capsule's `text` (Markdown, 20,000 characters): saved 900 ms after
+  typing stops and when the block is left, as an `updateCapsule`. Only typing saves, so a
+  block clicked into and left again never writes back over a newer text from someone else.
+  The board's copy replaces the one shown whenever nothing typed is waiting, except in the
+  block being typed in, so a change from another device never moves the cursor; the last
+  whole text saved wins. Text saved on a capsule marks it
+  *Written*, once. **Split** cuts a block at the cursor into a new capsule with the same
+  kind, status, section and source.
+- **Moving**: drag a block by its handle (or a line of the outline), or **Move up** and
+  **Move down**, across sections too. Each is a `moveCapsule`.
+- **Figures**: a capsule's chart (`CitedChart`) or uploaded picture shows before its text,
+  with the source as its caption.
+- **Citations** follow the project's style: a numbered note (notes), (Arendt 1958, p. 12)
+  (author and year) or [1, p. 12] (numbered), after the block's last words, and only once
+  it has words. The notes and references show at the end of the piece.
+- **Your AI** (editors with a connection): prompts on a block, a section, or the whole
+  piece, which runs section by section with a progress line and **Stop**. Text and checks
+  come back as suggestions under their blocks (**Accept**, **Accept and edit**, **Reject**,
+  or all at once); nothing changes until one is accepted. A chat prompt (**Outline**) opens
+  the chat with the message ready to send. **Prompts** lists the built-in ones and yours,
+  where you write one with its variables, where it runs and its kind of answer, and share
+  it with the project. **Settings** sets the preset, the citation style, the style and the
+  target length (`updateWriting`).
+- **Exports** are built in the browser ([`export.ts`](src/write/export.ts)), with only the
+  blocks that have text or a figure, in the formats the preset offers:
+  **Word** (`docx`, loaded on demand) with real footnotes, pictures, lists and quotes;
+  **Markdown** with `[^n]` notes, as a `.zip` with a `figures/` folder when there are
+  figures (each chart's picture and the table it draws, as CSV); **PDF** through the print view (`PrintPiece`), which the browser prints in the
+  light theme, notes at the end. Charts are drawn again in the light theme as PNG; uploaded
+  pictures are fetched (WebP and AVIF redrawn as PNG for Word); a picture on another site
+  is linked, not embedded. A preset's export mode adds numbered sections, a list of
+  references, an annex of sources (investigation) or a script with timings, quotes to read
+  out and show notes (podcast).
+
 ## The board's sync engine
 
 `ProjectSync` ([`src/lib/sync.ts`](src/lib/sync.ts)), one per open project:
@@ -173,6 +215,12 @@ Components and the other stylesheets use the tokens, never raw colours, so a des
 can swap the tokens.
 
 ## Lot notes
+
+- Lot 4 added redact mode: the `write/` folder, **Board** / **Write** in the toolbar,
+  `Menu`'s `text` and `disabled`, the chat's `draft`, `loadDocumentBytes` and
+  `lightChartTheme` for exports, and the `--font-serif` and `--measure` tokens. Capsules
+  saved before lot 4 have no `text`, and boards no `writing` (they read as the blank preset
+  with notes).
 
 - Lot 8 added charts: the `charts/` folder, the chart section and **Make a chart** in the
   capsule panel, the picture on a card, the `--chart-*` tokens, and `Dialog`'s `full` size.

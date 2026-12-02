@@ -8,15 +8,15 @@ import type { Op } from '@paperclip/core/ops';
 import { client, unwrap, formBody, errorText } from '../server/client.ts';
 import { imageUrl } from '../lib/sync.ts';
 import { when } from '../lib/format.ts';
-import { Button, Field, IconButton, KindBadge, Spinner, StatusSwatch, useToast } from '../components/ui.tsx';
+import { Button, Field, IconButton, KindBadge, StatusSwatch, useToast } from '../components/ui.tsx';
 import type { LibrarySource } from '@paperclip/core/sources';
 import { documentUrl, type AnySource } from '../server/library.ts';
 import { DocumentLink, SourceKindTag, SourceLine, isImageFile } from '../library/SourceBits.tsx';
 import { SourcePicker } from '../library/SourcePicker.tsx';
 import type { Chart } from '@paperclip/core/charts';
-import { ChartFigure, sourceCaption, sourceLabel } from '../charts/ChartView.tsx';
+import { CitedChart } from '../charts/CitedChart.tsx';
 import { GraphMaker } from '../charts/GraphMaker.tsx';
-import { isDataSource, useDocumentBytes, usePrepared, type Via } from '../charts/dataset.ts';
+import { isDataSource, type Via } from '../charts/dataset.ts';
 
 export type PanelState = null | { mode: 'view' | 'edit'; id: string } | { mode: 'add'; topic: string };
 
@@ -350,24 +350,10 @@ function pick(c: Capsule): CapsuleFields {
 
 /** A capsule's chart, drawn from the source it cites. */
 function CapsuleChart({ chart, source, via, canEdit, onEdit }: { chart: Chart; source: AnySource | undefined; via: Via; canEdit: boolean; onEdit: () => void }) {
-  const bytes = useDocumentBytes(isDataSource(source) ? source : null, via);
-  const prepared = usePrepared(bytes.data, source?.file, chart.read, chart.steps);
-  let body;
-  if (!source) body = <p className="panel__meta">Its data is a source that was deleted, or that is still loading.</p>;
-  else if (!isDataSource(source)) body = <p className="panel__meta">It reads the source the capsule cites, which is not a table.{canEdit ? ' Edit the chart to pick its data.' : ''}</p>;
-  else if (bytes.isError) body = <p className="form-error" role="alert">{errorText(bytes.error)}</p>;
-  else if (!prepared) body = <p className="panel__meta"><Spinner label="Loading the data" /></p>;
-  else if (!prepared.ok) body = <p className="form-error" role="alert">{prepared.error}</p>;
-  else {
-    body = (
-      <ChartFigure chart={chart} table={prepared.table} caption={sourceCaption(chart, sourceLabel(source))}
-        notes={prepared.problems.map((p) => `Step ${p.step + 1} was skipped: ${p.message}`)} />
-    );
-  }
   return (
     <section>
       <h3>Chart</h3>
-      {body}
+      <CitedChart chart={chart} source={source} via={via} canEdit={canEdit} />
       {canEdit && <div className="row"><Button size="sm" onClick={onEdit}>Edit the chart</Button></div>}
     </section>
   );

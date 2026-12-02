@@ -37,6 +37,9 @@ export const keys = {
   chat: (projectId: string) => ['chat', projectId] as const,
   /** The document of a source, as bytes, for a chart (lot 8). Keyed by its version. */
   dataset: (sourceId: string, version: string) => ['dataset', sourceId, version] as const,
+  /** Writing prompts (lot 4): yours, and those shared with a project. */
+  prompts: (projectId: string) => ['prompts', projectId] as const,
+  promptsAll: ['prompts'] as const,
   /** The AI apps connected to your account over MCP. */
   apps: ['apps'] as const,
 };

@@ -47,6 +47,21 @@ export function chartTheme(): ChartTheme {
   return current;
 }
 
+/**
+ * The light theme, whatever the screen shows: exports and prints are read on paper. The
+ * attribute is set and restored in the same task, so nothing is painted in between.
+ */
+export function lightChartTheme(): ChartTheme {
+  const root = document.documentElement;
+  const before = root.getAttribute('data-theme');
+  root.setAttribute('data-theme', 'light');
+  try {
+    return read();
+  } finally {
+    if (before == null) root.removeAttribute('data-theme'); else root.setAttribute('data-theme', before);
+  }
+}
+
 export function useChartTheme(): ChartTheme {
   return useSyncExternalStore(subscribe, chartTheme);
 }

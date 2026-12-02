@@ -1,5 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
-import { MAX_STEPS, ProviderError, type AiProvider, type ChatResult, type ChatRun } from './provider';
+import { MAX_STEPS, ProviderError, type AiProvider, type ChatResult, type ChatRun, type JsonRequest } from './provider';
 
 /**
  * Models that take Anthropic's server-side fallback: a request one of them declines is run
@@ -111,10 +111,10 @@ export class AnthropicProvider implements AiProvider {
     return { text: parts.join('\n\n'), stop: 'steps', usage };
   }
 
-  async json(req: { system: string; prompt: string; signal: AbortSignal }): Promise<string> {
+  async json(req: JsonRequest): Promise<string> {
     try {
       const message = await this.client.beta.messages.create(
-        { model: this.model, max_tokens: 4000, system: req.system, messages: [{ role: 'user', content: req.prompt }], ...this.fallback() },
+        { model: this.model, max_tokens: req.maxTokens ?? 4000, system: req.system, messages: [{ role: 'user', content: req.prompt }], ...this.fallback() },
         { signal: req.signal },
       );
       if (message.stop_reason === 'refusal') throw new ProviderError('AI_BAD_REQUEST', 'The AI declined to answer this one.');
