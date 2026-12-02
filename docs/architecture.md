@@ -27,8 +27,8 @@ stripping does not run). The web app is built by Vite.
 ### Modules, commands and queries
 
 Each domain module lives in `api/src/<module>/`: `projects`, `board`, `sharing`,
-`uploads`, `sources`, `exchange`, `accounts`, `auth`, `health`, plus `live-events` and
-`mail`, which other modules use. Writes are **commands** and reads are **queries**
+`uploads`, `sources`, `exchange`, `accounts`, `ai`, `mcp`, `auth`, `health`, plus
+`live-events` and `mail`, which other modules use. Writes are **commands** and reads are **queries**
 ([`@nestjs/cqrs`](https://docs.nestjs.com/recipes/cqrs)), one folder per use case:
 
 ```
@@ -220,6 +220,27 @@ migrated by its own migrator.
 - Deleting an account first removes the files of the projects it owns and its library's
   documents (`RemoveAccountFilesCommand`). The rows go through the database cascade.
 
+## AI
+
+Lot 3 brings AI in two ways, both on the person's own account, never the operator's
+([ai](../api/src/ai/README.md), [mcp](../api/src/mcp/README.md)):
+
+- **AI inside paperclip** runs on keys people add in Settings (sealed with a key derived
+  from `AUTH_SECRET`), or on an Ollama the operator offers with `OLLAMA_URL`. The chat
+  sends the board as an outline (`boardOutline` in `core/src/ai.ts`, cut to a budget) and
+  streams the answer as Server-Sent Events. The AI can read capsules and search the
+  library through tools, and suggest changes as operations, which are checked like any
+  other and stored as a proposal. Applying one goes through `ApplyOpsCommand`, so the
+  board, its history and live sync treat it as any edit, credited to the AI.
+- **paperclip inside an AI app**: `/api/mcp` is an MCP server. Better Auth's `mcp()`
+  plugin is the OAuth 2.1 server the app signs in with (dynamic registration, client
+  metadata documents, consent on `/consent`); its tokens are JWTs bound to `/api/mcp`.
+  The tools dispatch the same queries and commands as the chat, and an app's changes
+  apply at once, credited to the app.
+
+An AI's actor is `{ kind: 'ai' }`, named after the model or the app. The person who
+accepted, or whose token it is, stays the op's `user_id`.
+
 ## Security
 
 - **Same-origin writes**: every mutating `/api` request with an `Origin` header other than
@@ -235,7 +256,15 @@ migrated by its own migrator.
   limited to 40 per hour per user, in memory. The client address is the socket address,
   or `X-Forwarded-For` when `TRUST_PROXY=true`.
 - **Secrets**: `AUTH_SECRET`, or a random secret generated once into `DATA_DIR/secret`
-  with mode 0600.
+  with mode 0600. AI keys are sealed with AES-256-GCM under a key derived from it, bound
+  to their row, and never sent back.
+- **Outbound requests**: the API calls AI providers only at their own addresses (or the
+  operator's `*_BASE_URL`), and Ollama only at `OLLAMA_URL`. A client metadata document
+  for an AI app is fetched only from a public address.
+- **AI apps**: their servers call `/api/mcp` and the OAuth token route with a bearer token
+  or a code, never a cookie, and send no `Origin`, so the same-origin rule lets them
+  through. A request from another site's page is still refused: browser-based MCP clients
+  would need CORS (a follow-up).
 
 ## Running and deploying
 
@@ -246,7 +275,8 @@ migrated by its own migrator.
   `api/Dockerfile` builds `core` and the API, and starts by migrating. `web/Dockerfile`
   builds the app and serves it with nginx
   ([web/nginx.conf.template](../web/nginx.conf.template)), which forwards `/api` to the
-  API with buffering off for the live events. Only `web` is published. Data lives in the
+  API with buffering off for the live events and the chat, and forwards `/.well-known` for
+  the MCP connector's discovery. Only `web` is published. Data lives in the
   `paperclip-data` volume.
 
 ## Limits of this design
@@ -254,7 +284,8 @@ migrated by its own migrator.
 These are deliberate. Each lifts when the need is real.
 
 - **One API process.** Live events go through an in-memory emitter
-  (`LiveEventsService`), and the invitation rate limit is in memory too. Running two
+  (`LiveEventsService`), and the invitation rate limit and the one-answer-at-a-time AI
+  lock are in memory too. Running two
   instances needs a shared bus (Redis or Postgres `LISTEN`/`NOTIFY`) and a shared limiter.
 - **SQLite.** In WAL mode it takes far more traffic than a writing tool sees. Postgres
   becomes worth it with several instances or managed backups (lot 7).

@@ -1,0 +1,70 @@
+# mcp
+
+paperclip as an MCP server (lot 3): an AI app (Claude, ChatGPT, anything that takes MCP
+connectors) signs in to someone's account and works on their boards and library as them.
+The OAuth server is Better Auth's `mcp()` plugin ([`auth.ts`](../auth/auth.ts)); this module
+serves `/api/mcp`, its tools, and the list of connected apps.
+
+## Routes
+
+| Method | Path | Who | Dispatches |
+|---|---|---|---|
+| `POST` | `/api/mcp` | an app's bearer token | the tools below ([`mcp.route.ts`](mcp.route.ts), outside Nest, like `/api/auth`) |
+| `GET` | `/api/apps` | signed in | `ListAppsQuery` |
+| `DELETE` | `/api/apps/:clientId` | signed in | `DisconnectAppCommand` |
+
+The discovery and OAuth routes are listed in [docs/API.md](../../../docs/API.md#the-mcp-connector-lot-3).
+
+## Tools
+
+Built per request for the person and the app the token names
+([`mcp-server.service.ts`](mcp-server.service.ts)); each dispatches a query or command.
+
+| Tool | Dispatches | What it does |
+|---|---|---|
+| `list_projects` | `ListProjectsQuery` | The projects the person can open, with their role. |
+| `read_board` | `ReadBoardQuery` | A board's outline, or some capsules in full. Members only. |
+| `search_library` | `SearchLibraryQuery` | The person's sources whose fields hold every word. |
+| `change_board` | `ChangeBoardCommand` | Applies changes at once, checked as a chat proposal is. Editors only. |
+| `add_source` | `AddSourceCommand` (with reuse) | Adds a source, or finds the one already there. |
+| `create_project` | `CreateProjectCommand` | A new project, blank or from a template. |
+
+## Commands and queries
+
+- `GetAppUserQuery`: the person and app a token speaks for, or null when the app was
+  disconnected or the account deleted. Every request runs it.
+- `ChangeBoardCommand`, `ReadBoardQuery`, `SearchLibraryQuery`: the tools above, on
+  [ai](../ai/README.md)'s `AiBoardService`.
+- `ListAppsQuery`: the apps a person connected, and the address to give a new one.
+- `DisconnectAppCommand`: removes the app's consent and its tokens, in one transaction.
+
+## Tables
+
+None of its own. Better Auth's `mcp()`, `jwt()` and `cimd()` plugins add `oauthClient`,
+`oauthConsent`, `oauthAccessToken`, `oauthRefreshToken`, `oauthResource`,
+`oauthClientResource`, `oauthClientAssertion` and `jwks`; `npm run db:migrate` creates them
+whether MCP is on or off. This module reads and deletes rows of `oauthConsent`,
+`oauthClient`, `oauthAccessToken` and `oauthRefreshToken` as they are.
+
+## Rules
+
+- **On only where OAuth can work**: `APP_URL` on HTTPS, or `localhost` while developing,
+  and `MCP` not `off` (`config.mcpUrl`). Off, neither `/api/mcp` nor `/.well-known` exists.
+- **A token is for this server only.** Access tokens are JWTs signed with keys kept in
+  `jwks`, bound to `<APP_URL>/api/mcp` (RFC 8707), valid one hour; refresh tokens 30 days.
+  Only the authorization code and refresh grants exist: every token stands for a person.
+- **Disconnecting takes effect at once.** Each request checks that the person still has
+  the app connected; `DisconnectAppCommand` also deletes its refresh tokens.
+- **Anyone may register an app** (dynamic registration, or a client metadata document
+  fetched only from public addresses), but no app gets a token without the person's
+  consent, given signed in on `/consent`, which names the app and where it sends them back.
+- **The app is credited.** Its changes go in the board's history as
+  `appActor(clientId, name)`, with the person as `op_log.user_id`.
+- **The app asks its person, not paperclip.** `change_board` applies at once, unlike a chat
+  proposal: AI apps confirm a tool marked destructive with their person before calling it.
+
+## Lot notes
+
+- The whole module is lot 3. Not verified against Claude's or ChatGPT's own connectors: the
+  tests run the OAuth flow and the MCP client SDK end to end.
+- Left for later: read-only connections (scopes), browser-based MCP clients (CORS).

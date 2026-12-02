@@ -15,8 +15,11 @@ export async function migrateDatabase(config: Config): Promise<MigrationReport> 
   const authDb = openAuthDatabase(config);
   let auth: string[];
   try {
-    // Only the schema matters here: no mail is sent and no hook runs while migrating.
-    const options = authOptions(config, authDb, { send: () => Promise.resolve() }, {
+    // Only the schema matters here: no mail is sent and no hook runs while migrating. The
+    // tables of the MCP connector's OAuth are made even while it is off (no HTTPS address),
+    // so turning it on later needs no migration.
+    const schemaConfig = { ...config, mcpUrl: config.mcpUrl ?? 'https://localhost/api/mcp' };
+    const options = authOptions(schemaConfig, authDb, { send: () => Promise.resolve() }, {
       hasPendingInvite: () => Promise.resolve(false),
       beforeUserDelete: () => Promise.resolve(),
     });

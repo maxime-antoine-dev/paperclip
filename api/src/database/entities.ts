@@ -1,6 +1,9 @@
 // Every TypeORM entity and migration, listed by hand: a glob would make TypeORM load .ts
 // files itself, which works neither in the build nor in the tests.
 
+import { AiConnectionEntity } from '../ai/entities/ai-connection.entity';
+import { AiMessageEntity } from '../ai/entities/ai-message.entity';
+import { AiProposalEntity } from '../ai/entities/ai-proposal.entity';
 import { UserEntity } from '../auth/entities/user.entity';
 import { OpLogEntryEntity } from '../board/entities/op-log-entry.entity';
 import { ProjectMemberEntity } from '../projects/entities/project-member.entity';
@@ -11,10 +14,11 @@ import { ProjectSourceEntity } from '../sources/entities/project-source.entity';
 import { SourceEntity } from '../sources/entities/source.entity';
 import { UploadEntity } from '../uploads/entities/upload.entity';
 import { Baseline1796169600000 } from '../migrations/1796169600000-Baseline';
+import { AiChat1796256000000 } from '../migrations/1796256000000-AiChat';
 
 export const ENTITIES = [
   UserEntity, ProjectEntity, ProjectMemberEntity, ShareLinkEntity, ProjectInviteEntity, OpLogEntryEntity,
-  UploadEntity, SourceEntity, ProjectSourceEntity,
+  UploadEntity, SourceEntity, ProjectSourceEntity, AiConnectionEntity, AiMessageEntity, AiProposalEntity,
 ];
 
-export const MIGRATIONS = [Baseline1796169600000];
+export const MIGRATIONS = [Baseline1796169600000, AiChat1796256000000];

@@ -13,8 +13,9 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
-    // The API runs on its own port in development (npm run dev starts both).
-    proxy: { '/api': { target: 'http://localhost:8787' } },
+    // The API runs on its own port in development (npm run dev starts both). /.well-known
+    // holds the addresses AI apps read to sign in over MCP (lot 3).
+    proxy: { '/api': { target: 'http://localhost:8787' }, '/.well-known': { target: 'http://localhost:8787' } },
   },
   plugins: [
     react(),
@@ -41,7 +42,7 @@ export default defineConfig({
       workbox: {
         // The app shell works offline; the sync layer keeps its own copy of each board.
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/\.well-known\//],
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
       },
     }),

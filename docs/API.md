@@ -3,8 +3,8 @@
 Every route, with its inputs and answers, is in the OpenAPI file
 [api/openapi.json](../api/openapi.json). A running API also shows it at `/api/docs`
 (Swagger UI) and `/api/docs-json`. This page covers what the OpenAPI file does not say:
-the conventions every route follows, the error codes, the live events, and the account
-routes that Better Auth serves.
+the conventions every route follows, the error codes, the live events, the chat stream,
+the account routes that Better Auth serves, and the MCP connector.
 
 `npm run openapi:export` rewrites the OpenAPI file from the code, and then the web app's
 types from it. `npm run check` fails when either is out of date, so a route or payload
@@ -62,12 +62,20 @@ everything thrown into this shape. An unexpected error is logged on the server a
 | `NOT_FOUND` | 404 | No such route, image, document, source, invitation or link. |
 | `PROJECT_NOT_FOUND` | 404 | The project does not exist, was deleted, or you have no access to it. |
 | `ALREADY_MEMBER` | 409 | The person you invite already has access. |
+| `AI_NOT_CONNECTED` | 409 | No AI connection to use (lot 3): connect one in settings, or the one named is gone. |
+| `AI_KEY_UNREADABLE` | 409 | The connection's key cannot be opened on this server (its `AUTH_SECRET` changed), or Ollama is no longer offered. Give the key again. |
+| `AI_BUSY` | 409 | The AI is still answering your previous question in this project. |
+| `PROPOSAL_CLOSED` | 409 | The proposal was already accepted or rejected. |
 | `INVITE_CLOSED` | 410 | The invitation was accepted, revoked or has expired. |
 | `TOO_LARGE` | 413 | The body, image or document is over its limit (`MAX_UPLOAD_MB`, `MAX_DOCUMENT_MB`). |
 | `BOARD_FULL` | 413 | The board reached its size limit (5 MB). |
 | `UNSUPPORTED_FILE` | 415 | Not an image type the board accepts (PNG, JPEG, GIF, WebP, AVIF; never SVG). |
+| `AI_KEY_REFUSED` | 422 | The AI provider refused the API key (when connecting it, or later). |
 | `RATE_LIMITED` | 429 | Too many invitations sent in the last hour (40 per person). |
+| `AI_RATE_LIMITED` | 429 | The AI provider says the key is over its rate or spending limit. |
 | `SERVER_ERROR` | 500 | Something unexpected went wrong. |
+| `AI_BAD_REQUEST` | 502 | The AI provider refused the request (a model the key cannot use, an answer it declined). |
+| `AI_UNAVAILABLE` | 502 | The AI provider could not be reached, answered with an error, or did not answer in time. |
 
 Better Auth's own routes (below) answer with Better Auth's error shape,
 `{ "message": "...", "code": "..." }`, not this one.
@@ -86,6 +94,25 @@ is JSON:
 | `sources` | `{ "type": "sources" }` | A source the project cites was edited or deleted (lot 2). |
 | `deleted` | `{ "type": "deleted" }` | The project was deleted. |
 | `ping` | empty | Every 25 seconds, to keep proxies from closing the stream. |
+
+## The chat stream (lot 3)
+
+`POST /api/projects/:id/chat` with `{ "text": "..." }` asks your AI about a project. Errors
+found before the answer starts (`AI_NOT_CONNECTED`, `AI_BUSY`, no access) are ordinary JSON
+errors. Otherwise the answer is a Server-Sent Events stream, one JSON `data` per event:
+
+| Event | Data |
+|---|---|
+| `start` | `{ "type": "start", "question": <message>, "answerId": "..." }`: the question is saved. |
+| `text` | `{ "type": "text", "text": "..." }`: the next piece of the answer. |
+| `tool` | `{ "type": "tool", "label": "Reading 3 capsules…" }`: what the AI looks up. |
+| `proposal` | `{ "type": "proposal", "proposal": <proposal> }`: changes it proposes, saved as pending. |
+| `done` | `{ "type": "done", "answer": <message> }`: the answer as saved. Always last, unless the connection dropped. |
+| `error` | `{ "type": "error", "code": "AI_...", "message": "..." }`: the provider failed; `done` follows. |
+
+Closing the request stops the AI; the answer is saved with `stop: "stopped"`. A proposal is
+applied only by `POST /api/projects/:id/chat/proposals/:pid` with `{ "accept": true }`, as
+the person, credited to the AI in the board's history.
 
 ## Accounts (Better Auth)
 
@@ -107,3 +134,23 @@ through `better-auth/react`. The full list is in
 
 Sign-in attempts are rate-limited per client address. Behind a proxy, set
 `TRUST_PROXY=true` so the address comes from `X-Forwarded-For`; Docker Compose sets it.
+
+## The MCP connector (lot 3)
+
+AI apps (Claude, ChatGPT, anything that takes MCP connectors) reach paperclip at
+`<APP_URL>/api/mcp` (Streamable HTTP, the 2026-07-28 protocol and the stateless 2025 one).
+It is on when `APP_URL` is HTTPS, or `localhost` while developing, and `MCP` is not `off`.
+Better Auth is the OAuth server:
+
+| Route | What it does |
+|---|---|
+| `GET /.well-known/oauth-protected-resource/api/mcp` | Where an app learns which server signs it in (RFC 9728). `/api/mcp` answers 401 with this address in `WWW-Authenticate`. |
+| `GET /.well-known/oauth-authorization-server/api/auth` | The OAuth server's addresses (RFC 8414); also `/api/auth/.well-known/openid-configuration`. |
+| `POST /api/auth/oauth2/register` | An app registers itself (RFC 7591, no account needed). Apps may also name themselves by a client metadata document. |
+| `GET /api/auth/oauth2/authorize` | Sends the person to `/signin`, then `/consent`, then back to the app with a code. PKCE is required. |
+| `POST /api/auth/oauth2/consent` | The consent page's answer. |
+| `POST /api/auth/oauth2/token` | Code or refresh token for an access token: a JWT bound to `/api/mcp`, valid one hour. |
+
+Each MCP request is checked for the token (signature, issuer, audience, expiry) and for the
+person still having the app connected: `DELETE /api/apps/:clientId` cuts an app off at once,
+and removes its refresh tokens. The tools are described in `api/src/mcp/README.md`.

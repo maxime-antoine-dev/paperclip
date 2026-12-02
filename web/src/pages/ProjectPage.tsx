@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { ArrowLeft, Check, CloudOff, Download, FilePlus, FolderInput, ListFilter, LogOut, MessageSquareQuote, MoreHorizontal, Plus, Search, Share2, Trash2 } from 'lucide-react';
+import { ArrowLeft, Check, CloudOff, Download, FilePlus, FolderInput, ListFilter, LogOut, MessageSquareQuote, MoreHorizontal, Plus, Search, Share2, Sparkles, Trash2 } from 'lucide-react';
 import { AppHeader } from '../components/AppHeader.tsx';
 import { Button, Dialog, Menu, MenuItem, Spinner, KindBadge, StatusSwatch, useToast } from '../components/ui.tsx';
 import { useSession } from '../lib/session.tsx';
@@ -12,6 +12,7 @@ import { useLibrary, useProjectSources, type AnySource } from '../server/library
 import { plural, when } from '../lib/format.ts';
 import { addToBoard, carriesItems, documentProblem, droppedItems, watchPageDrags, type Brought } from '../library/documents.ts';
 import { ImportDialog } from '../library/ImportDialog.tsx';
+import { ChatPanel } from '../ai/ChatPanel.tsx';
 import { BoardView } from '../board/Board.tsx';
 import { CapsulePanel, type PanelState } from '../board/CapsulePanel.tsx';
 import { ShareDialog } from '../board/ShareDialog.tsx';
@@ -66,6 +67,8 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
   const sync = useMemo(() => new ProjectSync(projectId, { share, actor }), [projectId, share, me?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const snap = useSyncExternalStore(sync.subscribe, sync.getSnapshot);
   const [panel, setPanel] = useState<PanelState>(null);
+  // The chat stays mounted once opened, so an answer keeps streaming while a capsule is open.
+  const [chat, setChat] = useState<'closed' | 'open' | 'hidden'>('closed');
   const [filters, setFilters] = useState<Filters>({ kinds: new Set(), statuses: new Set(), marks: new Set(), q: '' });
   const [showFilters, setShowFilters] = useState(false);
   const [dialog, setDialog] = useState<null | 'share' | 'trash' | 'delete' | 'import'>(null);
@@ -248,6 +251,12 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
           {(activeFilters > 0 || filters.q) && <span className="muted hide-sm">{shown} of {board.capsules.length}</span>}
           {bringing && <span className="sync"><Spinner label="Adding documents" /> Adding {Math.min(bringing.done + 1, bringing.total)} of {bringing.total}…</span>}
           <div className="grow" />
+          {me && !share && (
+            <Button onClick={() => { setPanel(null); setChat((c) => (c === 'open' ? 'hidden' : 'open')); }} aria-pressed={chat === 'open'}
+              className={chat === 'open' ? 'is-active' : ''} title="Ask your AI about this board">
+              <Sparkles size={16} /> <span className="hide-sm">Ask AI</span>
+            </Button>
+          )}
           {canBring && (
             <Button onClick={() => pickDocuments(INBOX)} disabled={Boolean(bringing)} title="Add files as sources, each with a capsule">
               <FilePlus size={16} /> <span className="hide-sm">Add documents</span>
@@ -326,6 +335,9 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
         <button type="button" className="fab show-sm" aria-label="New capsule" onClick={() => setPanel({ mode: 'add', topic: 'inbox' })}><Plus size={24} /></button>
       )}
 
+      {chat !== 'closed' && me && !share && (
+        <ChatPanel projectId={projectId} canEdit={canEdit} hidden={chat === 'hidden' || panel !== null} onClose={() => setChat('hidden')} />
+      )}
       <CapsulePanel state={panel} setState={setPanel} board={board} projectId={projectId} share={share} canEdit={canEdit} dispatch={dispatch}
         sources={sources} library={library.data ?? []} signedIn={Boolean(me)} />
       {canBring && !share && (

@@ -4,7 +4,7 @@
 |---|---|---|
 | 1 | Foundation: accounts, projects, board, live sync, offline, PWA, sharing, import and export, Docker | **Done**, not yet deployed anywhere |
 | 2 | Sources and documents: drag and drop, source library sorted by kind, import from past AI conversations with a preview, JSON export and import of sources | **Done**, not yet deployed anywhere |
-| 3 | AI: own keys, Ollama, Sign in with ChatGPT, MCP connector, project chat, source formatting | Proposed |
+| 3 | AI: own keys, Ollama, Sign in with ChatGPT, MCP connector, project chat, source formatting | **Done**, not yet deployed anywhere; Sign in with ChatGPT left out (see follow-ups) |
 | 4 | Writing: redact mode (capsules and running text kept in step), a redacted text per capsule, section and full drafts, built-in and custom prompts, presets with their own export modes | Proposed |
 | 5 | Working together: friends and their source libraries, comments, presence, activity, ownership transfer | Proposed |
 | 6 | Everyday comfort: undo, views, tags, languages | Proposed |
@@ -13,10 +13,111 @@
 | 9 | Publishing online: a public link to a finished piece, with interactive charts, as a snapshot you republish, safe to show strangers | Proposed |
 | 10 | An API and a web app, on CQRS: a NestJS API with commands and queries, TypeORM on SQLite, OpenAPI, and the React app typed from it; a refactor with no change for users | **Done**, not yet deployed anywhere |
 
-Next: lot 3, then lot 8, lot 4 and lot 9. Decisions so far are listed
+Now: lot 8. Then lot 4 and lot 9. Decisions so far are listed
 in [docs/brainstorm.md](docs/brainstorm.md#decided).
 
 The scope of each proposed lot is in [docs/brainstorm.md](docs/brainstorm.md).
+
+## Lot 3: the boundary
+
+Fixed before any code was written. Scope that shows up during the lot goes on the
+follow-up list below, not into the diff.
+
+**In:**
+
+- **AI connections, per account, on the person's own access.** An API key for Anthropic,
+  OpenAI or OpenRouter, checked when it is saved (by listing the models it can use),
+  encrypted at rest with a key derived from the server's secret, and never sent back to
+  the browser: only its last four characters. Each connection has a chosen model, and one
+  connection is the default. Removing a connection deletes its key.
+- **Ollama**, set by whoever runs the server (`OLLAMA_URL`) and offered to every account
+  on that server, with the models it has. Nobody can enter a server address of their own.
+- **Format this source**: from a pasted reference or a link in the add-source dialog, and
+  on a source's panel. The AI answers citation fields, shown as a diff to accept field by
+  field. Accepting the kind settles a kind lot 2 marked unsure.
+- **Chat in a project**: a side panel, one conversation per person and project, kept on the
+  server. The AI reads the board (topics, capsules, the sources they cite, never other
+  people's notes) and can search your library. It answers questions and proposes changes
+  as board operations, shown as a card to accept or reject. Accepted changes are applied
+  by the server and credited to the AI in the history, and the person who accepted them
+  is recorded. Answers stream. Only members chat, and only editors get proposals.
+- **Proposals are stored** (`ai_proposal`): the operations, who proposed them, and whether
+  they were accepted. Lot 8 reuses them for chart settings.
+- **paperclip as an MCP connector**: a remote MCP server at `/api/mcp`, behind OAuth 2.1 from
+  Better Auth's MCP plugin (metadata documents, PKCE, client metadata documents and
+  dynamic client registration), with a consent page. Its tools list projects, read a
+  board, search your library, add and change capsules and topics, and add sources. They
+  run the same commands and queries as the app, and changes are credited to the AI app
+  that made them. Settings lists connected apps and disconnects them.
+
+**Leaves room for:** a ChatGPT connection kind; a job queue in SQLite for long runs (a chat
+answer runs inside its request); MCP tools that later lots add (charts, lot 8).
+
+## Lot 3: what was verified
+
+- `npm run check` passes: type-check, lint, 131 tests (24 new), the production build, and
+  the OpenAPI file and web types are current.
+- **The board as an AI reads it, and changes in plain words** (`core/test/ai.test.ts`):
+  the outline keeps every capsule, the inbox and capsules whose topic is gone, cuts
+  details to its budget and says so; proposed operations read as sentences; only chat
+  models are offered; changes are credited to the AI or the app.
+- **Keys** (`api/src/ai/secret-box.service.spec.ts`): a sealed key opens for its own row
+  only, and not under another secret, tampered with or malformed.
+- **The AI routes, against fake OpenAI and Anthropic servers** (`api/test/ai.test.ts`): a
+  key is kept only once the provider accepts it, stored sealed and never sent back; the
+  server's Ollama needs no key; formatting a reference saves nothing; a chat answer
+  streams, its proposal applies only once accepted, credited to the AI, and deciding it
+  again answers `PROPOSAL_CLOSED`; a change the board cannot take goes back to the AI as a problem; a viewer can ask
+  but the AI gets no `propose_changes`; Claude is asked through the beta API on the
+  person's key, with fallbacks, streamed tool input and no thinking parameter; clearing a
+  chat keeps the board; no connection answers `AI_NOT_CONNECTED`.
+- **The MCP connector, end to end** (`api/test/mcp.test.ts`, with the MCP client SDK): an
+  app with no token is told where to sign in (RFC 9728 and 8414 documents); dynamic
+  registration, sign-in, consent, the code with PKCE and the token; the tools list, read,
+  search, add a source, create a project and change a board, credited to the app; a topic
+  named by its title; another person's project is not found; Settings lists the app, and
+  disconnecting it makes the next call 401 and the refresh token fail.
+- **In a browser** (headless Chrome against `npm run dev` with a real Ollama,
+  `qwen2.5:14b-instruct`), 15 checks pass with no console errors: the chat asks to
+  connect first; a wrong Anthropic key is refused by Anthropic's real API and says so;
+  Ollama connects and lists its models; Settings shows the MCP address; a question
+  streams an answer with a proposal, and applying it adds the capsule, credited
+  "AI (qwen2.5:14b-instruct)" in its history; the chat survives a reload; opening a capsule
+  hides the chat and closing it brings it back; clearing the chat; **Fill in with AI**
+  fills the form from a pasted reference; an AI app's sign-in shows the note on the
+  sign-in page, then the consent page, and **Allow** sends a code back to the app; Settings
+  lists the app and disconnects it.
+- **A code review of the lot**, with its findings fixed: the one-answer lock is taken
+  before anything is awaited; accepting a proposal claims it before applying, so a reject
+  at the same moment cannot leave applied changes on a card marked rejected; a Claude step
+  is retried only if none of its text was shown (it showed twice); a capsule proposed for a
+  topic that does not exist is refused (it went to the inbox while the card named the
+  topic); OpenAI's video and Responses-only models are not offered or picked by default;
+  a model change is checked against the provider; OpenAI's SDK no longer adds an admin key
+  from the server's environment; a failure before the AI starts leaves no answer marked
+  running; a card applied while its answer streams updates at once. Tests cover the
+  topic, the models and the model check. The lock fix was checked by reading the code: its
+  test sends two questions at once and gets one `AI_BUSY`, but it passes on the old code
+  too, since with SQLite the first request holds the lock before the second is read.
+- A full OAuth and MCP run by hand against the dev server: the refresh token keeps
+  working after the person signs out of the web app, and stops once the app is
+  disconnected.
+- Screenshots of the chat, the AI settings, the format diff and the consent page were
+  checked at desktop width.
+
+## Lot 3: what was not verified
+
+- **Real Claude, OpenAI and OpenRouter answers.** No valid key was used: the chat and
+  formatting ran against fake providers in the tests and a local Ollama model in the
+  browser. Only Anthropic's refusal of a wrong key was seen for real.
+- **Claude's and ChatGPT's own connector settings.** The tests run the same OAuth and MCP
+  exchange with the MCP SDK's client, on a localhost address. A real connector needs the
+  server on a public HTTPS address.
+- **Client metadata documents** (an app identified by a URL instead of registering): the
+  plugin is on, but no test fetches one.
+- **The connector through Docker's nginx** (`/.well-known` forwarding) and behind another
+  HTTPS proxy.
+- **The chat on a phone**: the panel was checked at desktop width only.
 
 ## Lot 2: the boundary
 
@@ -241,6 +342,35 @@ Known gaps. Each one is a decision, not an oversight.
   come with the next lot that touches the settings page.
 - **Two "Sign in" buttons for anonymous viewers of a shared link**, one in the header and
   one in the banner. This is cosmetic, and left for the design pass.
+
+## Follow-ups (out of lot 3)
+
+Known gaps. Each one is a decision, not an oversight.
+
+- **Sign in with ChatGPT.** OpenAI's flow for open-source apps sends people back to a
+  listener on `127.0.0.1`, on their own machine: it is built for desktop and command-line
+  apps. A web server needs OpenAI to select it as a private client, which only the owner
+  can ask for. Connections are open to a new kind, so it slots in once there is a client.
+- **The "ask AI" queue, summarising a document, suggesting structure, and a fact-check
+  pass.** They are candidates in lot 3's section, not in its row. Each is a long run over
+  many capsules, which wants the job queue and a cost estimate first.
+- **A cost estimate before a run, and turning AI off per project.** Also candidates. No
+  run in this lot is big: one chat answer, or one source.
+- **Formatting many sources at once** (every kind still unsure). One at a time first, to
+  see how good the answers are.
+- **Ollama at an address people choose.** The server would then call any address on its
+  own network on request. The operator sets it instead.
+- **Read-only connections for AI apps** (OAuth scopes per tool). An app gets the person's
+  whole access, as the web app does; AI apps already confirm destructive tools with their
+  person. Worth it once people ask for an app that may only read.
+- **Browser-based MCP clients.** `/api/mcp` and the token route answer servers, which send
+  no `Origin`; a page on another site is refused by the same-origin rule. Opening them
+  needs CORS on exactly those routes, and a client that needs it.
+- **A job queue for AI runs.** A chat answer runs inside its request, held in memory one at
+  a time per person and project, which needs one API process. The long runs above bring
+  the queue.
+- **The chat on a phone.** The panel takes the board's side; on a narrow screen it should
+  be a sheet. Left for the design pass.
 
 ## Follow-ups (out of lot 2)
 

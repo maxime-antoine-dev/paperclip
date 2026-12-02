@@ -14,7 +14,7 @@ from the product owner, the others from the first brainstorm.
 
 ## How the lots depend on each other
 
-Build order: 10 in the middle of 2, then the rest of 2 (both done), then 3, 8, 4, 9. Lots 5, 6 and 7
+Build order: 10 in the middle of 2, then the rest of 2, then 3 (all done), then 8, 4, 9. Lots 5, 6 and 7
 are not ordered yet. "Leaves room for"
 means the lot must not close the door on a later one. It does not mean building it.
 
@@ -56,51 +56,32 @@ inside exports (needs a zip format), fetching page titles for dropped links (nee
 protection against requests to internal networks; lot 3 formats sources instead), and
 changing sources offline.
 
-## Lot 3: AI
+## Lot 3: AI (done)
 
-AI is optional and always runs on the user's own access, never the operator's. The
-operator of a paperclip server pays nothing for it, and self-hosters stay in control.
+AI is optional and always runs on the person's own access, never the operator's. People
+add an Anthropic, OpenAI or OpenRouter key in Settings (checked, sealed, never shown
+again), or use the Ollama the operator offers with `OLLAMA_URL`. A chat beside each board
+reads the board and your library and proposes changes as operations you apply or reject,
+credited to the AI. **Fill in with AI** and **Fix with AI** turn a reference into citation
+fields shown as a diff. paperclip is also an MCP connector at `/api/mcp`, behind OAuth
+with a consent page, so Claude, ChatGPT and other AI apps can read boards, search the
+library, add sources, create projects and change boards as the person, credited to the
+app. How it works is in [docs/architecture.md](architecture.md#ai); what was verified is
+in [STATUS.md](../STATUS.md).
 
-### How people connect their AI
+**Sign in with Claude is not allowed**: Anthropic's terms keep Free, Pro and Max logins
+for its own apps
+([legal and compliance](https://code.claude.com/docs/en/legal-and-compliance.md)). Reports
+since February 2026 of a partial reversal for agent tools were not confirmed by
+Anthropic's own documentation, so paperclip does not depend on them. Claude subscribers
+use the connector instead.
 
-| Way | Who it suits | Status |
-|---|---|---|
-| **Own API key**: Anthropic, OpenAI, OpenRouter | Anyone, on any server | Allowed by every provider. Keys are encrypted at rest and never sent to the browser after they are saved. |
-| **Local model** through Ollama | Self-hosters, private data | Allowed. Free. Quality depends on the model. |
-| **Sign in with ChatGPT** | ChatGPT Plus and Pro subscribers | OpenAI offers an OAuth flow that lets eligible Plus and Pro users spend their ChatGPT plan inside participating apps, with a separate registration path for open-source apps and per-app weekly caps. A hosted service needs OpenAI's approval. Verify the current terms before building. |
-| **paperclip as a connector (MCP)** | Claude and ChatGPT subscribers | paperclip exposes a remote MCP server with OAuth. People add it in Claude or ChatGPT and work on their boards from there, on their own subscription. Allowed on both sides. In ChatGPT it goes through developer mode. OpenAI's docs and help centre disagree on whether Plus accounts get developer mode, so check that before promising it. |
-| **Sign in with Claude** | n/a | **Not allowed.** Anthropic's terms say Free, Pro and Max logins are for Anthropic's own apps, and developers may not offer Claude.ai login in their apps or route requests through those plans. |
-
-Coverage since February 2026 reports a partial reversal for agent tools, with conditions.
-It has not been checked against Anthropic's own documentation, which still states the
-rule above. paperclip should not depend on it.
-
-Sources:
-[Claude Code legal and compliance](https://code.claude.com/docs/en/legal-and-compliance.md) ·
-[The Register, 2026-02-20](https://www.theregister.com/2026/02/20/anthropic_clarifies_ban_third_party_claude_access) ·
-[VentureBeat on the reversal](https://venturebeat.com/ai/anthropic-reinstates-openclaw-and-third-party-agent-usage-on-claude-subscriptions-with-a-catch/) ·
-[Sign in with ChatGPT quickstart](https://developers.openai.com/siwc/quickstart) ·
-[Sign in with ChatGPT for open-source apps](https://developers.openai.com/siwc/token-sharing-open-source/sign-in) ·
-[WorkOS on the plan usage scope](https://workos.com/blog/sign-in-with-chatgpt-plan-usage-scope) ·
-[ChatGPT developer mode](https://developers.openai.com/api/docs/guides/developer-mode.md) ·
-[OpenAI help: developer mode and MCP connectors](https://help.openai.com/en/articles/12584461-developer-mode-apps-and-full-mcp-connectors-in-chatgpt)
-
-### What the AI does
-
-- **Chat inside the project (you)**: a side panel that knows the board, its topics,
-  capsules and sources. It answers questions ("what do I have on X?", "what is missing
-  for the conclusion?") and proposes changes as operations that you accept or reject.
-  Accepted changes appear in history as made by the AI.
-- **Format this source (you)**: one button that turns a pasted reference or a bare URL
-  into clean citation fields, shown as a diff to accept.
-- **The "ask AI" queue**: capsules already carry an AI request field from the original
-  board. Run the queue: check a fact, find the original source of a quote, tighten a
-  summary. Each result comes back as a suggestion on the capsule.
-- **Summarise a document** dropped in lot 2, and pull out quote capsules with page numbers.
-- **Suggest structure**: propose topics from the inbox, or where a capsule belongs.
-- **Fact-check pass** over the capsules marked "to check".
-- **Cost and privacy**: show what is sent and roughly what it costs before a big run. Each
-  project can turn AI off.
+Left out, with reasons (all in STATUS.md): Sign in with ChatGPT (a web server needs
+OpenAI's approval as a private client), the "ask AI" queue on capsules, summarising a
+document, suggesting structure and the fact-check pass (long runs that want a job queue
+and a cost estimate first), a cost estimate and turning AI off per project, formatting
+many sources at once, Ollama at an address people choose, read-only connections for AI
+apps, and browser-based MCP clients.
 
 ## Lot 4: Writing and drafting
 
@@ -533,6 +514,26 @@ a log, and it has one), and Postgres (lot 7, with several servers).
       no copies, even of sources with no DOI, ISBN or link.
     - **The server sends its upload limits** in `/api/config`, so the app refuses a file
       that is too large before sending it.
+  - **Lot 3, as built** (where it differs from the plan):
+    - **The connector is at `/api/mcp`**, not `/mcp`, like everything the API serves; only
+      the discovery documents under `/.well-known` needed a new proxy rule. It is on only
+      when `APP_URL` is HTTPS (or `localhost`), since OAuth needs it, and `MCP=off` turns
+      it off.
+    - **An AI app's changes apply at once**, not as proposals: AI apps ask their person
+      before a tool marked destructive, and the history credits the app by name. Chat
+      proposals stay, since paperclip is the one asking there.
+    - **Disconnecting an app deletes its tokens**, and every request checks the app is
+      still connected: Better Auth's own consent removal leaves issued tokens working.
+    - **Claude goes through Anthropic's beta messages API** with server-side fallbacks and
+      streamed tool input, and **no thinking parameter**, so every Claude model a key can
+      use works the same way.
+    - **Viewers can chat** about a board, read only: their AI is never offered
+      `propose_changes`.
+    - **A topic named by its title is read as that topic.** Smaller local models write a
+      topic's title where its id goes; the check maps an exact, unambiguous title.
+    - **Connected apps are in Settings**, beside the AI keys, not on a separate account page.
+    - **A chat answer runs inside its request**, one at a time per person and project. No
+      job queue yet: nothing in this lot runs long.
   - **A published page is a snapshot** (lot 9). Edits go online only when you press
     *Republish*, and the link never changes.
   - **One reading page, three audiences** (lots 5 and 9): friends, anyone with the link,

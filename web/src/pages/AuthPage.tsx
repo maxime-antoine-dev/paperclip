@@ -1,8 +1,9 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { Mail } from 'lucide-react';
 import { authClient, authError, useSession } from '../lib/session.tsx';
-import { Button, Field, Logo } from '../components/ui.tsx';
+import { Button, Field, Logo, Spinner } from '../components/ui.tsx';
+import { oauthRequest } from './ConsentPage.tsx';
 
 type Sent = null | { kind: 'link' | 'reset' | 'verify'; email: string };
 
@@ -18,11 +19,18 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [sent, setSent] = useState<Sent>(null);
+  // An AI app sent the person here to sign in (lot 3): once signed in, its request resumes,
+  // and every way of signing in (a link, GitHub) comes back to this same address.
+  const [oauth] = useState(() => oauthRequest(location.search));
 
-  if (status === 'signed-in') return <Navigate to={next} replace />;
+  useEffect(() => {
+    if (status === 'signed-in' && oauth) location.assign(oauth.continueUrl);
+  }, [status, oauth]);
 
-  const callbackURL = `${location.origin}${next}`;
-  const qs = new URLSearchParams({ ...(next !== '/' ? { next } : {}), ...(email ? { email } : {}) }).toString();
+  if (status === 'signed-in') return oauth ? <div className="center"><Spinner label="Continuing" /></div> : <Navigate to={next} replace />;
+
+  const callbackURL = oauth ? `${location.origin}${location.pathname}${location.search}` : `${location.origin}${next}`;
+  const qs = oauth ? location.search.slice(1) : new URLSearchParams({ ...(next !== '/' ? { next } : {}), ...(email ? { email } : {}) }).toString();
 
   async function run(fn: () => Promise<string | null>) {
     setBusy(true);
@@ -51,6 +59,7 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
         const err = authError(r);
         if (err) return err;
       }
+      if (oauth) { location.assign(oauth.continueUrl); return null; }
       await refresh();
       navigate(next, { replace: true });
       return null;
@@ -89,6 +98,7 @@ export function AuthPage({ mode }: { mode: 'signin' | 'signup' }) {
         ) : (
           <form className="form" onSubmit={submit} noValidate>
             <h1>{mode === 'signin' ? 'Sign in' : 'Create your account'}</h1>
+            {oauth && <p className="callout callout--accent">An AI app asks to connect to your paperclip account. Sign in first; you will then see what it asks for.</p>}
             {mode === 'signup' && config?.signup === 'invite-only' && (
               <p className="callout">This server creates accounts for invited people only. Use the address your invitation was sent to.</p>
             )}

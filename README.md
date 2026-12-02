@@ -9,8 +9,8 @@ phones and computers, and keeps working offline.
 paperclip is an API and a web app, with a single SQLite file. You can use the hosted
 version or run your own.
 
-> Status: **lot 1 (foundation)** and **lot 2 (sources)** are done, and **lot 10** moved
-> paperclip to an API and a web app. What is built, what is verified and what comes next
+> Status: **lot 1 (foundation)**, **lot 2 (sources)** and **lot 3 (AI)** are done, and
+> **lot 10** moved paperclip to an API and a web app. What is built, what is verified and what comes next
 > are in [STATUS.md](STATUS.md). The feature roadmap is in [docs/brainstorm.md](docs/brainstorm.md).
 
 ## What it does today
@@ -39,6 +39,17 @@ version or run your own.
   conversation, paste its answer back, and check everything in a preview before it lands
   in your library, a project or a new project. The format is published in
   [docs/import-format.md](docs/import-format.md).
+- **AI on your own key**: connect Claude, ChatGPT (an OpenAI key), OpenRouter, or the
+  server's Ollama in Settings. **Ask AI** on a board opens a chat that reads the board and
+  your library; the changes it suggests (new capsules, moves, statuses) show as a list you
+  apply or reject, credited to the AI in each capsule's history. **Fill in with AI** turns
+  a pasted reference into citation fields, and **Fix with AI** tidies a source's; you pick
+  the fields to keep. Keys are sealed on the server and never shown again.
+- **Use your boards from Claude or ChatGPT**: add paperclip as a connector (MCP) with the
+  address shown in Settings. The app signs in to your account, asks your consent, and can
+  then read your boards, search your library, add sources, create projects and change
+  boards, credited by name. Settings lists the connected apps and disconnects them. Needs
+  the server on HTTPS.
 - **Install**: a Progressive Web App. Use "Install" in the browser, or "Add to Home
   Screen" on iPhone and iPad.
 - **Export**: any project downloads as JSON, with the sources it cites, and imports back.
@@ -119,6 +130,9 @@ Every setting is optional. See [.env.example](.env.example) for details.
 | `GOOGLE_CLIENT_ID` / `_SECRET` | none | Google sign-in. Callback: `<APP_URL>/api/auth/callback/google`. |
 | `MAX_UPLOAD_MB` | `10` | Largest image upload. |
 | `MAX_DOCUMENT_MB` | `30` | Largest document in the source library. |
+| `OLLAMA_URL` | none | An Ollama server everyone on this paperclip may use (e.g. `http://localhost:11434`). Without it, Ollama is not offered. |
+| `ANTHROPIC_BASE_URL`, `OPENAI_BASE_URL`, `OPENROUTER_BASE_URL` | the providers' own | Send those providers' requests through a proxy or gateway. |
+| `MCP` | on | `off` turns off the MCP connector. It is on only when `APP_URL` is HTTPS (or `localhost`). |
 | `TRUST_PROXY` | `false` | Read the visitor's address from `X-Forwarded-For` (only behind a proxy). Docker Compose sets it, since the API sits behind the `web` container. |
 
 ## Importing an old board
@@ -180,6 +194,9 @@ These paths are written but have not been tried end to end:
 - Dragging files from the desktop or links from another browser onto a board (the drop
   itself was tested with simulated drags), and pasting the import prompts into a real
   ChatGPT or Claude conversation.
+- Chatting with Claude, ChatGPT or OpenRouter on a real key (the tests use fake providers;
+  a real Ollama model was used in the browser), and connecting paperclip from Claude's or
+  ChatGPT's own connector settings (the tests run the same OAuth and MCP exchange).
 - Running behind a separate HTTPS reverse proxy. `docker compose up` itself was run and
   used in a browser. Details are in [STATUS.md](STATUS.md).
 

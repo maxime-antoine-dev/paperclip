@@ -1,10 +1,18 @@
 // Accounts: email and password, a sign-in link by email, and GitHub or Google when their
 // keys are set. Sessions are HTTP-only cookies. Better Auth answers everything under
 // /api/auth/*, mounted in app.factory.ts, on its own connection to the database.
+//
+// It is also the OAuth server AI apps sign in through to reach the MCP connector (lot 3):
+// an app registers itself (dynamic registration, or a client metadata document), the person
+// signs in and agrees on /consent, and the app gets a token bound to the /api/mcp address.
 
 import { betterAuth, type BetterAuthOptions } from 'better-auth';
 import { magicLink } from 'better-auth/plugins/magic-link';
+import { jwt } from 'better-auth/plugins/jwt';
 import { APIError } from 'better-auth/api';
+import { cimd } from '@better-auth/cimd';
+import { fetchClientMetadataResource } from '@better-auth/cimd/node';
+import { mcp } from '@better-auth/mcp';
 import type Database from 'better-sqlite3';
 import type { Config } from '../config/config';
 import { actionMail } from '../mail/action-mail';
@@ -26,6 +34,27 @@ export function authOptions(
   const socialProviders: BetterAuthOptions['socialProviders'] = {};
   if (config.github) socialProviders.github = config.github;
   if (config.google) socialProviders.google = config.google;
+
+  // AI apps over MCP: tokens are JWTs signed with keys kept in the database, checked on
+  // /api/mcp without a round trip. Off when the app is not on HTTPS (see config.mcpUrl).
+  const mcpPlugins = config.mcpUrl
+    ? [
+        jwt({ disableSettingJwtHeader: true }),
+        mcp({
+          loginPage: '/signin',
+          consentPage: '/consent',
+          resource: config.mcpUrl,
+          // Claude and ChatGPT register themselves when someone adds the connector.
+          allowDynamicClientRegistration: true,
+          allowUnauthenticatedClientRegistration: true,
+          // Tokens always stand for a person: no app-only (client credentials) tokens.
+          grantTypes: ['authorization_code', 'refresh_token'],
+        }),
+        // Clients that name themselves by the address of a metadata document. The fetch
+        // refuses private addresses, so a client id cannot make the server call inside.
+        cimd({ fetchClientMetadataResource, metadataProfile: 'mcp-2026-07-28' }),
+      ]
+    : [];
 
   return {
     appName: 'paperclip',
@@ -56,6 +85,8 @@ export function authOptions(
       },
     },
     socialProviders,
+    // A session token for other uses is not needed: only the OAuth flow issues tokens.
+    disabledPaths: config.mcpUrl ? ['/token'] : [],
     user: {
       deleteUser: {
         enabled: true,
@@ -85,6 +116,7 @@ export function authOptions(
             ['Use this link to sign in to paperclip. It works once, for 15 minutes.'], { label: 'Sign in', url }));
         },
       }),
+      ...mcpPlugins,
     ],
   };
 }

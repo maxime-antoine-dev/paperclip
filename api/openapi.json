@@ -12,6 +12,54 @@
         ],
         "type": "object"
       },
+      "ActorDto": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "user",
+              "ai"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "AddConnectionDto": {
+        "properties": {
+          "key": {
+            "description": "The API key. Not for Ollama.",
+            "type": "string"
+          },
+          "model": {
+            "description": "The model to use; else one is suggested.",
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "anthropic",
+              "openai",
+              "openrouter",
+              "ollama"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider"
+        ],
+        "type": "object"
+      },
       "AddSourceDto": {
         "properties": {
           "file": {
@@ -45,6 +93,25 @@
         },
         "type": "object"
       },
+      "AddedConnectionDto": {
+        "properties": {
+          "connection": {
+            "$ref": "#/components/schemas/AiConnectionDto"
+          },
+          "models": {
+            "description": "The chat models the key can use.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "connection",
+          "models"
+        ],
+        "type": "object"
+      },
       "AddedSourceDto": {
         "properties": {
           "reused": {
@@ -58,6 +125,78 @@
         "required": [
           "source",
           "reused"
+        ],
+        "type": "object"
+      },
+      "AiConnectionDto": {
+        "properties": {
+          "createdAt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "isDefault": {
+            "type": "boolean"
+          },
+          "keyHint": {
+            "description": "The last four characters of the key; empty for Ollama. The key itself is never sent.",
+            "type": "string"
+          },
+          "label": {
+            "description": "The provider, in words.",
+            "type": "string"
+          },
+          "lastUsedAt": {
+            "nullable": true,
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "anthropic",
+              "openai",
+              "openrouter",
+              "ollama"
+            ],
+            "type": "string"
+          },
+          "usable": {
+            "description": "False when its key can no longer be read here, or Ollama is no longer offered.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "provider",
+          "label",
+          "model",
+          "keyHint",
+          "isDefault",
+          "usable",
+          "createdAt",
+          "lastUsedAt"
+        ],
+        "type": "object"
+      },
+      "AiSettingsDto": {
+        "properties": {
+          "connections": {
+            "items": {
+              "$ref": "#/components/schemas/AiConnectionDto"
+            },
+            "type": "array"
+          },
+          "ollama": {
+            "description": "True when this server offers its Ollama (OLLAMA_URL).",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "connections",
+          "ollama"
         ],
         "type": "object"
       },
@@ -142,6 +281,70 @@
         ],
         "type": "object"
       },
+      "ChatDto": {
+        "properties": {
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/ChatMessageDto"
+            },
+            "type": "array"
+          },
+          "proposals": {
+            "items": {
+              "$ref": "#/components/schemas/ProposalDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "messages",
+          "proposals"
+        ],
+        "type": "object"
+      },
+      "ChatMessageDto": {
+        "properties": {
+          "actor": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActorDto"
+              }
+            ],
+            "nullable": true,
+            "type": "object"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "type": "string"
+          },
+          "stop": {
+            "description": "Why an answer stopped early: refused, limit, steps, stopped, running, or \"error: ...\".",
+            "nullable": true,
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "role",
+          "text",
+          "actor",
+          "stop",
+          "createdAt"
+        ],
+        "type": "object"
+      },
       "CitingProjectDto": {
         "properties": {
           "id": {
@@ -154,6 +357,70 @@
         "required": [
           "id",
           "title"
+        ],
+        "type": "object"
+      },
+      "ConnectedAppDto": {
+        "properties": {
+          "clientId": {
+            "description": "The OAuth client id the app registered with.",
+            "type": "string"
+          },
+          "connectedAt": {
+            "type": "string"
+          },
+          "lastUsedAt": {
+            "description": "When it last got a token.",
+            "nullable": true,
+            "type": "string"
+          },
+          "name": {
+            "description": "The name the app gave itself when it registered.",
+            "type": "string"
+          },
+          "uri": {
+            "description": "The app's own address, if it gave one.",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "clientId",
+          "name",
+          "uri",
+          "connectedAt",
+          "lastUsedAt"
+        ],
+        "type": "object"
+      },
+      "ConnectedAppsDto": {
+        "properties": {
+          "apps": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectedAppDto"
+            },
+            "type": "array"
+          },
+          "mcpUrl": {
+            "description": "The address to give an AI app, or null when MCP is off on this server.",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "mcpUrl",
+          "apps"
+        ],
+        "type": "object"
+      },
+      "ConnectionResultDto": {
+        "properties": {
+          "connection": {
+            "$ref": "#/components/schemas/AiConnectionDto"
+          }
+        },
+        "required": [
+          "connection"
         ],
         "type": "object"
       },
@@ -195,6 +462,17 @@
         },
         "type": "object"
       },
+      "DecideProposalDto": {
+        "properties": {
+          "accept": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accept"
+        ],
+        "type": "object"
+      },
       "DocumentFormDto": {
         "properties": {
           "file": {
@@ -226,12 +504,20 @@
               "NOT_FOUND",
               "PROJECT_NOT_FOUND",
               "ALREADY_MEMBER",
+              "AI_NOT_CONNECTED",
+              "AI_KEY_UNREADABLE",
+              "AI_BUSY",
+              "PROPOSAL_CLOSED",
               "INVITE_CLOSED",
               "TOO_LARGE",
               "BOARD_FULL",
               "UNSUPPORTED_FILE",
+              "AI_KEY_REFUSED",
               "RATE_LIMITED",
-              "SERVER_ERROR"
+              "AI_RATE_LIMITED",
+              "SERVER_ERROR",
+              "AI_BAD_REQUEST",
+              "AI_UNAVAILABLE"
             ],
             "type": "string"
           },
@@ -243,6 +529,150 @@
         "required": [
           "error",
           "code"
+        ],
+        "type": "object"
+      },
+      "FormatSourceDto": {
+        "properties": {
+          "connectionId": {
+            "description": "The connection to use; else your default.",
+            "type": "string"
+          },
+          "sourceId": {
+            "description": "A source of your library to fix and complete.",
+            "type": "string"
+          },
+          "text": {
+            "description": "A pasted reference, or a link.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "FormattedFieldsDto": {
+        "properties": {
+          "accessed": {
+            "type": "string"
+          },
+          "authors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "check": {
+            "type": "string"
+          },
+          "doi": {
+            "type": "string"
+          },
+          "isbn": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "article",
+              "news",
+              "book",
+              "chapter",
+              "report",
+              "statistics",
+              "web",
+              "video",
+              "audio",
+              "interview",
+              "official",
+              "social",
+              "image",
+              "thesis",
+              "other"
+            ],
+            "type": "string"
+          },
+          "kindUnsure": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          },
+          "pages": {
+            "type": "string"
+          },
+          "publishedIn": {
+            "type": "string"
+          },
+          "publisher": {
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "visibility": {
+            "enum": [
+              "friends",
+              "private"
+            ],
+            "type": "string"
+          },
+          "year": {
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "kindUnsure",
+          "title",
+          "authors",
+          "year",
+          "publishedIn",
+          "publisher",
+          "doi",
+          "isbn",
+          "url",
+          "accessed",
+          "pages",
+          "tags",
+          "note",
+          "check",
+          "visibility"
+        ],
+        "type": "object"
+      },
+      "FormattedSourceDto": {
+        "properties": {
+          "fields": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FormattedFieldsDto"
+              }
+            ],
+            "description": "The fields the AI proposes. Nothing is saved."
+          },
+          "model": {
+            "type": "string"
+          },
+          "notes": {
+            "description": "What the reader of the answer noticed (an unknown kind, a year that is not one...).",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "fields",
+          "notes",
+          "model"
         ],
         "type": "object"
       },
@@ -722,6 +1152,20 @@
         ],
         "type": "object"
       },
+      "ModelsDto": {
+        "properties": {
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "models"
+        ],
+        "type": "object"
+      },
       "OkDto": {
         "properties": {
           "ok": {
@@ -1107,6 +1551,75 @@
         ],
         "type": "object"
       },
+      "ProposalDto": {
+        "properties": {
+          "actor": {
+            "$ref": "#/components/schemas/ActorDto"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "decidedAt": {
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lines": {
+            "description": "Each change in plain words.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "messageId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "problems": {
+            "description": "Changes that could not be applied when accepted.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "accepted",
+              "rejected"
+            ],
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "messageId",
+          "summary",
+          "lines",
+          "status",
+          "problems",
+          "actor",
+          "createdAt",
+          "decidedAt"
+        ],
+        "type": "object"
+      },
+      "ProposalResultDto": {
+        "properties": {
+          "proposal": {
+            "$ref": "#/components/schemas/ProposalDto"
+          }
+        },
+        "required": [
+          "proposal"
+        ],
+        "type": "object"
+      },
       "RenameProjectDto": {
         "properties": {
           "title": {
@@ -1116,6 +1629,21 @@
         },
         "required": [
           "title"
+        ],
+        "type": "object"
+      },
+      "SendChatDto": {
+        "properties": {
+          "connectionId": {
+            "description": "The connection to use; else your default.",
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
         ],
         "type": "object"
       },
@@ -1656,6 +2184,22 @@
         ],
         "type": "object"
       },
+      "UpdateConnectionDto": {
+        "properties": {
+          "isDefault": {
+            "description": "true makes it the default.",
+            "type": "boolean"
+          },
+          "key": {
+            "description": "A new key, checked before it replaces the old one.",
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "UpdateSourceDto": {
         "properties": {
           "accessed": {
@@ -1804,6 +2348,266 @@
   },
   "openapi": "3.0.0",
   "paths": {
+    "/api/ai/connections": {
+      "get": {
+        "operationId": "AiController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiSettingsDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Your AI connections, and whether this server offers Ollama",
+        "tags": [
+          "AI"
+        ]
+      },
+      "post": {
+        "operationId": "AiController_add",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddConnectionDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddedConnectionDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Connect an AI: the key is checked with the provider, then saved sealed",
+        "tags": [
+          "AI"
+        ]
+      }
+    },
+    "/api/ai/connections/{cid}": {
+      "delete": {
+        "operationId": "AiController_remove",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Remove a connection and its key",
+        "tags": [
+          "AI"
+        ]
+      },
+      "patch": {
+        "operationId": "AiController_update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateConnectionDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionResultDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Pick another model, make it the default, or replace its key",
+        "tags": [
+          "AI"
+        ]
+      }
+    },
+    "/api/ai/connections/{cid}/models": {
+      "get": {
+        "operationId": "AiController_models",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelsDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "The chat models a connection can use, asked of its provider",
+        "tags": [
+          "AI"
+        ]
+      }
+    },
+    "/api/ai/format-source": {
+      "post": {
+        "operationId": "AiController_format",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FormatSourceDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormattedSourceDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Citation fields for a pasted reference, a link, or one of your sources. Nothing is saved",
+        "tags": [
+          "AI"
+        ]
+      }
+    },
+    "/api/ai/ollama/models": {
+      "get": {
+        "operationId": "AiController_ollamaModels",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelsDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "The models of this server's Ollama, before connecting it",
+        "tags": [
+          "AI"
+        ]
+      }
+    },
+    "/api/apps": {
+      "get": {
+        "operationId": "AppsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectedAppsDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "The AI apps connected to your account, and the address to connect one",
+        "tags": [
+          "AI"
+        ]
+      }
+    },
+    "/api/apps/{clientId}": {
+      "delete": {
+        "operationId": "AppsController_disconnect",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "clientId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Disconnect an AI app: its access ends at once",
+        "tags": [
+          "AI"
+        ]
+      }
+    },
     "/api/config": {
       "get": {
         "operationId": "AuthController_config",
@@ -2135,6 +2939,147 @@
         "summary": "Rename a project (editors)",
         "tags": [
           "Projects"
+        ]
+      }
+    },
+    "/api/projects/{id}/chat": {
+      "delete": {
+        "operationId": "ChatController_clear",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Start your chat in this project over. Accepted changes stay",
+        "tags": [
+          "AI"
+        ]
+      },
+      "get": {
+        "operationId": "ChatController_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Your chat in this project, and the proposals made in it",
+        "tags": [
+          "AI"
+        ]
+      },
+      "post": {
+        "operationId": "ChatController_send",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendChatDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "A stream of events, ending with `done`."
+          }
+        },
+        "summary": "Ask a question. The answer streams as Server-Sent Events: start, text, tool, proposal, then done (or error). Errors before the stream starts are ordinary JSON errors",
+        "tags": [
+          "AI"
+        ]
+      }
+    },
+    "/api/projects/{id}/chat/proposals/{pid}": {
+      "post": {
+        "operationId": "ChatController_decide",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "pid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideProposalDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalResultDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Accept or reject a proposal. Accepted changes are credited to the AI that proposed them",
+        "tags": [
+          "AI"
         ]
       }
     },

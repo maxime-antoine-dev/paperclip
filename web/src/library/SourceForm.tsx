@@ -5,6 +5,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { SOURCE_KINDS, SOURCE_KIND_LABEL, guessKind, type SourceFields, type SourceKindId } from '@paperclip/core/sources';
 import { Button, Field } from '../components/ui.tsx';
 import { errorText } from '../server/client.ts';
+import { FormatWithAi } from '../ai/FormatWithAi.tsx';
 
 type Draft = {
   kind: SourceKindId | '';
@@ -60,14 +61,23 @@ type Props = {
   onCancel: () => void;
   /** Called on each change, for duplicate checks while typing. */
   onDraft?: (fields: Partial<SourceFields>) => void;
+  /** The saved source being edited, which the AI can then read and fix (lot 3). */
+  sourceId?: string;
 };
 
-export function SourceForm({ initial, mode, file, top, onSubmit, onCancel, onDraft }: Props) {
+export function SourceForm({ initial, mode, file, top, onSubmit, onCancel, onDraft, sourceId }: Props) {
   const [d, setD] = useState<Draft>(() => draftOf(initial, mode === 'edit'));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => {
     const next = { ...d, [k]: v };
+    setD(next);
+    onDraft?.(fieldsOf(next));
+  };
+  /** Fields the AI proposed and the person took: merged into what they typed. */
+  const take = (patch: Partial<SourceFields>) => {
+    const merged = { ...fieldsOf(d), ...patch };
+    const next = { ...draftOf(merged, true), kind: patch.kind ?? d.kind };
     setD(next);
     onDraft?.(fieldsOf(next));
   };
@@ -95,6 +105,7 @@ export function SourceForm({ initial, mode, file, top, onSubmit, onCancel, onDra
   return (
     <form className="form source-form" onSubmit={submit} noValidate>
       {top}
+      {(mode === 'add' || sourceId) && <FormatWithAi sourceId={mode === 'edit' ? sourceId : undefined} current={fieldsOf(d)} onApply={take} />}
       <Field label="Title" htmlFor={id('title')} hint={file && !d.title ? 'Leave it empty to use the file name.' : undefined}>
         <input id={id('title')} data-autofocus value={d.title} maxLength={500} onChange={(e) => set('title', e.target.value)} />
       </Field>

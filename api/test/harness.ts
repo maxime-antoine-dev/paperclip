@@ -67,6 +67,8 @@ export async function setup(env: Record<string, string> = {}) {
     call,
     signUp,
     request,
+    /** The server's own address (APP is the address people and tokens use). */
+    base,
     dataDir,
     /** The emails sent so far, oldest first (no SMTP in tests). */
     mails: () => app.get(MailService).sent,

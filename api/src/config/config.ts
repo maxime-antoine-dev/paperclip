@@ -30,7 +30,30 @@ export type Config = {
   trustProxy: boolean;
   /** True in the test suite: no rate limits on sign-in, no emails printed. */
   testing: boolean;
+  /**
+   * Ollama on the operator's network (lot 3), offered to every account. Set by the operator
+   * only: people cannot point the server at an address of their own.
+   */
+  ollamaUrl: string | null;
+  /** Other addresses for the AI providers' APIs (a proxy, or a fake one in tests). */
+  aiBaseUrls: { anthropic: string | null; openai: string | null; openrouter: string | null };
+  /**
+   * The address AI apps (Claude, ChatGPT) connect to over MCP (lot 3), or null when it is
+   * off: OAuth needs the app on HTTPS, or on this machine (localhost) while developing.
+   * MCP=off turns it off.
+   */
+  mcpUrl: string | null;
 };
+
+/** MCP's OAuth takes an HTTPS address, or plain HTTP on this machine only. */
+function mcpUrlOf(appUrl: string, env: NodeJS.ProcessEnv): string | null {
+  if (env.MCP === 'off') return null;
+  const url = new URL(appUrl);
+  const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && loopback)) return null;
+  if (url.search || url.hash || url.username || url.password) return null;
+  return `${appUrl}/api/mcp`;
+}
 
 /** The injection token of the Config. */
 export const CONFIG = Symbol('CONFIG');
@@ -77,5 +100,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     maxDocumentBytes: (Number(env.MAX_DOCUMENT_MB) || 30) * 1024 * 1024,
     trustProxy: env.TRUST_PROXY === 'true',
     testing: env.PAPERCLIP_TESTING === 'true',
+    ollamaUrl: env.OLLAMA_URL ? env.OLLAMA_URL.replace(/\/+$/, '') : null,
+    aiBaseUrls: {
+      anthropic: env.ANTHROPIC_BASE_URL || null,
+      openai: env.OPENAI_BASE_URL || null,
+      openrouter: env.OPENROUTER_BASE_URL || null,
+    },
+    mcpUrl: mcpUrlOf(appUrl, env),
   };
 }

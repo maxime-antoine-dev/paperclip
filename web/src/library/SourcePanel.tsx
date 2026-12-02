@@ -39,7 +39,7 @@ export function SourcePanel({ source, onClose }: { source: LibrarySource; onClos
               <span className="panel__kind">Edit source</span>
               <IconButton label="Cancel" onClick={() => setEditing(false)}><X size={18} /></IconButton>
             </div>
-            <SourceForm initial={source} mode="edit" onCancel={() => setEditing(false)}
+            <SourceForm initial={source} mode="edit" sourceId={source.id} onCancel={() => setEditing(false)}
               onSubmit={async (patch) => { if (Object.keys(patch).length) await updateSource(source.id, patch); setEditing(false); }} />
           </div>
         ) : (

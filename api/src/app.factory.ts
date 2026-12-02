@@ -4,6 +4,7 @@
 
 import type { LogLevel } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { QueryBus } from '@nestjs/cqrs';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { toNodeHandler } from 'better-auth/node';
 import type { Request, Response } from 'express';
@@ -14,6 +15,8 @@ import { securityHeaders, sameOriginWrites } from './common/http/security';
 import { JsonObjectBodyPipe, validationPipe } from './common/http/validation';
 import { sessionMiddleware } from './common/session/session.middleware';
 import type { Config } from './config/config';
+import { McpServerService } from './mcp/mcp-server.service';
+import { mcpRoute } from './mcp/mcp.route';
 import { setupOpenApi } from './openapi/openapi';
 
 /** Large enough for a board file at its 5 MB cap, with its sources. */
@@ -44,7 +47,13 @@ export async function createApp(config: Config, opts: { logger?: LogLevel[] | fa
   // Order matters: these run before any route, Better Auth's included.
   app.use(securityHeaders());
   app.use(sameOriginWrites(config.appUrl));
-  app.getHttpAdapter().getInstance().all('/api/auth/*splat', betterAuthHandler(auth, config));
+  const express = app.getHttpAdapter().getInstance();
+  express.all('/api/auth/*splat', betterAuthHandler(auth, config));
+  if (config.mcpUrl) {
+    // AI apps find how to sign in from these (RFC 9728, RFC 8414); Better Auth answers them.
+    express.get('/.well-known/*splat', betterAuthHandler(auth, config));
+    express.all('/api/mcp', mcpRoute(auth, app.get(McpServerService), app.get(QueryBus), config.mcpUrl));
+  }
   app.useBodyParser('json', { limit: JSON_LIMIT });
   app.use(sessionMiddleware(auth));
   app.setGlobalPrefix('api');

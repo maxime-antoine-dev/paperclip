@@ -4,6 +4,127 @@
  */
 
 export interface paths {
+    "/api/ai/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your AI connections, and whether this server offers Ollama */
+        get: operations["AiController_list"];
+        put?: never;
+        /** Connect an AI: the key is checked with the provider, then saved sealed */
+        post: operations["AiController_add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/connections/{cid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a connection and its key */
+        delete: operations["AiController_remove"];
+        options?: never;
+        head?: never;
+        /** Pick another model, make it the default, or replace its key */
+        patch: operations["AiController_update"];
+        trace?: never;
+    };
+    "/api/ai/connections/{cid}/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The chat models a connection can use, asked of its provider */
+        get: operations["AiController_models"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/format-source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Citation fields for a pasted reference, a link, or one of your sources. Nothing is saved */
+        post: operations["AiController_format"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ai/ollama/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The models of this server's Ollama, before connecting it */
+        get: operations["AiController_ollamaModels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The AI apps connected to your account, and the address to connect one */
+        get: operations["AppsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apps/{clientId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Disconnect an AI app: its access ends at once */
+        delete: operations["AppsController_disconnect"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/config": {
         parameters: {
             query?: never;
@@ -158,6 +279,42 @@ export interface paths {
         head?: never;
         /** Rename a project (editors) */
         patch: operations["ProjectsController_rename"];
+        trace?: never;
+    };
+    "/api/projects/{id}/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your chat in this project, and the proposals made in it */
+        get: operations["ChatController_get"];
+        put?: never;
+        /** Ask a question. The answer streams as Server-Sent Events: start, text, tool, proposal, then done (or error). Errors before the stream starts are ordinary JSON errors */
+        post: operations["ChatController_send"];
+        /** Start your chat in this project over. Accepted changes stay */
+        delete: operations["ChatController_clear"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/chat/proposals/{pid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept or reject a proposal. Accepted changes are credited to the AI that proposed them */
+        post: operations["ChatController_decide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/projects/{id}/events": {
@@ -513,6 +670,20 @@ export interface components {
         AcceptedDto: {
             projectId: string;
         };
+        ActorDto: {
+            id: string;
+            /** @enum {string} */
+            kind: "user" | "ai";
+            name: string;
+        };
+        AddConnectionDto: {
+            /** @description The API key. Not for Ollama. */
+            key?: string;
+            /** @description The model to use; else one is suggested. */
+            model?: string;
+            /** @enum {string} */
+            provider: "anthropic" | "openai" | "openrouter" | "ollama";
+        };
         AddSourceDto: {
             /**
              * Format: binary
@@ -524,10 +695,35 @@ export interface components {
             /** @description As JSON: the fields. As a form: the fields as JSON text, next to the `file` field. */
             source?: components["schemas"]["SourceFieldsDto"];
         };
+        AddedConnectionDto: {
+            connection: components["schemas"]["AiConnectionDto"];
+            /** @description The chat models the key can use. */
+            models: string[];
+        };
         AddedSourceDto: {
             /** @description True when an existing source was returned instead of a new one (status 200 rather than 201). */
             reused: boolean;
             source: components["schemas"]["SourceDto"];
+        };
+        AiConnectionDto: {
+            createdAt: string;
+            id: string;
+            isDefault: boolean;
+            /** @description The last four characters of the key; empty for Ollama. The key itself is never sent. */
+            keyHint: string;
+            /** @description The provider, in words. */
+            label: string;
+            lastUsedAt: string | null;
+            model: string;
+            /** @enum {string} */
+            provider: "anthropic" | "openai" | "openrouter" | "ollama";
+            /** @description False when its key can no longer be read here, or Ollama is no longer offered. */
+            usable: boolean;
+        };
+        AiSettingsDto: {
+            connections: components["schemas"]["AiConnectionDto"][];
+            /** @description True when this server offers its Ollama (OLLAMA_URL). */
+            ollama: boolean;
         };
         AppliedOpsDto: {
             entries?: components["schemas"]["LoggedOpDto"][];
@@ -549,9 +745,42 @@ export interface components {
             /** @description The version the client has. Its missing changes come back in `entries`. */
             since?: number | null;
         };
+        ChatDto: {
+            messages: components["schemas"]["ChatMessageDto"][];
+            proposals: components["schemas"]["ProposalDto"][];
+        };
+        ChatMessageDto: {
+            actor: components["schemas"]["ActorDto"] | null;
+            createdAt: string;
+            id: string;
+            /** @enum {string} */
+            role: "user" | "assistant";
+            /** @description Why an answer stopped early: refused, limit, steps, stopped, running, or "error: ...". */
+            stop: string | null;
+            text: string;
+        };
         CitingProjectDto: {
             id: string;
             title: string;
+        };
+        ConnectedAppDto: {
+            /** @description The OAuth client id the app registered with. */
+            clientId: string;
+            connectedAt: string;
+            /** @description When it last got a token. */
+            lastUsedAt: string | null;
+            /** @description The name the app gave itself when it registered. */
+            name: string;
+            /** @description The app's own address, if it gave one. */
+            uri: string | null;
+        };
+        ConnectedAppsDto: {
+            apps: components["schemas"]["ConnectedAppDto"][];
+            /** @description The address to give an AI app, or null when MCP is off on this server. */
+            mcpUrl: string | null;
+        };
+        ConnectionResultDto: {
+            connection: components["schemas"]["AiConnectionDto"];
         };
         CreateInviteDto: {
             email: string;
@@ -571,6 +800,9 @@ export interface components {
             /** @description Required unless importing a board file, whose title is used when this is empty. */
             title?: string;
         };
+        DecideProposalDto: {
+            accept: boolean;
+        };
         DocumentFormDto: {
             /** Format: binary */
             file: string;
@@ -580,9 +812,44 @@ export interface components {
              * @description A stable code for clients to branch on.
              * @enum {string}
              */
-            code: "INVALID_JSON" | "INVALID_REQUEST" | "INVALID_CHANGE" | "INVALID_SOURCE" | "INVALID_IMPORT" | "SIGN_IN_REQUIRED" | "CROSS_SITE" | "READ_ONLY" | "OWNER_ONLY" | "WRONG_ACCOUNT" | "EMAIL_NOT_VERIFIED" | "NOT_FOUND" | "PROJECT_NOT_FOUND" | "ALREADY_MEMBER" | "INVITE_CLOSED" | "TOO_LARGE" | "BOARD_FULL" | "UNSUPPORTED_FILE" | "RATE_LIMITED" | "SERVER_ERROR";
+            code: "INVALID_JSON" | "INVALID_REQUEST" | "INVALID_CHANGE" | "INVALID_SOURCE" | "INVALID_IMPORT" | "SIGN_IN_REQUIRED" | "CROSS_SITE" | "READ_ONLY" | "OWNER_ONLY" | "WRONG_ACCOUNT" | "EMAIL_NOT_VERIFIED" | "NOT_FOUND" | "PROJECT_NOT_FOUND" | "ALREADY_MEMBER" | "AI_NOT_CONNECTED" | "AI_KEY_UNREADABLE" | "AI_BUSY" | "PROPOSAL_CLOSED" | "INVITE_CLOSED" | "TOO_LARGE" | "BOARD_FULL" | "UNSUPPORTED_FILE" | "AI_KEY_REFUSED" | "RATE_LIMITED" | "AI_RATE_LIMITED" | "SERVER_ERROR" | "AI_BAD_REQUEST" | "AI_UNAVAILABLE";
             /** @description A sentence for people. Clients show it, and never branch on it. */
             error: string;
+        };
+        FormatSourceDto: {
+            /** @description The connection to use; else your default. */
+            connectionId?: string;
+            /** @description A source of your library to fix and complete. */
+            sourceId?: string;
+            /** @description A pasted reference, or a link. */
+            text?: string;
+        };
+        FormattedFieldsDto: {
+            accessed: string;
+            authors: string[];
+            check: string;
+            doi: string;
+            isbn: string;
+            /** @enum {string} */
+            kind: "article" | "news" | "book" | "chapter" | "report" | "statistics" | "web" | "video" | "audio" | "interview" | "official" | "social" | "image" | "thesis" | "other";
+            kindUnsure: boolean;
+            note: string;
+            pages: string;
+            publishedIn: string;
+            publisher: string;
+            tags: string[];
+            title: string;
+            url: string;
+            /** @enum {string} */
+            visibility: "friends" | "private";
+            year: number | null;
+        };
+        FormattedSourceDto: {
+            /** @description The fields the AI proposes. Nothing is saved. */
+            fields: components["schemas"]["FormattedFieldsDto"];
+            model: string;
+            /** @description What the reader of the answer noticed (an unknown kind, a year that is not one...). */
+            notes: string[];
         };
         ImageFormDto: {
             /**
@@ -717,6 +984,9 @@ export interface components {
             /** @description Joined through the share link: turning the link off removes them. */
             viaLink: boolean;
         };
+        ModelsDto: {
+            models: string[];
+        };
         OkDto: {
             /** @example true */
             ok: boolean;
@@ -816,8 +1086,30 @@ export interface components {
         ProjectSourcesDto: {
             sources: components["schemas"]["ProjectSourceDto"][];
         };
+        ProposalDto: {
+            actor: components["schemas"]["ActorDto"];
+            createdAt: string;
+            decidedAt: string | null;
+            id: string;
+            /** @description Each change in plain words. */
+            lines: string[];
+            messageId: string | null;
+            /** @description Changes that could not be applied when accepted. */
+            problems: string[];
+            /** @enum {string} */
+            status: "pending" | "accepted" | "rejected";
+            summary: string;
+        };
+        ProposalResultDto: {
+            proposal: components["schemas"]["ProposalDto"];
+        };
         RenameProjectDto: {
             title: string;
+        };
+        SendChatDto: {
+            /** @description The connection to use; else your default. */
+            connectionId?: string;
+            text: string;
         };
         ServerConfigDto: {
             /**
@@ -958,6 +1250,13 @@ export interface components {
             /** @description Topics on the board, counting the built-in "No topic". */
             topics: number;
         };
+        UpdateConnectionDto: {
+            /** @description true makes it the default. */
+            isDefault?: boolean;
+            /** @description A new key, checked before it replaces the old one. */
+            key?: string;
+            model?: string;
+        };
         UpdateSourceDto: {
             /** @description The day a web page was read, YYYY-MM-DD. */
             accessed?: string;
@@ -1006,6 +1305,197 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    AiController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSettingsDto"];
+                };
+            };
+        };
+    };
+    AiController_add: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddConnectionDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddedConnectionDto"];
+                };
+            };
+        };
+    };
+    AiController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkDto"];
+                };
+            };
+        };
+    };
+    AiController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateConnectionDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionResultDto"];
+                };
+            };
+        };
+    };
+    AiController_models: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelsDto"];
+                };
+            };
+        };
+    };
+    AiController_format: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FormatSourceDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormattedSourceDto"];
+                };
+            };
+        };
+    };
+    AiController_ollamaModels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelsDto"];
+                };
+            };
+        };
+    };
+    AppsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectedAppsDto"];
+                };
+            };
+        };
+    };
+    AppsController_disconnect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clientId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkDto"];
+                };
+            };
+        };
+    };
     AuthController_config: {
         parameters: {
             query?: never;
@@ -1255,6 +1745,98 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OkDto"];
+                };
+            };
+        };
+    };
+    ChatController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatDto"];
+                };
+            };
+        };
+    };
+    ChatController_send: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendChatDto"];
+            };
+        };
+        responses: {
+            /** @description A stream of events, ending with `done`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ChatController_clear: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkDto"];
+                };
+            };
+        };
+    };
+    ChatController_decide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                pid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideProposalDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalResultDto"];
                 };
             };
         };

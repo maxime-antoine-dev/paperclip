@@ -31,4 +31,10 @@ export const keys = {
   projectSourcesOf: (projectId: string) => ['project-sources', projectId] as const,
   /** A project's board, read once by a dialog that needs its topics. */
   board: (projectId: string) => ['board', projectId] as const,
+  /** Your AI connections (lot 3), the models one can use, your chat in a project. */
+  aiSettings: ['ai-settings'] as const,
+  aiModels: (connection: string) => ['ai-models', connection] as const,
+  chat: (projectId: string) => ['chat', projectId] as const,
+  /** The AI apps connected to your account over MCP. */
+  apps: ['apps'] as const,
 };

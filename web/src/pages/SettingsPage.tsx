@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { ArrowLeft, Download, Monitor, Moon, Sun } from 'lucide-react';
 import { AppHeader } from '../components/AppHeader.tsx';
@@ -7,6 +7,7 @@ import { authClient, authError, useSession } from '../lib/session.tsx';
 import { getTheme, setTheme, type ThemeChoice } from '../lib/theme.ts';
 import { isAppleDevice, isStandalone, promptInstall, useCanInstall } from '../lib/pwa.ts';
 import { clearAll } from '../lib/storage.ts';
+import { AiConnectionsCard, ConnectedAppsCard } from '../ai/AiSettings.tsx';
 
 export function SettingsPage() {
   const { me, refresh, config } = useSession();
@@ -18,6 +19,11 @@ export function SettingsPage() {
   const [pw, setPw] = useState({ current: '', next: '' });
   const [del, setDel] = useState({ open: false, confirm: '', password: '' });
   const [error, setError] = useState<Record<string, string>>({});
+
+  // /settings#ai, from the chat when no AI is connected yet.
+  useEffect(() => {
+    if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: 'start' });
+  }, []);
 
   if (!me) return null;
 
@@ -73,6 +79,9 @@ export function SettingsPage() {
             ))}
           </div>
         </section>
+
+        <AiConnectionsCard />
+        <ConnectedAppsCard />
 
         <section className="card">
           <h2>Install the app</h2>

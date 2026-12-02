@@ -1,0 +1,167 @@
+// AI on a board (lot 3): the providers a person can connect, how a board is shown to an AI,
+// and how the changes an AI proposes are told in plain words. Shared by the API, which
+// talks to the AI, and the web app, which shows the proposals. Deterministic, like ops.ts.
+
+import { INBOX, KINDS, STATUSES, type Actor, type Board, type Capsule } from './model.ts';
+import type { Op } from './ops.ts';
+
+export const AI_PROVIDERS = [
+  { id: 'anthropic', label: 'Anthropic (Claude)', needsKey: true, keyPlaceholder: 'sk-ant-…', keyUrl: 'https://console.anthropic.com/settings/keys' },
+  { id: 'openai', label: 'OpenAI', needsKey: true, keyPlaceholder: 'sk-…', keyUrl: 'https://platform.openai.com/api-keys' },
+  { id: 'openrouter', label: 'OpenRouter', needsKey: true, keyPlaceholder: 'sk-or-…', keyUrl: 'https://openrouter.ai/settings/keys' },
+  { id: 'ollama', label: 'Ollama on this server', needsKey: false, keyPlaceholder: '', keyUrl: '' },
+] as const;
+
+export type AiProviderId = (typeof AI_PROVIDERS)[number]['id'];
+export const AI_PROVIDER_IDS: ReadonlySet<string> = new Set(AI_PROVIDERS.map((p) => p.id));
+export const AI_PROVIDER_LABEL = Object.fromEntries(AI_PROVIDERS.map((p) => [p.id, p.label])) as Record<AiProviderId, string>;
+
+/** Models that only embed, draw, speak or listen: never offered for chat. */
+const NOT_FOR_CHAT = /embed|whisper|tts|dall-e|image|audio|realtime|transcribe|moderation|speech|rerank/i;
+/**
+ * OpenAI's own models that its chat completions do not take: video, the old completion
+ * models, and those only its Responses API runs. Through OpenRouter, they chat.
+ */
+const OPENAI_NOT_FOR_CHAT = /sora|davinci|babbage|codex|deep-research|computer-use|-pro($|-)/i;
+
+/** The models a person can chat with, among those a provider lists. */
+export function chatModels(ids: readonly string[], provider?: AiProviderId): string[] {
+  return ids.filter((id) => !NOT_FOR_CHAT.test(id) && !(provider === 'openai' && OPENAI_NOT_FOR_CHAT.test(id)));
+}
+
+/** The model a new connection starts with, among those its key can use. */
+export function suggestedModel(provider: AiProviderId, ids: readonly string[]): string | null {
+  const usable = chatModels(ids, provider);
+  const prefer: Record<AiProviderId, readonly string[]> = {
+    anthropic: ['claude-opus-5-5', 'claude-sonnet-5-5'],
+    openai: [],
+    openrouter: ['anthropic/claude-opus-5-5', 'anthropic/claude-sonnet-5-5'],
+    ollama: [],
+  };
+  // OpenAI lists its newest first: its newest plain GPT (gpt-5, gpt-5.1), not a variant.
+  const flagship = provider === 'openai' ? usable.find((m) => /^gpt-\d+(\.\d+)?$/.test(m)) : undefined;
+  return prefer[provider].find((m) => usable.includes(m)) ?? flagship ?? usable[0] ?? null;
+}
+
+/** Who an AI change is credited to: the provider and model, never a person. */
+export function aiActor(provider: AiProviderId, model: string): Actor {
+  const short = model.includes('/') ? model.slice(model.lastIndexOf('/') + 1) : model;
+  const name = provider === 'anthropic' || model.startsWith('anthropic/') ? `Claude (${short})` : `AI (${short})`;
+  return { kind: 'ai', id: `ai:${provider}:${model}`.slice(0, 120), name };
+}
+
+/** An AI app connected through MCP, credited by the name it registered with. */
+export function appActor(clientId: string, clientName: string): Actor {
+  return { kind: 'ai', id: `app:${clientId}`.slice(0, 120), name: (clientName || 'AI app').slice(0, 80) };
+}
+
+const KIND_LABEL: Record<string, string> = Object.fromEntries(KINDS.map((k) => [k.id, k.label]));
+const STATUS_LABEL: Record<string, string> = Object.fromEntries(STATUSES.map((s) => [s.id, s.label]));
+
+const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim();
+const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+
+/**
+ * The board as text for an AI: topics in order, each with its capsules, their kind,
+ * status, marks, a start of the detail, and the source they cite (`cites` gives a short
+ * citation per source id). Over `budget` characters, details are cut shorter, then left
+ * out; `truncated` says so, and the AI can read capsules in full with a tool.
+ */
+export function boardOutline(
+  board: Board,
+  cites: ReadonlyMap<string, string>,
+  budget = 40_000,
+): { text: string; truncated: boolean } {
+  for (const detail of [240, 80, 0]) {
+    const text = outline(board, cites, detail);
+    if (text.length <= budget) return { text, truncated: detail < 240 };
+  }
+  const text = outline(board, cites, 0);
+  return { text: `${text.slice(0, budget)}\n… (the rest of the board is cut off)`, truncated: true };
+}
+
+function outline(board: Board, cites: ReadonlyMap<string, string>, detail: number): string {
+  const lines: string[] = [];
+  const byTopic = new Map<string, Capsule[]>();
+  for (const c of board.capsules) {
+    const list = byTopic.get(c.topic) ?? [];
+    list.push(c);
+    byTopic.set(c.topic, list);
+  }
+  // The inbox is a topic like the others (id "inbox"); a capsule whose topic is missing is
+  // shown under its id rather than lost.
+  const known = new Set(board.topics.map((t) => t.id));
+  const orphans = [...byTopic.keys()].filter((id) => !known.has(id)).sort();
+  const topics = [...board.topics, ...orphans.map((id) => ({ id, title: id, blurb: '' }))];
+  for (const t of topics) {
+    const caps = (byTopic.get(t.id) ?? []).slice().sort((a, b) => a.order - b.order);
+    if (t.id === INBOX && !caps.length) continue;
+    const what = t.id === INBOX ? ' (the inbox: material not sorted yet)' : t.blurb ? ` (${cut(oneLine(t.blurb), 200)})` : '';
+    lines.push(`## Topic ${t.id}: ${oneLine(t.title)}${what}`);
+    if (!caps.length) lines.push('(no capsules)');
+    for (const c of caps) {
+      const marks = [KIND_LABEL[c.type] ?? c.type, STATUS_LABEL[c.status] ?? c.status];
+      if (c.check) marks.push(`to check: ${cut(oneLine(c.check), 80)}`);
+      if (c.optional) marks.push('optional');
+      let line = `- ${c.id} [${marks.join(' · ')}] ${oneLine(c.title)}`;
+      if (detail && c.detail) line += `: ${cut(oneLine(c.detail), detail)}`;
+      const cite = c.sourceId ? cites.get(c.sourceId) : undefined;
+      if (cite) line += ` (cites ${cite}${c.locator ? `, ${oneLine(c.locator)}` : ''}; source ${c.sourceId})`;
+      else if (c.source) line += ` (source: ${cut(oneLine(c.source), 120)})`;
+      lines.push(line);
+    }
+  }
+  if (!lines.length) lines.push('(the board is empty)');
+  return lines.join('\n');
+}
+
+const quoted = (s: string) => `“${cut(oneLine(s), 70)}”`;
+
+/**
+ * Each change in plain words, against the board it applies to (changes earlier in the list
+ * may add the topic a later one uses). For proposal cards and their history.
+ */
+export function describeOps(board: Board, ops: readonly Op[]): string[] {
+  const topics = new Map<string, string>([[INBOX, 'Inbox'], ...board.topics.map((t) => [t.id, t.title] as [string, string])]);
+  const caps = new Map(board.capsules.map((c) => [c.id, c.title]));
+  const topicName = (id: string) => quoted(topics.get(id) ?? id);
+  const capName = (id: string) => quoted(caps.get(id) ?? id);
+  return ops.map((op) => {
+    switch (op.op) {
+      case 'addTopic':
+        topics.set(op.topic.id, op.topic.title);
+        return `Add the topic ${quoted(op.topic.title)}`;
+      case 'updateTopic': {
+        const before = topicName(op.id);
+        if (op.patch.title !== undefined) topics.set(op.id, op.patch.title);
+        return op.patch.title !== undefined ? `Rename the topic ${before} to ${quoted(op.patch.title)}` : `Change the description of ${before}`;
+      }
+      case 'moveTopic':
+        return `Move the topic ${topicName(op.id)} ${op.dir < 0 ? 'up' : 'down'}`;
+      case 'deleteTopic':
+        return `Delete the topic ${topicName(op.id)} (its capsules go to the inbox)`;
+      case 'addCapsule': {
+        const c = op.capsule as { id: string; title?: unknown; type?: unknown; topic?: unknown };
+        const title = typeof c.title === 'string' ? c.title : '';
+        caps.set(c.id, title);
+        const kind = typeof c.type === 'string' && KIND_LABEL[c.type] ? ` (${KIND_LABEL[c.type].toLowerCase()})` : '';
+        return `Add ${quoted(title)}${kind} to ${topicName(typeof c.topic === 'string' && c.topic ? c.topic : INBOX)}`;
+      }
+      case 'updateCapsule': {
+        const fields = Object.keys(op.patch);
+        const before = capName(op.id);
+        if (typeof op.patch.title === 'string') caps.set(op.id, op.patch.title);
+        if (fields.length === 1 && fields[0] === 'status') return `Mark ${before} as ${(STATUS_LABEL[String(op.patch.status)] ?? String(op.patch.status)).toLowerCase()}`;
+        return `Edit ${before}: ${fields.join(', ')}`;
+      }
+      case 'moveCapsule':
+        return `Move ${capName(op.id)} to ${topicName(op.topic)}`;
+      case 'deleteCapsule':
+        return `Move ${capName(op.id)} to the trash`;
+      case 'restoreCapsule':
+        return `Restore ${capName(op.id)} from the trash`;
+      default:
+        return 'A change';
+    }
+  });
+}

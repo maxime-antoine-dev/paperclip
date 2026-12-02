@@ -19,10 +19,10 @@ export class ApplyOpsHandler implements ICommandHandler<ApplyOpsCommand, ApplyOp
     private readonly events: EventBus,
   ) {}
 
-  async execute({ projectId, viewer, ops, since: rawSince }: ApplyOpsCommand): Promise<ApplyOpsResult> {
+  async execute({ projectId, viewer, ops, since: rawSince, actor: credited }: ApplyOpsCommand): Promise<ApplyOpsResult> {
     const { project, user } = await this.access.check(projectId, viewer, 'editor');
     // An editor is always signed in: share links give anonymous visitors view access only.
-    const actor = actorOf(user!);
+    const actor = credited ?? actorOf(user!);
     const { results, version } = await this.dataSource.transaction((m) => this.board.applyOps(m, project.id, ops, actor, user!.id));
     if (version !== project.version) this.events.publish(new BoardChangedEvent(project.id, version));
     const since = typeof rawSince === 'number' && Number.isInteger(rawSince) && rawSince >= 0 ? rawSince : -1;

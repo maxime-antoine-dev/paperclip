@@ -11,13 +11,14 @@ board has its own sync engine. The board's rules come from [core](../core/README
 | Path | Holds |
 |---|---|
 | `main.tsx`, `app.tsx`, `index.html` | The entry point, then the routes and the providers (query client, session, toasts). |
-| [`pages/`](src/pages) | One file per page: projects, a project (and `/s/:token` share links), the library, sign-in and sign-up, password reset, invitation, settings, the new-project dialog. |
+| [`pages/`](src/pages) | One file per page: projects, a project (and `/s/:token` share links), the library, sign-in and sign-up, password reset, invitation, settings, an AI app's consent (`/consent`), the new-project dialog. |
 | [`board/`](src/board) | The board, the capsule panel, the share dialog, the trash. |
 | [`library/`](src/library) | The source library's pieces (lot 2): the source form and panel, the add-source dialog, the source picker of the capsule form, the import dialog with its preview, and `documents.ts`, which turns files and links brought to a board into sources and capsules. |
+| [`ai/`](src/ai) | AI (lot 3): the chat panel of a board, the AI cards of the settings page (connections, connected apps), and **Fill in with AI** / **Fix with AI** in the source form. |
 | [`components/`](src/components) | Small building blocks (`ui.tsx`), the header, the kind and status icons. |
 | [`lib/`](src/lib) | The sync engine (`sync.ts`), the session (`session.tsx`), device storage that never throws (`storage.ts`), the service worker and install prompt, the theme, date and size formatting. |
-| [`server/`](src/server) | The typed API client (`client.ts`), the query client and its keys (`query-client.ts`), the generated `schema.d.ts`, and shared queries and calls: `projects.ts` (the project list, a board for a dialog) and `library.ts` (your library, a project's sources, and every change to a source). |
-| [`styles/`](src/styles) | `tokens.css`, then `base`, `ui`, `app`, `board` and `library`. |
+| [`server/`](src/server) | The typed API client (`client.ts`), the query client and its keys (`query-client.ts`), the generated `schema.d.ts`, and shared queries and calls: `projects.ts` (the project list, a board for a dialog) `library.ts` (your library, a project's sources, and every change to a source) and `ai.ts` (AI connections, the chat and its stream, connected apps). |
+| [`styles/`](src/styles) | `tokens.css`, then `base`, `ui`, `app`, `board`, `library` and `ai`. |
 | [`public/`](src/public) | Icons, served at the site root. |
 
 The API client lives in `server/`, not `api/`. Vite serves `src/` at the site root, so a
@@ -45,7 +46,7 @@ Outside the board, use TanStack Query with `queryClient` from
 most twice, and runs even when the browser says it is offline, so a failure becomes the
 page's own offline message. Query keys live in `keys` there (`projects`,
 `sharing(projectId)`, `invite(token)`, `library(owner)`, `projectSources(projectId, cited)`,
-`board(projectId)`), so a mutation invalidates exactly what it changed. Add a new key
+`board(projectId)`, `aiSettings`, `aiModels(connection)`, `chat(projectId)`, `apps`), so a mutation invalidates exactly what it changed. Add a new key
 there, not inline.
 
 ## The library
@@ -83,6 +84,29 @@ In [`ShareDialog`](src/board/ShareDialog.tsx), every change goes through one mut
 The mutation calls `run` later, so read what you need from the event (`e.target.value`,
 `checked`, the trimmed email) into a constant before calling `act`, never inside `run`.
 
+## AI
+
+[`src/server/ai.ts`](src/server/ai.ts) holds the AI's queries and calls.
+
+- **The chat** (`ChatPanel`) is a panel beside the board for members, one conversation per
+  person and project. `sendChat` posts the question with `parseAs: 'stream'` and reads the
+  Server-Sent Events itself (`EventSource` cannot post): `text` grows the answer, `tool`
+  says what the AI is reading, `proposal` adds a list of changes with **Apply** and
+  **Reject**, `done` or `error` ends it. Stopping aborts the request, which stops the AI.
+  The board's own sync brings applied changes in. The chat hides while a capsule or the
+  trash is open, and comes back after.
+- **Settings** (`AiConnectionsCard`, `#ai`): add a key per provider (checked by the API
+  before it is kept), pick a model, the default, remove. `ConnectedAppsCard` (`#apps`)
+  shows the address to give an AI app, the connected apps, and disconnects them.
+- **Fill in with AI / Fix with AI** (`FormatWithAi`) shows each proposed field beside the
+  current one, ticked when the current one is empty, and the form takes the ticked ones.
+  Nothing is saved until the form is.
+- **An AI app signing in**: Better Auth sends the person to `/signin?…` (signed out) and
+  then `/consent?…`. The sign-in page keeps the request and continues it once signed in
+  (`oauthRequest`), and the consent page names the app and where it returns, then posts
+  the decision to `/api/auth/oauth2/consent` and follows the answer. `/.well-known` goes
+  to the API (the Vite proxy, nginx), and the service worker never answers it.
+
 ## The board's sync engine
 
 `ProjectSync` ([`src/lib/sync.ts`](src/lib/sync.ts)), one per open project:
@@ -114,6 +138,9 @@ Components and the other stylesheets use the tokens, never raw colours, so a des
 can swap the tokens.
 
 ## Lot notes
+
+- Lot 3 added the chat on a board (**Ask AI**), the AI cards in Settings, the consent page,
+  and the AI buttons of the source form.
 
 - Lot 2 added the library page (`/library`), the source panel and form, the source picker
   and citation in the capsule panel, dropping files and links on the board and on a topic,
