@@ -1,0 +1,52 @@
+# The web container: the built app, and /api forwarded to the API.
+# API_URL and MAX_BODY_SIZE (as shell-style variables below) are filled in from the environment
+# when the container starts. nginx's own $variables are left alone.
+
+# nginx's MIME table has no entry for the web app manifest.
+types {
+  application/manifest+json webmanifest;
+}
+
+gzip on;
+gzip_types text/css application/javascript application/json application/manifest+json image/svg+xml;
+
+server {
+  listen 8080;
+  server_name _;
+  server_tokens off;
+  root /usr/share/nginx/html;
+
+  location /api/ {
+    proxy_pass ${API_URL};
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    # This container is the edge: the visitor's address replaces whatever the request claimed.
+    # The API trusts it (TRUST_PROXY=true in docker-compose.yml) for its sign-in rate limits.
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    # Live updates are server-sent events: pass them on as they come, and keep them open.
+    proxy_buffering off;
+    proxy_read_timeout 1h;
+    # Documents can be large (MAX_DOCUMENT_MB on the API, 30 by default). Raise both together.
+    client_max_body_size ${MAX_BODY_SIZE};
+  }
+
+  # Built files carry a hash in their name: they never change.
+  location /assets/ {
+    try_files $uri =404;
+    add_header Cache-Control "public, max-age=31536000, immutable" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+    add_header X-Frame-Options DENY always;
+  }
+
+  # Everything else (the page, the service worker, the manifest, icons) is checked on every
+  # visit, and any path opens the app, which has its own routes.
+  location / {
+    try_files $uri /index.html;
+    add_header Cache-Control "no-cache" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+    add_header X-Frame-Options DENY always;
+  }
+}

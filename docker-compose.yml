@@ -1,11 +1,13 @@
 # docker compose up -d   →   http://localhost:8787
-# Settings go in a .env file next to this one (see .env.example). All are optional.
+# Two containers: web (nginx with the app, the only one published) and api (the NestJS API,
+# its data in the paperclip-data volume). Settings go in a .env file next to this one (see
+# .env.example). All are optional.
 services:
-  paperclip:
-    build: .
-    image: paperclip
-    ports:
-      - "${PORT:-8787}:8787"
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    image: paperclip-api
     env_file:
       - path: .env
         required: false
@@ -15,8 +17,24 @@ services:
       PORT: "8787"
       HOST: 0.0.0.0
       DATA_DIR: /data
+      # Only the web container reaches the API, and it sets X-Forwarded-For.
+      TRUST_PROXY: "true"
     volumes:
       - paperclip-data:/data
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+    image: paperclip-web
+    ports:
+      - "${PORT:-8787}:8080"
+    environment:
+      API_URL: http://api:8787
+    depends_on:
+      api:
+        condition: service_healthy
     restart: unless-stopped
 
 volumes:
