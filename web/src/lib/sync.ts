@@ -53,6 +53,8 @@ export class ProjectSync {
   private stopped = false;
   /** Called with a sentence when a change is refused or cannot be saved. */
   onNotice: (message: string) => void = () => {};
+  /** Called when a source the board cites was edited, deleted, or got a new document. */
+  onSources: () => void = () => {};
 
   constructor(projectId: string, opts: { share?: string | null; actor: Actor | null }) {
     this.projectId = projectId;
@@ -189,6 +191,7 @@ export class ProjectSync {
     es.addEventListener('meta', () => this.queue(() => this.reload()));
     es.addEventListener('access', () => this.queue(() => this.reload()));
     es.addEventListener('deleted', () => this.gone('This project was deleted by its owner.'));
+    es.addEventListener('sources', () => this.onSources());
   }
 
   // ---- Changes -----------------------------------------------------------------------------

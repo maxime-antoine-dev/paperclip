@@ -14,7 +14,7 @@ from the product owner, the others from the first brainstorm.
 
 ## How the lots depend on each other
 
-Build order: 10 in the middle of 2 (done), then the rest of 2, then 3, 8, 4, 9. Lots 5, 6 and 7
+Build order: 10 in the middle of 2, then the rest of 2 (both done), then 3, 8, 4, 9. Lots 5, 6 and 7
 are not ordered yet. "Leaves room for"
 means the lot must not close the door on a later one. It does not mean building it.
 
@@ -36,60 +36,25 @@ Accounts, projects, the board, live sync, offline use, installable app, sharing 
 and email, JSON export and import of a project, import of the original `board.json`,
 self-hosting with Docker. Details are in the [README](../README.md).
 
-## Lot 2: Sources and documents
+## Lot 2: Sources and documents (done)
 
-The goal is that material comes in fast, with its source attached once and reused
-everywhere.
+One source library per account, across projects: citation fields, tags, a private note, a
+"to check" note, at most one document, and **Hide from friends**, stored for lot 5. The
+kind is guessed from the DOI, ISBN, link and file, and marked unsure when the guess is
+weak, for lot 3. Capsules cite a source with a locator; people in the project see the
+citation and open the document, not the owner's notes. Files and links dropped on a board
+or a topic (or added with **Add documents**) become sources and capsules, reusing
+duplicates. Past AI conversations come in through three prompts, a published format
+([import-format.md](import-format.md)) and a preview; library files use the same preview.
+Projects export with their sources (board format version 2). What was verified is in
+[STATUS.md](../STATUS.md).
 
-- **Drag and drop documents (you)**: drop PDFs, images, Word files or links onto the
-  board or onto a topic. Each one becomes a capsule, with the file stored as its source.
-- **Source library across projects (you)**: one library per account. A source (book,
-  article, study, web page, interview, dataset) has its citation fields: authors, title,
-  year, publisher, DOI or URL, accessed date, pages. Capsules point to a source, with a
-  locator such as a page or timestamp, instead of copying text into a free field.
-- **A well-made library, sorted by kind automatically (you)**: sources are grouped by
-  kind, with counts. Candidate kinds are scholarly article, news article, book, book
-  chapter, report, statistics and datasets, web page, video, podcast and audio, interview,
-  official document (law, ruling, standard), social media post, image or artwork, and
-  thesis.
-  - The kind is guessed on entry: a DOI means an article, an ISBN a book, a YouTube link
-    a video, a known statistics site means statistics, and the file type helps too. Once
-    AI is connected (lot 3), it settles the unclear cases. You can always change the kind.
-  - The library also filters by year, by the projects that use a source, and by tag, and
-    it has search.
-  - A source's kind is not a capsule's kind. A capsule's kind (quote, event, figure...) says
-    what the material is in the piece, and a source's kind says what the document is.
-    Both stay.
-  - Design the library for lot 5's friends from the start: each source gets a visibility
-    now, so sharing later needs no data change. Every source is shared with your friends
-    by default. A **"Hide from friends"** checkbox keeps one private (see lot 5).
-- **Import from past AI conversations (you)**: paperclip shows a prompt to copy. You paste
-  it into an old ChatGPT or Claude conversation, and it answers with a JSON file in
-  paperclip's import format. You paste or drop that JSON into paperclip and get a
-  **preview**. There you untick what you don't want, fix fields, choose where it goes
-  (library only, or a project and topic) and see duplicates of sources you already have.
-  Then you import.
-  - This needs no AI connected to paperclip, so it works for everyone.
-  - Prompt variants: sources only, sources with capsules, or a whole project structure.
-  - A published, versioned import format, with forgiving parsing: code fences and text
-    around the JSON are ignored, and errors name the item and field.
-  - A chatbot can invent references from memory. The preview should flag sources with no
-    link or identifier, and imported items should arrive marked "to check" by default.
-  - The same preview screen also serves the ordinary JSON imports.
-- **JSON export and import of sources and projects (you)**: export the whole library, a
-  selection of sources, or a project with its sources, and import them back on any
-  paperclip server. Project export already exists. Add the library, and a format version
-  so old files still import.
-- **Standard citation formats**: import and export BibTeX, RIS and CSL-JSON, so Zotero,
-  Mendeley and reference managers work both ways.
-- **Duplicate detection**: the same DOI, ISBN or URL is recognised as the same source.
-- **A document viewer**: read a PDF inside paperclip and turn a highlight into a quote
-  capsule that keeps its page number.
-- **Phone share target**: on a phone, "Share → paperclip" sends a link, text or photo to
-  a project's inbox. This is the PWA `share_target`, so no app store is needed.
-- **Web clipper**: a browser extension. Select text on any page and send it as a quote
-  capsule, with the source filled in from the page.
-- **Email in**: each project gets an address, and anything forwarded to it lands in the inbox.
+Left out, with reasons (all in STATUS.md): BibTeX, RIS and CSL-JSON (their own item, mapped
+onto the JSON format), the document viewer with highlights (pdf.js needs the bundle split
+first), the phone share target, web clipper and email in (each a new entry point), documents
+inside exports (needs a zip format), fetching page titles for dropped links (needs
+protection against requests to internal networks; lot 3 formats sources instead), and
+changing sources offline.
 
 ## Lot 3: AI
 
@@ -554,6 +519,20 @@ a log, and it has one), and Postgres (lot 7, with several servers).
       web server in front of `web/dist`.
     - **The web app's API code is in `web/src/server/`**, not `web/src/api/`: Vite serves
       `src/` at the site root, so a folder named `api` is caught by the `/api` proxy.
+  - **Lot 2, as built** (where it differs from the plan):
+    - **Sources need a connection.** Board changes queue offline; adding or changing a
+      source does not, since it may carry a file. The library itself opens offline from
+      the copy on the device.
+    - **The library is TanStack Query**, not its own store, like every other server state
+      outside the board, and kept on the device per account.
+    - **A capsule may cite your own sources, or ones its project already cites.** So a
+      collaborator can cite the owner's source, but never sees the rest of that library.
+    - **Replacing a document is undoable until the row is written**: the old file is
+      renamed aside, and put back if the database write fails.
+    - **Your own library export matches your sources by id**, so importing it back makes
+      no copies, even of sources with no DOI, ISBN or link.
+    - **The server sends its upload limits** in `/api/config`, so the app refuses a file
+      that is too large before sending it.
   - **A published page is a snapshot** (lot 9). Edits go online only when you press
     *Republish*, and the link never changes.
   - **One reading page, three audiences** (lots 5 and 9): friends, anyone with the link,

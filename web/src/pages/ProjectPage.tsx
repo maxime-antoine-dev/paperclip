@@ -1,18 +1,23 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { ArrowLeft, Check, CloudOff, Download, FolderInput, ListFilter, LogOut, MoreHorizontal, Plus, Search, Share2, Trash2 } from 'lucide-react';
+import { ArrowLeft, Check, CloudOff, Download, FilePlus, FolderInput, ListFilter, LogOut, MessageSquareQuote, MoreHorizontal, Plus, Search, Share2, Trash2 } from 'lucide-react';
 import { AppHeader } from '../components/AppHeader.tsx';
 import { Button, Dialog, Menu, MenuItem, Spinner, KindBadge, StatusSwatch, useToast } from '../components/ui.tsx';
 import { useSession } from '../lib/session.tsx';
 import { ProjectSync, type SyncSnapshot } from '../lib/sync.ts';
 import { client, unwrap, errorText, type Schemas } from '../server/client.ts';
 import { removeProject } from '../server/projects.ts';
-import { when } from '../lib/format.ts';
+import { keys, queryClient } from '../server/query-client.ts';
+import { useLibrary, useProjectSources, type AnySource } from '../server/library.ts';
+import { plural, when } from '../lib/format.ts';
+import { addToBoard, carriesItems, documentProblem, droppedItems, watchPageDrags, type Brought } from '../library/documents.ts';
+import { ImportDialog } from '../library/ImportDialog.tsx';
 import { BoardView } from '../board/Board.tsx';
 import { CapsulePanel, type PanelState } from '../board/CapsulePanel.tsx';
 import { ShareDialog } from '../board/ShareDialog.tsx';
 import { TrashDialog } from '../board/TrashDialog.tsx';
-import { KINDS, STATUSES, newId, type Capsule, type KindId, type StatusId } from '@paperclip/core/model';
+import { INBOX, KINDS, STATUSES, newId, sourceIdsOf, type Capsule, type KindId, type StatusId } from '@paperclip/core/model';
+import { DOCUMENT_ACCEPT } from '@paperclip/core/sources';
 
 export function ProjectRoute() {
   const { projectId } = useParams();
@@ -54,7 +59,7 @@ export function SharedLinkPage() {
 type Filters = { kinds: Set<KindId>; statuses: Set<StatusId>; marks: Set<'check' | 'ai' | 'optional' | 'mine'>; q: string };
 
 function ProjectView({ projectId, share, linkRole }: { projectId: string; share: string | null; linkRole?: 'editor' | 'viewer' }) {
-  const { me } = useSession();
+  const { me, config } = useSession();
   const toast = useToast();
   const navigate = useNavigate();
   const actor = me ? { kind: 'user' as const, id: me.id, name: me.name || me.email.split('@')[0] } : null;
@@ -63,13 +68,48 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
   const [panel, setPanel] = useState<PanelState>(null);
   const [filters, setFilters] = useState<Filters>({ kinds: new Set(), statuses: new Set(), marks: new Set(), q: '' });
   const [showFilters, setShowFilters] = useState(false);
-  const [dialog, setDialog] = useState<null | 'share' | 'trash' | 'delete'>(null);
+  const [dialog, setDialog] = useState<null | 'share' | 'trash' | 'delete' | 'import'>(null);
+  const [dropTopic, setDropTopic] = useState<string | null>(null);
+  const [bringing, setBringing] = useState<{ done: number; total: number } | null>(null);
+  const filePicker = useRef<HTMLInputElement>(null);
+  const pickInto = useRef<string>(INBOX);
+
+  // Sources: yours, and the ones the board cites (as its members see them).
+  const library = useLibrary();
+  const cited = useMemo(() => (snap.board ? sourceIdsOf(snap.board) : new Set<string>()), [snap.board]);
+  const projectSources = useProjectSources(projectId, share, cited);
+  const sources = useMemo(() => {
+    const m = new Map<string, AnySource>();
+    for (const s of projectSources.data ?? []) m.set(s.id, s);
+    for (const s of library.data ?? []) m.set(s.id, s);
+    return m;
+  }, [projectSources.data, library.data]);
 
   useEffect(() => {
     sync.onNotice = (m) => toast(m);
+    sync.onSources = () => {
+      void queryClient.invalidateQueries({ queryKey: keys.projectSourcesOf(projectId) });
+      void queryClient.invalidateQueries({ queryKey: keys.libraries });
+    };
     sync.start();
     return () => sync.stop();
-  }, [sync, toast]);
+  }, [sync, toast, projectId]);
+
+  useEffect(() => {
+    // A file dropped anywhere but on the board would make the browser open it, leaving the app.
+    const guard = (e: DragEvent) => { if (carriesItems(e.dataTransfer, e.target)) e.preventDefault(); };
+    const done = () => setDropTopic(null);
+    const unwatch = watchPageDrags();
+    window.addEventListener('dragover', guard);
+    window.addEventListener('drop', guard);
+    window.addEventListener('drop', done);
+    return () => {
+      unwatch();
+      window.removeEventListener('dragover', guard);
+      window.removeEventListener('drop', guard);
+      window.removeEventListener('drop', done);
+    };
+  }, []);
 
   useEffect(() => {
     if (snap.project) document.title = `${snap.project.title} · paperclip`;
@@ -96,12 +136,13 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
       if (filters.marks.has('optional') && !c.optional) return false;
       if (filters.marks.has('mine') && c.origin.id !== me?.id) return false;
       if (words.length) {
-        const hay = [c.title, c.detail, c.source, c.ref, c.next, c.check].join(' ').toLowerCase();
+        const cites = c.sourceId ? sources.get(c.sourceId) : null;
+        const hay = [c.title, c.detail, c.source, c.ref, c.next, c.check, c.locator ?? '', cites?.title ?? '', ...(cites?.authors ?? [])].join(' ').toLowerCase();
         if (!words.every((w) => hay.includes(w))) return false;
       }
       return true;
     };
-  }, [filters, me?.id]);
+  }, [filters, me?.id, sources]);
 
   if (snap.phase === 'loading') return <><AppHeader /><div className="center"><Spinner /></div></>;
   if (snap.phase === 'gone' || snap.phase === 'error' || !snap.board || !snap.project) {
@@ -126,6 +167,49 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
     if (s.has(v)) s.delete(v); else s.add(v);
     return { ...f, [key]: s };
   });
+
+  // Files and links brought to the board become sources in your library and capsules citing them.
+  const canBring = canEdit && Boolean(me);
+  const topicAt = (el: EventTarget | null) => (el as HTMLElement | null)?.closest<HTMLElement>('[data-topic]')?.dataset.topic ?? INBOX;
+
+  async function bring(items: Brought, topic: string) {
+    if (!items.files.length && !items.links.length) { toast('Drop files, or links from a browser.'); return; }
+    if (bringing) { toast('Wait for the documents being added to finish.'); return; }
+    const limit = config?.limits?.document;
+    setBringing({ done: 0, total: items.files.filter((f) => !documentProblem(f, limit)).length + items.links.length });
+    const r = await addToBoard(items, {
+      topic, limit, dispatch: (op) => sync.dispatch(op),
+      progress: (done, total) => setBringing({ done, total }),
+    });
+    setBringing(null);
+    if (r.added) toast(`Added ${plural(r.added, 'capsule')}${r.reused ? `, ${r.reused} citing sources you already had` : ''}.`);
+    if (r.problems.length) toast(r.problems.length === 1 ? r.problems[0] : `${plural(r.problems.length, 'item')} could not be added. ${r.problems[0]}`);
+  }
+
+  const dropProps = {
+    onDragOver: (e: React.DragEvent) => {
+      if (!carriesItems(e.dataTransfer, e.target)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = canBring ? 'copy' : 'none';
+      if (canBring) { const t = topicAt(e.target); if (t !== dropTopic) setDropTopic(t); }
+    },
+    onDragLeave: (e: React.DragEvent) => {
+      // Dragging from outside the browser, Safari and Firefox often give no relatedTarget, even
+      // between two capsules: only the pointer leaving the board then clears the highlight.
+      const to = e.relatedTarget as Node | null;
+      const r = e.currentTarget.getBoundingClientRect();
+      const out = to ? !e.currentTarget.contains(to) : e.clientX <= r.left || e.clientX >= r.right || e.clientY <= r.top || e.clientY >= r.bottom;
+      if (out) setDropTopic(null);
+    },
+    onDrop: (e: React.DragEvent) => {
+      if (!carriesItems(e.dataTransfer, e.target)) return;
+      e.preventDefault();
+      setDropTopic(null);
+      if (!canBring) { toast(me ? 'You can only view this board.' : 'Sign in to add documents.'); return; }
+      void bring(droppedItems(e.dataTransfer), topicAt(e.target));
+    },
+  };
+  const pickDocuments = (topic: string) => { pickInto.current = topic; filePicker.current?.click(); };
 
   async function remove() {
     try {
@@ -162,7 +246,13 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
             <ListFilter size={16} /> <span className="hide-sm">Filters</span>{activeFilters ? ` (${activeFilters})` : ''}
           </Button>
           {(activeFilters > 0 || filters.q) && <span className="muted hide-sm">{shown} of {board.capsules.length}</span>}
+          {bringing && <span className="sync"><Spinner label="Adding documents" /> Adding {Math.min(bringing.done + 1, bringing.total)} of {bringing.total}…</span>}
           <div className="grow" />
+          {canBring && (
+            <Button onClick={() => pickDocuments(INBOX)} disabled={Boolean(bringing)} title="Add files as sources, each with a capsule">
+              <FilePlus size={16} /> <span className="hide-sm">Add documents</span>
+            </Button>
+          )}
           {canEdit && (
             <Button className="hide-sm" onClick={() => {
               const id = newId('t');
@@ -175,6 +265,7 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
             {(close) => (
               <>
                 {canEdit && <MenuItem onClick={() => { close(); const id = newId('t'); const err = sync.dispatch({ op: 'addTopic', topic: { id, title: 'New topic' } }); if (err) toast(err); }}><FolderInput size={16} /> New topic</MenuItem>}
+                {canBring && !share && <MenuItem onClick={() => { close(); setDialog('import'); }}><MessageSquareQuote size={16} /> Import from a conversation</MenuItem>}
                 <MenuItem onClick={() => { close(); setDialog('trash'); }}><Trash2 size={16} /> Trash ({board.trash.length})</MenuItem>
                 <MenuItem onClick={() => { close(); location.href = `/api/projects/${projectId}/export${share ? `?share=${encodeURIComponent(share)}` : ''}`; }}><Download size={16} /> Export as JSON</MenuItem>
                 {me && project.role === 'owner' && <MenuItem onClick={() => { close(); setDialog('share'); }}><Share2 size={16} /> Share</MenuItem>}
@@ -223,16 +314,24 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
         )}
       </div>
 
-      <main className="board">
+      <main className="board" {...dropProps}>
         <BoardView board={board} canEdit={canEdit} openId={panel && 'id' in panel ? panel.id : null} matches={matches}
-          onOpen={(id) => setPanel({ mode: 'view', id })} onAdd={(topic) => setPanel({ mode: 'add', topic })} dispatch={dispatch} />
+          onOpen={(id) => setPanel({ mode: 'view', id })} onAdd={(topic) => setPanel({ mode: 'add', topic })} dispatch={dispatch}
+          dropTopic={dropTopic} onAddDocuments={canBring ? pickDocuments : undefined} />
       </main>
+      <input ref={filePicker} type="file" multiple accept={DOCUMENT_ACCEPT} hidden
+        onChange={(e) => { const files = [...(e.target.files ?? [])]; e.target.value = ''; if (files.length) void bring({ files, links: [] }, pickInto.current); }} />
 
       {canEdit && (
         <button type="button" className="fab show-sm" aria-label="New capsule" onClick={() => setPanel({ mode: 'add', topic: 'inbox' })}><Plus size={24} /></button>
       )}
 
-      <CapsulePanel state={panel} setState={setPanel} board={board} projectId={projectId} share={share} canEdit={canEdit} dispatch={dispatch} />
+      <CapsulePanel state={panel} setState={setPanel} board={board} projectId={projectId} share={share} canEdit={canEdit} dispatch={dispatch}
+        sources={sources} library={library.data ?? []} signedIn={Boolean(me)} />
+      {canBring && !share && (
+        <ImportDialog open={dialog === 'import'} onClose={() => setDialog(null)} board={board}
+          defaultTarget={{ kind: 'project', projectId, topicId: INBOX }} />
+      )}
       {project.role === 'owner' && <ShareDialog open={dialog === 'share'} onClose={() => setDialog(null)} projectId={projectId} title={project.title} />}
       <TrashDialog open={dialog === 'trash'} onClose={() => setDialog(null)} board={board} canEdit={canEdit} dispatch={dispatch} />
       <Dialog open={dialog === 'delete'} onClose={() => setDialog(null)} title={project.role === 'owner' ? 'Delete this project?' : 'Leave this project?'}>

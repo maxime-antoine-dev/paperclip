@@ -40,5 +40,5 @@ seconds, so proxies do not close a quiet stream.
 
 ## Lot notes
 
-- `sources` came with lot 2. The API sends it, but the web app does not listen to it yet:
-  the library interface is still to be built.
+- `sources` came with lot 2. The web app refetches the board's cited sources when it
+  hears it.

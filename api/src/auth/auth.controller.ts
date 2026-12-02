@@ -4,12 +4,18 @@ import { ApiOkResponse, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagg
 import { GetServerConfigQuery } from './queries/get-server-config/get-server-config.query';
 import type { ServerConfig } from './queries/get-server-config/get-server-config.handler';
 
+class UploadLimitsDto {
+  @ApiProperty({ description: 'Largest capsule image, in bytes (MAX_UPLOAD_MB).' }) image!: number;
+  @ApiProperty({ description: 'Largest source document, in bytes (MAX_DOCUMENT_MB).' }) document!: number;
+}
+
 class ServerConfigDto {
   @ApiProperty() version!: string;
   @ApiProperty({ enum: ['open', 'invite-only'] }) signup!: string;
   @ApiProperty({ enum: ['smtp', 'console'], description: 'console: emails are printed in the server terminal.' }) emailDelivery!: string;
   @ApiProperty({ description: 'Password accounts must confirm their email before signing in.' }) emailVerification!: boolean;
   @ApiProperty({ enum: ['github', 'google'], isArray: true }) providers!: string[];
+  @ApiProperty({ type: UploadLimitsDto }) limits!: UploadLimitsDto;
 }
 
 /**

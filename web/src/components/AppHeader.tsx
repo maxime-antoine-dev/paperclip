@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router';
-import { Download, LogOut, Settings } from 'lucide-react';
+import { Link, NavLink, useNavigate } from 'react-router';
+import { BookOpen, Download, LogOut, Settings } from 'lucide-react';
 import { useSession } from '../lib/session.tsx';
 import { promptInstall, useCanInstall } from '../lib/pwa.ts';
 import { Avatar, Logo, Menu, MenuItem } from './ui.tsx';
@@ -21,6 +21,11 @@ export function AppHeader({ children, actions }: { children?: ReactNode; actions
         <div className="app-header__actions">
           {offline && <span className="pill pill--warning" title="Changes are kept on this device and sent when the connection is back.">Offline</span>}
           {actions}
+          {me && (
+            <NavLink to="/library" className="btn btn--sm btn--ghost header-link" title="Your sources">
+              <BookOpen size={16} /> <span className="hide-sm">Library</span>
+            </NavLink>
+          )}
           {me ? (
             <Menu label="Account" icon={<Avatar name={me.name} email={me.email} />}>
               {(close) => (

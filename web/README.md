@@ -11,12 +11,13 @@ board has its own sync engine. The board's rules come from [core](../core/README
 | Path | Holds |
 |---|---|
 | `main.tsx`, `app.tsx`, `index.html` | The entry point, then the routes and the providers (query client, session, toasts). |
-| [`pages/`](src/pages) | One file per page: projects, a project (and `/s/:token` share links), sign-in and sign-up, password reset, invitation, settings, the new-project dialog. |
+| [`pages/`](src/pages) | One file per page: projects, a project (and `/s/:token` share links), the library, sign-in and sign-up, password reset, invitation, settings, the new-project dialog. |
 | [`board/`](src/board) | The board, the capsule panel, the share dialog, the trash. |
+| [`library/`](src/library) | The source library's pieces (lot 2): the source form and panel, the add-source dialog, the source picker of the capsule form, the import dialog with its preview, and `documents.ts`, which turns files and links brought to a board into sources and capsules. |
 | [`components/`](src/components) | Small building blocks (`ui.tsx`), the header, the kind and status icons. |
-| [`lib/`](src/lib) | The sync engine (`sync.ts`), the session (`session.tsx`), device storage that never throws (`storage.ts`), the service worker and install prompt, the theme, date formatting, and lot 2's library store. |
-| [`server/`](src/server) | The typed API client (`client.ts`), the query client and its keys (`query-client.ts`), the generated `schema.d.ts`, and shared calls (`projects.ts`). |
-| [`styles/`](src/styles) | `tokens.css`, then `base`, `ui`, `app` and `board`. |
+| [`lib/`](src/lib) | The sync engine (`sync.ts`), the session (`session.tsx`), device storage that never throws (`storage.ts`), the service worker and install prompt, the theme, date and size formatting. |
+| [`server/`](src/server) | The typed API client (`client.ts`), the query client and its keys (`query-client.ts`), the generated `schema.d.ts`, and shared queries and calls: `projects.ts` (the project list, a board for a dialog) and `library.ts` (your library, a project's sources, and every change to a source). |
+| [`styles/`](src/styles) | `tokens.css`, then `base`, `ui`, `app`, `board` and `library`. |
 | [`public/`](src/public) | Icons, served at the site root. |
 
 The API client lives in `server/`, not `api/`. Vite serves `src/` at the site root, so a
@@ -43,8 +44,39 @@ Outside the board, use TanStack Query with `queryClient` from
 `ApiError` (asking again will not change the server's mind), retries other failures at
 most twice, and runs even when the browser says it is offline, so a failure becomes the
 page's own offline message. Query keys live in `keys` there (`projects`,
-`sharing(projectId)`, `invite(token)`), so a mutation invalidates exactly what it changed.
-Add a new key there, not inline.
+`sharing(projectId)`, `invite(token)`, `library(owner)`, `projectSources(projectId, cited)`,
+`board(projectId)`), so a mutation invalidates exactly what it changed. Add a new key
+there, not inline.
+
+## The library
+
+[`src/server/library.ts`](src/server/library.ts) holds the library's queries and changes:
+
+- `useLibrary()`: your sources, keyed by account, kept on the device under
+  `paperclip:library` with the owner's id, so the library and the source picker open
+  offline and never show another account's copy. Changing a source needs a connection:
+  sources are not queued like board operations.
+- Every change (`addSource`, `addDocument`, `updateSource`, `deleteSource`,
+  `replaceDocument`, `removeDocument`) puts the server's answer in the cache and on the
+  device, then refetches the sources of open boards.
+- `useProjectSources(projectId, share, cited)`: the sources a board cites, as its members
+  see them. `cited` (from core's `sourceIdsOf`) is part of the key, so a capsule that
+  starts citing a new source refetches it. The board looks a source up in your library
+  first, then in the project's.
+- `documentUrl(id, via)`: a document through the project (with `?share=` for a link
+  visitor), or from your own library.
+
+Forms inside a portal still pass their events up the React tree: the add-source dialog
+opened from the capsule form's picker stops its submit there, or it would submit the
+capsule too.
+
+Drops on a board go through `carriesItems` in
+[`src/library/documents.ts`](src/library/documents.ts): files, or links from outside the
+page. A link dropped on a text field is left to the browser, which types it in, and a drag
+that starts on the page (a link or an image in a capsule) is ignored (`watchPageDrags`).
+The project page also cancels drops elsewhere on the page, so a file dropped beside the
+board does not open in the browser. Import is offered to project members only: the API
+checks membership, not share links.
 
 In [`ShareDialog`](src/board/ShareDialog.tsx), every change goes through one mutation,
 `act(run, done)`, and answers with the whole sharing state, which replaces the cached one.
@@ -62,7 +94,8 @@ The mutation calls `run` later, so read what you need from the event (`e.target.
   answer's entries are replayed on the copy of the server board, then the queue on top. A
   gap, a replay that fails, or `reset` reloads the whole board.
 - Server-Sent Events: `version` pulls the missing entries, `meta` and `access` reload,
-  and `deleted` closes the board. It does not listen to `sources` yet.
+  `deleted` closes the board, and `sources` calls `onSources`, which the project page uses
+  to refetch the cited sources and your library.
 - Offline, it retries with a backoff from 2 to 60 seconds. A 403 or 404 on sending drops
   the queue and reloads.
 
@@ -82,6 +115,7 @@ can swap the tokens.
 
 ## Lot notes
 
-- Lot 2's library store and its API calls, [`src/lib/library.ts`](src/lib/library.ts), are
-  written but nothing uses them yet, and they were never run. The library page, the source
-  picker, dropping files and links, and the import preview are still to be built.
+- Lot 2 added the library page (`/library`), the source panel and form, the source picker
+  and citation in the capsule panel, dropping files and links on the board and on a topic,
+  **Add documents**, the import dialog, and the export buttons. Capsules saved before lot 2
+  have no `sourceId` or `locator`, and the capsule form treats both as empty.

@@ -23,4 +23,12 @@ export const keys = {
   projects: ['projects'] as const,
   sharing: (projectId: string) => ['sharing', projectId] as const,
   invite: (token: string) => ['invite', token] as const,
+  /** Your source library, per account, so one account never sees another's cached copy. */
+  library: (owner: string) => ['library', owner] as const,
+  libraries: ['library'] as const,
+  /** The sources a project cites. `cited` lists their ids, so a new citation refetches. */
+  projectSources: (projectId: string, cited: string) => ['project-sources', projectId, cited] as const,
+  projectSourcesOf: (projectId: string) => ['project-sources', projectId] as const,
+  /** A project's board, read once by a dialog that needs its topics. */
+  board: (projectId: string) => ['board', projectId] as const,
 };

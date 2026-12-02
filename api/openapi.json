@@ -1133,6 +1133,9 @@
             "description": "Password accounts must confirm their email before signing in.",
             "type": "boolean"
           },
+          "limits": {
+            "$ref": "#/components/schemas/UploadLimitsDto"
+          },
           "providers": {
             "items": {
               "enum": [
@@ -1159,7 +1162,8 @@
           "signup",
           "emailDelivery",
           "emailVerification",
-          "providers"
+          "providers",
+          "limits"
         ],
         "type": "object"
       },
@@ -1744,6 +1748,23 @@
             "type": "number"
           }
         },
+        "type": "object"
+      },
+      "UploadLimitsDto": {
+        "properties": {
+          "document": {
+            "description": "Largest source document, in bytes (MAX_DOCUMENT_MB).",
+            "type": "number"
+          },
+          "image": {
+            "description": "Largest capsule image, in bytes (MAX_UPLOAD_MB).",
+            "type": "number"
+          }
+        },
+        "required": [
+          "image",
+          "document"
+        ],
         "type": "object"
       },
       "UploadedImageDto": {

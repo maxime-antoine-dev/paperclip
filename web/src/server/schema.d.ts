@@ -827,6 +827,7 @@ export interface components {
             emailDelivery: "smtp" | "console";
             /** @description Password accounts must confirm their email before signing in. */
             emailVerification: boolean;
+            limits: components["schemas"]["UploadLimitsDto"];
             providers: ("github" | "google")[];
             /** @enum {string} */
             signup: "open" | "invite-only";
@@ -983,6 +984,12 @@ export interface components {
             /** @enum {string} */
             visibility?: "friends" | "private";
             year?: number | null;
+        };
+        UploadLimitsDto: {
+            /** @description Largest source document, in bytes (MAX_DOCUMENT_MB). */
+            document: number;
+            /** @description Largest capsule image, in bytes (MAX_UPLOAD_MB). */
+            image: number;
         };
         UploadedImageDto: {
             id: string;

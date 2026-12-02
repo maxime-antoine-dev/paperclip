@@ -5,6 +5,7 @@ import './styles/base.css';
 import './styles/ui.css';
 import './styles/app.css';
 import './styles/board.css';
+import './styles/library.css';
 import { App } from './app.tsx';
 import { applyTheme } from './lib/theme.ts';
 import { startServiceWorker } from './lib/sw.ts';

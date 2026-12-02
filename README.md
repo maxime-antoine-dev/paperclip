@@ -9,8 +9,8 @@ phones and computers, and keeps working offline.
 paperclip is an API and a web app, with a single SQLite file. You can use the hosted
 version or run your own.
 
-> Status: **lot 1 (foundation)** is done, and **lot 10** moved it to an API and a web app.
-> **Lot 2 (sources)** is in progress. What is built, what is verified and what comes next
+> Status: **lot 1 (foundation)** and **lot 2 (sources)** are done, and **lot 10** moved
+> paperclip to an API and a web app. What is built, what is verified and what comes next
 > are in [STATUS.md](STATUS.md). The feature roadmap is in [docs/brainstorm.md](docs/brainstorm.md).
 
 ## What it does today
@@ -25,9 +25,24 @@ version or run your own.
 - **Sharing**: invite people by email as editors or viewers, or turn on a link. Anyone
   with a view link can read without an account, and an edit link lets signed-in people
   edit. Turning a link off removes everyone who joined through it.
+- **Source library**: one per account, across projects. A source has its citation
+  (authors, year, where it was published, DOI, ISBN, link, pages), tags, a private note,
+  a "to check" note and at most one document (PDF, image, Word, text, table, EPUB, audio).
+  The library is grouped by kind, guessed from the DOI, ISBN, link or file, with search
+  and filters by year, project, tag and "to check". A capsule cites a source with a
+  locator, such as a page; people in the project see the citation and can open the
+  document, never your notes.
+- **Bring material in fast**: drop files or links on the board or on a topic (or use
+  **Add documents**): each becomes a source and a capsule citing it. A source you already
+  have, by DOI, ISBN, link or identical file, is reused.
+- **Import from past AI conversations**: copy a prompt into an old ChatGPT or Claude
+  conversation, paste its answer back, and check everything in a preview before it lands
+  in your library, a project or a new project. The format is published in
+  [docs/import-format.md](docs/import-format.md).
 - **Install**: a Progressive Web App. Use "Install" in the browser, or "Add to Home
   Screen" on iPhone and iPad.
-- **Export**: any project downloads as JSON and imports back.
+- **Export**: any project downloads as JSON, with the sources it cites, and imports back.
+  The library exports whole or in part, and your account export includes it.
 - Light and dark themes, responsive down to phone width.
 
 ## Run it on your machine
@@ -162,6 +177,9 @@ These paths are written but have not been tried end to end:
 - GitHub and Google sign-in.
 - Installing the app and dragging cards on a real phone. The phone layout was checked in a
   narrow desktop browser frame.
+- Dragging files from the desktop or links from another browser onto a board (the drop
+  itself was tested with simulated drags), and pasting the import prompts into a real
+  ChatGPT or Claude conversation.
 - Running behind a separate HTTPS reverse proxy. `docker compose up` itself was run and
   used in a browser. Details are in [STATUS.md](STATUS.md).
 

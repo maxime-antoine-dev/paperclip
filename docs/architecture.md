@@ -171,11 +171,17 @@ lot 4, will need a CRDT for the text itself (Yjs is the likely choice), not this
   generates from the API's OpenAPI file. A route or a payload the API does not have does
   not compile.
 - **TanStack Query** holds server state outside the board: the project list, sharing,
-  invitations. The project list is also kept on the device, so it shows offline.
+  invitations, the source library and the sources a board cites. The project list and
+  the library are also kept on the device, so they show offline.
 - **The board keeps its own sync engine** (`ProjectSync`, `web/src/lib/sync.ts`), as
   described above. A request cache does not fit optimistic operations with a queue.
-- **The source library** has its own small store (`web/src/lib/library.ts`), kept on the
-  device like the board. Its pages are still to be built in lot 2.
+- **Files and links brought to a board** become sources first, then capsules: each file or
+  link is sent to `POST /api/sources` with `reuse`, and a capsule citing the source comes
+  back as an ordinary `addCapsule` operation. Sources need a connection; the capsules then
+  sync like any other change.
+- **Imports are read in the browser.** Core's `readImport` turns a chatbot's answer or a
+  library file into a draft, the preview edits it, and `POST /api/import` receives only
+  what was kept. The format is in [import-format.md](import-format.md).
 
 ## Access
 

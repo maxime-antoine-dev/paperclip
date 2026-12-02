@@ -2,7 +2,7 @@
 // a finger drags it by its symbol (so the page still scrolls under a finger).
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, FilePlus, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react';
 import { byOrder, INBOX, KINDS, STATUSES, type Board, type Capsule, type Topic } from '@paperclip/core/model';
 import type { Op } from '@paperclip/core/ops';
 import { StatusIcon } from '../components/icons.tsx';
@@ -18,9 +18,13 @@ type Props = {
   onOpen: (id: string) => void;
   onAdd: (topicId: string) => void;
   dispatch: (op: Op) => string | null;
+  /** The topic files or links are being dragged over, from outside the page. */
+  dropTopic?: string | null;
+  /** Opens the file picker for "Add documents" into a topic; absent when you cannot. */
+  onAddDocuments?: (topicId: string) => void;
 };
 
-export function BoardView({ board, canEdit, openId, matches, onOpen, onAdd, dispatch }: Props) {
+export function BoardView({ board, canEdit, openId, matches, onOpen, onAdd, dispatch, dropTopic, onAddDocuments }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const [target, setTarget] = useState<Target | null>(null);
@@ -155,6 +159,7 @@ export function BoardView({ board, canEdit, openId, matches, onOpen, onAdd, disp
         <TopicCard key={t.id} topic={t} index={i} count={board.topics.length}
           capsules={board.capsules.filter((c) => c.topic === t.id).sort(byOrder)}
           canEdit={canEdit} openId={openId} dragId={dragId} target={target?.topic === t.id ? target : null}
+          dropping={dropTopic === t.id} onAddDocuments={onAddDocuments}
           editing={editing === t.id} setEditing={(v) => setEditing(v ? t.id : null)}
           matches={matches} onOpen={open} onAdd={onAdd} dispatch={dispatch} />
       ))}
@@ -166,6 +171,7 @@ function TopicCard(props: {
   topic: Topic; index: number; count: number; capsules: Capsule[]; canEdit: boolean; openId: string | null;
   dragId: string | null; target: Target | null; editing: boolean; setEditing: (v: boolean) => void;
   matches: (c: Capsule) => boolean; onOpen: (id: string) => void; onAdd: (topicId: string) => void; dispatch: (op: Op) => string | null;
+  dropping: boolean; onAddDocuments?: (topicId: string) => void;
 }) {
   const { topic: t, capsules, canEdit, target, editing } = props;
   const isInbox = t.id === INBOX;
@@ -180,7 +186,7 @@ function TopicCard(props: {
   }
 
   return (
-    <section className={`topic${isInbox ? ' topic--inbox' : ''}`} data-topic={t.id} aria-label={t.title}>
+    <section className={`topic${isInbox ? ' topic--inbox' : ''}${props.dropping ? ' is-over' : ''}`} data-topic={t.id} aria-label={t.title}>
       {editing ? (
         <form className="topic__form" onSubmit={save}>
           <label className="visually-hidden" htmlFor={`tt-${t.id}`}>Topic name</label>
@@ -204,6 +210,7 @@ function TopicCard(props: {
                 {(close) => (
                   <>
                     <MenuItem onClick={() => { close(); props.setEditing(true); }}><Pencil size={15} /> Rename</MenuItem>
+                    {props.onAddDocuments && <MenuItem onClick={() => { close(); props.onAddDocuments!(t.id); }}><FilePlus size={15} /> Add documents</MenuItem>}
                     {!isInbox && <MenuItem disabled={props.index <= 1} onClick={() => { close(); props.dispatch({ op: 'moveTopic', id: t.id, dir: -1 }); }}><ArrowUp size={15} /> Move earlier</MenuItem>}
                     {!isInbox && <MenuItem disabled={props.index >= props.count - 1} onClick={() => { close(); props.dispatch({ op: 'moveTopic', id: t.id, dir: 1 }); }}><ArrowDown size={15} /> Move later</MenuItem>}
                     {!isInbox && (
@@ -234,7 +241,7 @@ function TopicCard(props: {
           </CapsuleSlot>
         ))}
         {target && target.before === null && marker}
-        {!capsules.length && <span className="empty-hint">{isInbox ? 'Nothing to sort.' : canEdit ? 'Drop capsules here.' : 'Empty.'}</span>}
+        {!capsules.length && <span className="empty-hint">{isInbox ? (props.onAddDocuments ? 'Nothing to sort. Drop files or links here.' : 'Nothing to sort.') : canEdit ? 'Drop capsules, files or links here.' : 'Empty.'}</span>}
       </div>
     </section>
   );

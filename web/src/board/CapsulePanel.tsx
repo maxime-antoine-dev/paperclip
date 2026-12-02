@@ -1,6 +1,7 @@
 // The side panel (a full-screen sheet on phones): read a capsule, edit it, or add one.
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
 import { ImagePlus, X } from 'lucide-react';
 import { KINDS, STATUSES, newId, type Board, type Capsule, type CapsuleFields } from '@paperclip/core/model';
 import type { Op } from '@paperclip/core/ops';
@@ -8,6 +9,10 @@ import { client, unwrap, formBody, errorText } from '../server/client.ts';
 import { imageUrl } from '../lib/sync.ts';
 import { when } from '../lib/format.ts';
 import { Button, Field, IconButton, KindBadge, StatusSwatch, useToast } from '../components/ui.tsx';
+import type { LibrarySource } from '@paperclip/core/sources';
+import { documentUrl, type AnySource } from '../server/library.ts';
+import { DocumentLink, SourceKindTag, SourceLine, isImageFile } from '../library/SourceBits.tsx';
+import { SourcePicker } from '../library/SourcePicker.tsx';
 
 export type PanelState = null | { mode: 'view' | 'edit'; id: string } | { mode: 'add'; topic: string };
 
@@ -19,6 +24,10 @@ type Props = {
   canEdit: boolean;
   dispatch: (op: Op) => string | null;
   setState: (s: PanelState) => void;
+  /** Every source this board can show or cite: your library and the ones the project cites. */
+  sources: Map<string, AnySource>;
+  library: LibrarySource[];
+  signedIn: boolean;
 };
 
 export function CapsulePanel(props: Props) {
@@ -53,7 +62,7 @@ export function CapsulePanel(props: Props) {
   );
 }
 
-function View({ c, board, projectId, share, canEdit, dispatch, setState }: Props & { c: Capsule }) {
+function View({ c, board, projectId, share, canEdit, dispatch, setState, sources, library }: Props & { c: Capsule }) {
   const toast = useToast();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -144,11 +153,16 @@ function View({ c, board, projectId, share, canEdit, dispatch, setState }: Props
         {c.detail ? <p className="detail">{c.detail}</p> : <p className="panel__meta">No detail yet.</p>}
       </section>
 
+      {c.sourceId && (
+        <CitedSource id={c.sourceId} locator={c.locator ?? ''} sources={sources} mine={library.some((s) => s.id === c.sourceId)}
+          via={{ projectId, share }} />
+      )}
+
       {(c.source || c.link || c.ref || c.next) && (
         <section>
-          <h3>Sources and next step</h3>
+          <h3>{c.sourceId ? 'Notes and next step' : 'Sources and next step'}</h3>
           <dl className="facts">
-            {c.source && <><dt>Source</dt><dd>{c.source}</dd></>}
+            {c.source && <><dt>{c.sourceId ? 'Source, as text' : 'Source'}</dt><dd>{c.source}</dd></>}
             {c.link && <><dt>Link</dt><dd>{link ? <a href={link} target="_blank" rel="noopener noreferrer">{c.link}</a> : c.link}</dd></>}
             {c.ref && <><dt>Reference</dt><dd className="mono">{c.ref}</dd></>}
             {c.next && <><dt>Next step</dt><dd>{c.next}</dd></>}
@@ -194,11 +208,12 @@ function View({ c, board, projectId, share, canEdit, dispatch, setState }: Props
 
 const EMPTY: CapsuleFields = {
   title: '', type: 'idea', status: 'new', detail: '', source: '', link: '', ref: '', image: '', next: '', check: '', optional: false, aiRequest: null,
+  sourceId: '', locator: '',
 };
 
-function Form({ c, state, board, projectId, dispatch, setState }: Props & { c: Capsule | null }) {
+function Form({ c, state, board, projectId, dispatch, setState, sources, library, signedIn }: Props & { c: Capsule | null }) {
   const editing = state?.mode === 'edit' && c;
-  const [v, setV] = useState<CapsuleFields>(() => (c ? { ...EMPTY, ...pick(c) } : EMPTY));
+  const [v, setV] = useState<CapsuleFields>(() => (c ? pick(c) : EMPTY));
   const [topic, setTopic] = useState(state?.mode === 'add' ? state.topic : c?.topic ?? 'inbox');
   const [error, setError] = useState('');
   const [uploading, setUploading] = useState(false);
@@ -217,9 +232,10 @@ function Form({ c, state, board, projectId, dispatch, setState }: Props & { c: C
     let id: string;
     if (editing) {
       const patch: Partial<CapsuleFields> = {};
+      const before = pick(c);
       for (const k of Object.keys(v) as (keyof CapsuleFields)[]) {
         if (k === 'aiRequest') continue;
-        if (JSON.stringify(v[k]) !== JSON.stringify(c[k])) (patch as Record<string, unknown>)[k] = v[k];
+        if (JSON.stringify(v[k]) !== JSON.stringify(before[k])) (patch as Record<string, unknown>)[k] = v[k];
       }
       id = c.id;
       if (!Object.keys(patch).length) { setState({ mode: 'view', id }); return; }
@@ -267,7 +283,9 @@ function Form({ c, state, board, projectId, dispatch, setState }: Props & { c: C
       <Field label="Detail" htmlFor="f-detail">
         <textarea id="f-detail" rows={6} value={v.detail} onChange={(e) => set('detail', e.target.value)} placeholder="What it is, the key numbers, why it matters here" />
       </Field>
-      <Field label="Source" htmlFor="f-source">
+      <SourcePicker sourceId={v.sourceId ?? ''} locator={v.locator ?? ''} choices={sources} library={library} canAdd={signedIn}
+        onChange={(sourceId, locator) => setV((x) => ({ ...x, sourceId, locator }))} />
+      <Field label={v.sourceId ? 'Source, as text' : 'Source'} htmlFor="f-source" hint={v.sourceId ? undefined : 'Or write it here, for a source not in a library.'}>
         <input id="f-source" value={v.source} onChange={(e) => set('source', e.target.value)} placeholder="Author year, title, or where it comes from" />
       </Field>
       <Field label="Link" htmlFor="f-link">
@@ -303,9 +321,44 @@ function Form({ c, state, board, projectId, dispatch, setState }: Props & { c: C
   );
 }
 
+/** The editable fields, with the lot 2 ones that older capsules lack filled in as empty. */
 function pick(c: Capsule): CapsuleFields {
   const { title, type, status, detail, source, link, ref, image, next, check, optional, aiRequest } = c;
-  return { title, type, status, detail, source, link, ref, image, next, check, optional, aiRequest };
+  return { title, type, status, detail, source, link, ref, image, next, check, optional, aiRequest, sourceId: c.sourceId ?? '', locator: c.locator ?? '' };
+}
+
+/** The library source a capsule cites, as the people in the project see it. */
+function CitedSource({ id, locator, sources, mine, via }: {
+  id: string; locator: string; sources: Map<string, AnySource>; mine: boolean; via: { projectId: string; share: string | null };
+}) {
+  const s = sources.get(id);
+  if (!s) {
+    return (
+      <section>
+        <h3>Source</h3>
+        <p className="panel__meta">It cites a source that was deleted, or that is still loading.</p>
+        {locator && <p className="panel__meta">At {locator}.</p>}
+      </section>
+    );
+  }
+  const url = s.file ? documentUrl(id, via) : null;
+  const owner = 'owner' in s && !mine ? s.owner.name : null;
+  return (
+    <section>
+      <h3>Source</h3>
+      <div className="cited">
+        <SourceKindTag kind={s.kind} />
+        <SourceLine s={s} link locator={locator} />
+        {s.file && url && isImageFile(s.file) && (
+          <figure className="figure"><a href={url} target="_blank" rel="noopener noreferrer"><img src={url} alt={s.title} loading="lazy" /></a></figure>
+        )}
+        {s.file && url && <DocumentLink file={s.file} url={url} />}
+        <span className="panel__meta">
+          {mine ? <Link to={`/library?source=${encodeURIComponent(id)}`}>Open in your library</Link> : owner ? `From ${owner}’s library.` : null}
+        </span>
+      </div>
+    </section>
+  );
 }
 
 async function uploadImage(projectId: string, file: File): Promise<string> {

@@ -20,8 +20,9 @@ ones the web app uses are listed in [docs/API.md](../../../docs/API.md).
 ## Queries
 
 - `GetServerConfigQuery`: the API version, `signup` (`open` or `invite-only`), the mail
-  delivery (`smtp` or `console`), whether email confirmation is required, and the social
-  providers that are set up.
+  delivery (`smtp` or `console`), whether email confirmation is required, the social
+  providers that are set up, and `limits`: the largest capsule image and source document,
+  in bytes (`MAX_UPLOAD_MB`, `MAX_DOCUMENT_MB`), so the app refuses a file before sending it.
 
 ## Hooks
 

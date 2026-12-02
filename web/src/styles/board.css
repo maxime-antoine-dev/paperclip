@@ -115,7 +115,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 
 @media (max-width: 720px) {
   .board-toolbar__inner { padding: var(--space-2) var(--space-3); }
-  .search { flex: 1 1 auto; }
+  .search { flex: 1 1 0; }
   .board { padding: var(--space-3) var(--space-3) 120px; }
   .topics { grid-template-columns: 1fr; gap: var(--space-3); }
   .capsule { min-height: 38px; }

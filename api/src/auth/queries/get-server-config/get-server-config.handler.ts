@@ -12,6 +12,8 @@ export type ServerConfig = {
   emailDelivery: 'smtp' | 'console';
   emailVerification: boolean;
   providers: ('github' | 'google')[];
+  /** Upload limits in bytes, so the app can refuse a file before sending it. */
+  limits: { image: number; document: number };
 };
 
 /** api/package.json, from src/ in the tests and from dist/ once built. */
@@ -34,6 +36,7 @@ export class GetServerConfigHandler implements IQueryHandler<GetServerConfigQuer
       emailDelivery: this.mail.delivery,
       emailVerification: this.config.smtpUrl !== null,
       providers,
+      limits: { image: this.config.maxUploadBytes, document: this.config.maxDocumentBytes },
     });
   }
 }

@@ -3,7 +3,7 @@
 | Lot | Scope | State |
 |---|---|---|
 | 1 | Foundation: accounts, projects, board, live sync, offline, PWA, sharing, import and export, Docker | **Done**, not yet deployed anywhere |
-| 2 | Sources and documents: drag and drop, source library sorted by kind, import from past AI conversations with a preview, JSON export and import of sources | **In progress** |
+| 2 | Sources and documents: drag and drop, source library sorted by kind, import from past AI conversations with a preview, JSON export and import of sources | **Done**, not yet deployed anywhere |
 | 3 | AI: own keys, Ollama, Sign in with ChatGPT, MCP connector, project chat, source formatting | Proposed |
 | 4 | Writing: redact mode (capsules and running text kept in step), a redacted text per capsule, section and full drafts, built-in and custom prompts, presets with their own export modes | Proposed |
 | 5 | Working together: friends and their source libraries, comments, presence, activity, ownership transfer | Proposed |
@@ -13,7 +13,7 @@
 | 9 | Publishing online: a public link to a finished piece, with interactive charts, as a snapshot you republish, safe to show strangers | Proposed |
 | 10 | An API and a web app, on CQRS: a NestJS API with commands and queries, TypeORM on SQLite, OpenAPI, and the React app typed from it; a refactor with no change for users | **Done**, not yet deployed anywhere |
 
-Next: the rest of lot 2, then lot 3, lot 8, lot 4 and lot 9. Decisions so far are listed
+Next: lot 3, then lot 8, lot 4 and lot 9. Decisions so far are listed
 in [docs/brainstorm.md](docs/brainstorm.md#decided).
 
 The scope of each proposed lot is in [docs/brainstorm.md](docs/brainstorm.md).
@@ -48,43 +48,83 @@ follow-up list below, not into the diff.
 - **Duplicate detection** by DOI, ISBN, link and identical file. The preview needs it.
   Dropping a file or link you already have reuses your source.
 
-## Lot 2: where it stopped (2026-12-02)
+## Lot 2: what was verified
 
-Paused halfway, then carried into the new layout by lot 10. It resumes on the API and
-web app as they are now.
+- `npm run check` passes: type-check, lint, 107 tests, the production build, and the
+  OpenAPI file and web types are current. The lot 2 tests cover the source rules
+  (`core/test/sources.test.ts`), the import format (`core/test/exchange.test.ts`),
+  citations in operations (`core/test/ops.test.ts`), the HTTP routes (the lot 2 block of
+  `api/test/api.test.ts`), and the document swap
+  (`api/src/sources/source-documents.service.spec.ts`).
+- **The document defect is fixed.** Replacing or removing a document renames the old file
+  aside, writes the row, and only then deletes it; if the row fails, the old file is put
+  back. The new spec makes the write fail and checks the file on disk each time. Changes
+  to one document now run one after the other, so two overlapping ones (a replace and a
+  remove) cannot put back each other's files; the spec checks the order.
+- **In a browser** (headless Chrome against `npm run dev`, two accounts and a link visitor),
+  24 checks pass with no console errors:
+  - the Library link in the header, the empty library;
+  - adding a source by hand (kind guessed from the ISBN), and one with a PDF (titled from
+    the file, kind unsure, then confirmed), the document served;
+  - replacing, removing and attaching a document from the source panel;
+  - editing tags, the private note and "to check";
+  - the library grouped by kind with counts, and the kind, search, tag and "to check"
+    filters;
+  - a duplicate ISBN flagged while typing;
+  - dropping files on a topic and links on the inbox: a source and a citing capsule each,
+    with the capsule kind from the source kind, and a refused `.exe` reported by name;
+  - dropping a link you already have, and **Add documents** with a file you already have:
+    both reuse your source;
+  - a link dropped on a text field left to the field, and a drag that starts on the page
+    adding nothing;
+  - citing a source from the capsule form with a locator, and adding a new source from the
+    picker and citing it at once;
+  - board search finding a capsule by its source's author;
+  - a link visitor reading the citation and opening the document, without seeing the
+    owner's note or "to check";
+  - a member seeing whose library a source comes from, citing a source the project cites,
+    and not seeing the owner's other sources;
+  - **live**: the owner renames a source, and the member's open panel follows;
+  - importing a chatbot answer (with text around a code fence): the *whole project* prompt,
+    the preview flagging a source with no identifier and a duplicate, fixing a link,
+    leaving a source out, a new project created with its topic, capsules marked "to check",
+    and the duplicate reused;
+  - importing into the open project from its menu, after going back to the answer (still
+    there), the capsule arriving live;
+  - exporting the library, and importing that file back with no copies;
+  - selecting sources for a partial export, deleting a source;
+  - the library offline, from the copy on the device.
+  
+  The run found three bugs, all fixed: the add-source dialog opened from the capsule
+  form also submitted the capsule (React passes events up through portals); re-importing
+  your own export would have copied sources with no DOI, ISBN or link; and on a phone the
+  new **Add documents** button pushed the project menu onto a second line.
+- **A code review** of the lot found eight problems, all fixed:
+  - the document swap needed one change at a time per document;
+  - the page's drop guard stopped links from being dropped into text fields;
+  - links and images dragged from the page itself became sources;
+  - "Change the text" in the import lost the pasted answer;
+  - the import preview's Year field refused negative years;
+  - the progress count included refused files;
+  - the topic highlight flickered in Safari and Firefox;
+  - the import was offered to someone viewing through a link (only members can import).
+- **The first 23 checks pass against `docker compose up`** (before the review fixes, which
+  touch the web app only and the document service). Through nginx, a 25 MB document
+  is stored, and a 32 MB one gets the API's `TOO_LARGE` answer, not an nginx error page
+  (nginx allows 40 MB, `MAX_BODY_SIZE`).
+- Screenshots of the library, the import preview and the board were checked at desktop
+  width and at 390 px.
 
-**Done and tested** (tests in `core/test/sources.test.ts`, `core/test/exchange.test.ts`,
-`core/test/ops.test.ts`, and the lot 2 block of `api/test/api.test.ts`):
+## Lot 2: what was not verified
 
-- `core/src/sources.ts`: source kinds, cleaning (strict and lenient), kind guessing,
-  DOI, ISBN and link normalization, duplicate keys, accepted document types, citation lines.
-- `core/src/exchange.ts`: the import format, the forgiving reader, the three prompts, the
-  library export.
-- Capsules carry `sourceId` and `locator` (`core/src/ops.ts`, `model.ts`, `importer.ts`).
-- API: the `sources` module (`/api/sources`: list, add with or without a document, edit,
-  delete, document; `/api/projects/:id/sources` with its documents) and the `exchange`
-  module (`/api/import`, project export in format version 2, library export). Project
-  import reuses sources you already have. The account export includes the library, and
-  deleting an account removes its documents. `MAX_DOCUMENT_MB` defaults to 30. The tables
-  come from migration `002_source_library`, now applied by the TypeORM baseline.
-- A capsule may cite only your own sources, or ones its project already cites.
-- Images and documents over the size limit are refused before their body is read. This
-  also changes the lot 1 image upload.
-
-**Not done:**
-
-- The whole web interface. Only `web/src/lib/library.ts` (the library store and its API
-  calls, now on the typed client) is written. Nothing uses it yet and it was never run.
-  Still to build: the library page, the source panel, the source picker and citation in the
-  capsule panel, dropping files and links on the board, "Add documents", the import dialog
-  with prompts and preview, export buttons, and the Library link in the header.
-- `docs/import-format.md` (the published format).
-- Nothing of lot 2 was tried in a browser.
-- **A defect to fix**: replacing or removing a source's document changes the file on disk
-  before the database row (`set-source-file.handler.ts`, `remove-source-file.handler.ts`),
-  with no undo. If the row update fails, the row describes a file that is no longer there.
-  Adding a source already cleans up after a failure; these two should write the new file
-  under a new name, update the row, then remove the old file.
+- **Real drags from outside the browser.** The checks dispatched drop events carrying files
+  and links; dragging from Finder or Explorer, or a link from Safari's or Firefox's address
+  bar (Firefox also sends its own link type), was not tried.
+- **Real chatbot answers.** The three prompts were not pasted into ChatGPT or Claude. The
+  reader was tested on hand-written answers in the shapes chatbots use.
+- **Copying a prompt** to the clipboard (headless Chrome has no clipboard).
+- **Add documents on a real phone**, and the library on one. The phone layout was checked
+  at 390 px in desktop Chrome.
 
 ## Lot 10: what was verified
 
@@ -130,8 +170,6 @@ web app as they are now.
   NestJS API. Better Auth's handler is mounted as before and the password routes work;
   these were never tried, as in lot 1.
 - Running behind a separate HTTPS reverse proxy.
-- The source library's web code (`web/src/lib/library.ts`): it type-checks against the
-  generated types, but nothing uses it yet. The API routes behind it are tested.
 - Importing a board file with images through the web dialog. The API import is tested.
 - Deleting an account through the settings page. The API path is tested.
 
@@ -230,6 +268,17 @@ Known gaps. Each one is a decision, not an oversight.
   and duplicates are reused.
 - **No storage quota per account** (already a lot 7 item). Documents make it more pressing:
   a document can be up to `MAX_DOCUMENT_MB`.
+- **Sources cannot be added or changed offline.** Board changes queue on the device;
+  sources may carry a file, and queueing files means keeping them on the device
+  (IndexedDB) until the connection is back. Dropping a file offline says so and adds
+  nothing. Worth it if people collect material without a connection.
+- **The same source twice in one import file becomes two sources**, unless it is already
+  in your library. Chatbots rarely repeat a reference, and merging them needs a choice in
+  the preview.
+- **Dropping files on the library page does nothing.** Use **Add source**, or drop them on a
+  board. Small, and it fits the design pass.
+- **Board chips do not show that a capsule cites a source**: the panel does. A mark on the
+  chip belongs to the design pass, with the other marks.
 
 ## Follow-ups (out of lot 10)
 

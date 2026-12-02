@@ -70,5 +70,5 @@ the choices made in the preview.
 
 - Board format version 2, the library format and `POST /api/import` came with lot 2.
   Version 1 files and the original `board.json` still import.
-- The import preview and the export buttons are not built in the web app yet, and
-  `docs/import-format.md`, the published format, is not written yet.
+- The import preview is the web app's import dialog (library page and project menu), and
+  the published format is [docs/import-format.md](../../../docs/import-format.md).
