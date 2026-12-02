@@ -14,7 +14,7 @@ from the product owner, the others from the first brainstorm.
 
 ## How the lots depend on each other
 
-Build order: 10 in the middle of 2, then the rest of 2, then 3, 8, 4, 9. Lots 5, 6 and 7
+Build order: 10 in the middle of 2 (done), then the rest of 2, then 3, 8, 4, 9. Lots 5, 6 and 7
 are not ordered yet. "Leaves room for"
 means the lot must not close the door on a later one. It does not mean building it.
 
@@ -485,167 +485,21 @@ Word and PDF exports of lot 4.
   - A view count with no cookies and no tracking, and an RSS feed of a person's published
     pieces.
 
-## Lot 10: An API and a web app, on CQRS
+## Lot 10: An API and a web app, on CQRS (done)
 
-The goal is that paperclip becomes a backend API and a separate web app, with CQRS on
-the API, built the way the owner's homeflix music API and front are. It is a refactor:
-nobody using paperclip should notice anything. It runs in the middle of lot 2: lot 2's
-work so far moves into the new layout, and lot 2 finishes there. Every later lot is
-written once, in the new shape.
+paperclip became a NestJS API with commands and queries, TypeORM on SQLite and an
+OpenAPI file, plus a React app typed from that file, with the board code they share in
+`core/`. It is one repository with three npm workspaces, and Docker runs it as two
+containers from one `docker-compose.yml`. Nobody using paperclip should notice a change.
+Lot 2's work so far moved with it. How it works is in
+[docs/architecture.md](architecture.md); what was verified is in
+[STATUS.md](../STATUS.md).
 
-### Why now
-
-- Lots 3, 8, 4 and 9 add AI runs, datasets, drafting and public pages. Each one is
-  easier to keep apart as its own module, with its own commands and queries, than as
-  more routes in `app.ts` and more SQL in `store.ts`.
-- Before lot 2 ends and lot 3 starts, the move covers less than two lots of code
-  instead of seven.
-- The design already leans this way. Every change to a board is an `Op` written to a
-  log, and `project.state` is built from that log. That is a CQRS write side with a read
-  model. The refactor applies the same split everywhere else.
-
-### The API
-
-- NestJS 11 with `@nestjs/cqrs`, TypeScript strict, and SQLite through better-sqlite3
-  and TypeORM 0.3, like homeflix. NestJS needs decorators, which Node's type stripping
-  does not run, so the API gets a build step (`nest build`). The no-build rule goes.
-- One folder per domain module. Every write is a command and every read is a query, in
-  `<module>/commands/<action>/` and `<module>/queries/<action>/`.
-- **Controllers only dispatch.** A controller never calls a service. ESLint's
-  `no-restricted-imports` enforces it, and a guardrail test fails on an inline disable.
-- Modules, from what exists after lot 2: `auth`, `accounts` (export, deletion),
-  `projects`, `board` (ops, the op log, live events), `sharing` (links, invitations,
-  members), `uploads`, `sources` (the library), `exchange` (JSON import and export) and
-  `health`. Lot 2's final code decides the exact list.
-- **The board keeps its op log.** `POST /api/projects/:id/ops` becomes an
-  `ApplyOpsCommand`. Its handler does what `store.applyOps` does today, in one
-  transaction, then publishes an `OpsApplied` event, which the live events (SSE) listen
-  to. The board, the log since a version and the project list are queries.
-- **Side effects are events.** Deleting a project or an account removes its files in an
-  event handler, not inside the command.
-- **TypeORM with homeflix's lessons from the start**:
-  - every transaction goes through a serializer, and a guardrail test fails on any other
-    way to open one. On SQLite, TypeORM gives every transaction the same connection, and
-    homeflix lost writes before it had one;
-  - a transaction body awaits the database and nothing else;
-  - correctness that must survive a race lives in the SQL: a guarded `UPDATE ... WHERE`
-    or a unique index. The op log keeps its unique `(project_id, version)` and op id.
-- **Existing databases keep working.** The first TypeORM migration is a baseline that
-  matches the tables the numbered migrations built. On a database that already has them,
-  it records itself as done and changes nothing, so a lot 1 or lot 2 database needs no
-  data move. Migrations stay a command (`npm run db:migrate`) and never run on boot.
-- **Better Auth stays.** Accounts, sessions, sign-in links, email verification and
-  GitHub and Google sign-in already work. It is mounted under `/api/auth` inside the
-  Nest app and keeps its own migrator. Replacing it with homeflix's own accounts would
-  change how people sign in, which a refactor must not do.
-- **DTOs and OpenAPI**: inputs are `class-validator` DTOs, responses are DTO classes, and
-  Swagger describes every route. The OpenAPI file and its generated types are committed
-  (`openapi:export`), and a check fails when they are stale (`openapi:check`). Errors a
-  client acts on carry a stable `code`, listed in `docs/API.md`.
-- **The same routes.** Paths, payloads and status codes do not change, so the web app
-  keeps working while it moves, and the existing API tests prove nothing changed.
-- **No job queue yet.** Nothing is slow until lot 3's AI runs. The queue comes with lot
-  3 and lives in SQLite, as homeflix's does, not Redis, so a self-hoster still runs one
-  API process and one database file.
-
-### The board code both sides share
-
-- `applyOp`, the model and the importer must behave the same in the browser and on the
-  API. They move into a small package with no I/O, used by both: `core/`, today's
-  `src/shared`.
-- It stays deterministic. A guardrail test fails on `Date.now`, `new Date()`,
-  `Math.random` and `localeCompare` inside it. `newId` uses the clock and randomness on
-  purpose, so it moves out of `core/`.
-
-### The web app
-
-- Vite, React 19, React Router and the installable app, as today.
-- **It talks to the API only over HTTP**, through one client typed from the API's
-  OpenAPI file with `openapi-typescript`, as homeflix's front does. No hand-written copies
-  of API types.
-- **Reads are queries and writes are mutations**: TanStack Query for everything outside
-  the board, such as projects, members, sharing, the library and settings.
-- **The board keeps its own sync engine** (`ProjectSync`): optimistic ops, a pending
-  queue, offline storage and live events. It already works as a command queue with a read
-  model, and a request cache does not fit it.
-- **The look does not change.** The tokens in `tokens.css` stay. Homeflix uses Tailwind.
-  Moving to it would be a design-pass decision, not part of a refactor.
-
-### Layout, running and deploying
-
-- **One repo**, with three npm workspaces: `api/` (the NestJS API), `web/` (the React
-  app) and `core/` (the shared board code). A clone and `npm install` give a contributor
-  everything, and an op change is one pull request.
-- `npm run dev` still starts everything: the API on 8787 and the web app on 5173, with
-  Vite passing `/api` to the API, so the browser sees one origin. Session cookies and the
-  same-origin check on writes depend on that.
-- **Docker**: two images built from the one repo, `api` and `web`. The web image is the
-  built app behind a small web server that also passes `/api` to the API, as homeflix's
-  front does with nginx. One `docker-compose.yml` runs both, with the database and uploads
-  in a volume, so a self-hoster still starts a whole server with `docker compose up`.
-
-### Tooling for later lots
-
-- Claude commands to add a module, a command and a query, adapted from homeflix's, so a
-  later lot adds a use case the same way every time.
-- `.claude/contract.json` gets the new verify commands and homeflix's coupled rules: a
-  route or DTO change requires `docs/API.md` and the OpenAPI file, and an entity change
-  requires a migration.
-- A README per module, which becomes the authority for that module.
-  `docs/architecture.md` is rewritten for the new layout. CLAUDE.md loses the no-build
-  rule and "SQL lives in `store.ts`", and gains "controllers only dispatch" and the
-  transaction rules.
-
-### Before it starts
-
-- Lot 2's work so far is committed, and nobody else edits the code until lot 10 is
-  merged. The refactor moves every file, so a parallel branch would conflict everywhere.
-- **A spike settles the unknowns**, on a throwaway branch that is never merged. Its
-  findings go into STATUS.md as verified or not verified:
-  - **TypeScript 7**: the repo uses it, and Nest needs `experimentalDecorators` and
-    `emitDecoratorMetadata`. Check that TypeScript 7 emits them. If not, pin the API to
-    TypeScript 5, as homeflix does, or build it with SWC.
-  - **ES modules**: the repo is ESM with `.ts` imports, and Nest projects are usually
-    CommonJS. `core/` must load in Vite, in the Nest build and in Vitest.
-  - **Better Auth inside Nest**: the same cookies, sign-in links and GitHub and Google
-    callbacks.
-  - **The TypeORM baseline** on a copy of a real lot 2 database: it records itself as done
-    and changes nothing.
-  - **Live events** through Nest's `@Sse`, with the same reconnect behaviour.
-
-### Order of work
-
-1. **Tests over real HTTP first.** The API tests call Hono's in-memory `app.request()` and
-   import server internals, so they would stop working when Hono goes. Moved to `fetch`
-   against a server on a random port, the same file runs against the old server and the
-   new one with its assertions unchanged. That is the safety net, and it lands before
-   anything moves. A test that has to change later is a behaviour change, and the pull
-   request says why.
-2. **Workspaces and `core/`**: move the shared code and set up `api/`, `web/` and `core/`.
-   The app still runs on the old server.
-3. **The API, module by module**, behind the same routes: health, auth, projects, board,
-   sharing, uploads, sources, exchange, accounts. The tests stay green after each one.
-4. **Remove the old server** once every route is served by Nest.
-5. **The web app** moves to `web/`, with the typed client and TanStack Query.
-6. **Docker**: the two images and the compose file.
-7. **Docs**: module READMEs, `docs/API.md`, `docs/architecture.md`, README and CLAUDE.md.
-
-If it is too big for one pull request, the cut is after step 4: the API first, then the
-web app and Docker.
-
-Done means: the checks pass; the original 100-capsule board still imports with no
-warnings; a lot 2 database opens and syncs; two tabs sync live; offline edits sync on
-reconnect; and `docker compose up` runs a working server.
-
-### Left out of lot 10, with reasons
-
-- **Tailwind**: it changes the look, so it belongs to the design pass.
-- **Replacing Better Auth**: it would change how people sign in.
-- **A job queue**: nothing is slow before lot 3.
-- **Splitting the board document into rows**: CQRS does not need it, and the board stays
-  one JSON document under its 5 MB cap. Only if large projects need it.
-- **Rebuilding every table from events**: only the board needs a log, and it has one.
-- **Postgres**: lot 7, and only with several servers.
+Left out, with reasons: Tailwind (it changes the look, so it belongs to the design pass),
+replacing Better Auth (it would change how people sign in), a job queue (nothing is slow
+before lot 3, whose queue lives in SQLite), splitting the board document into rows (CQRS
+does not need it under the 5 MB cap), rebuilding tables from events (only the board needs
+a log, and it has one), and Postgres (lot 7, with several servers).
 
 ## Decided
 
@@ -683,6 +537,23 @@ reconnect; and `docker compose up` runs a working server.
   - **One repo** (lot 10), the usual shape for self-hosted open-source apps: `api/`,
     `web/` and `core/` as npm workspaces. Docker builds an `api` image and a `web` image,
     and one `docker-compose.yml` runs both.
+  - **Lot 10, as built** (where it differs from the plan):
+    - NestJS 12 rather than 11, the current release. The API is built by `tsc`, not `nest
+      build`.
+    - **TypeScript 6 everywhere**, not 7 or 5: `@nestjs/swagger` accepts 5 or 6, and
+      typescript-eslint needs TypeScript's JavaScript API, which 7 does not have yet. The
+      decorator settings Nest needs work with 6.
+    - **The API is CommonJS** and loads `core/`'s ES-module build through `require`;
+      Vite and Vitest read `core/`'s TypeScript sources.
+    - **better-sqlite3 12**, not 13: TypeORM 0.3's peer range stops at 12.
+    - **`newId` stays in `core/`**, the one function the determinism test allows to read
+      the clock and randomness. Moving it out would have changed every caller for no gain.
+    - **Removing an account's files is a command, not an event**: Better Auth awaits it
+      before deleting the account, because the files must go before the rows.
+    - **The API no longer serves the web app.** nginx does in Docker; without Docker, any
+      web server in front of `web/dist`.
+    - **The web app's API code is in `web/src/server/`**, not `web/src/api/`: Vite serves
+      `src/` at the site root, so a folder named `api` is caught by the `/api` proxy.
   - **A published page is a snapshot** (lot 9). Edits go online only when you press
     *Republish*, and the link never changes.
   - **One reading page, three audiences** (lots 5 and 9): friends, anyone with the link,

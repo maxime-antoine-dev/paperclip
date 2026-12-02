@@ -6,7 +6,7 @@ import { ErrorDto } from '../common/dto/error.dto';
 
 const version = (JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'package.json'), 'utf8')) as { version: string }).version;
 
-/** The API's contract. The web app's types are generated from it (web/src/api/schema.d.ts). */
+/** The API's contract. The web app's types are generated from it (web/src/server/schema.d.ts). */
 export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
   const config = new DocumentBuilder()
     .setTitle('paperclip API')

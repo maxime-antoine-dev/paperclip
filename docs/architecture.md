@@ -1,20 +1,116 @@
 # Architecture
 
-paperclip is one Node process serving one SQLite file. This page explains how the
-pieces fit together and why. The code is the authority: if this page and the code
-disagree, the code wins, and this page should be fixed in the same change.
+paperclip is an API and a web app, with one SQLite file. This page explains how the
+pieces fit together and why. The code is the authority, and each module's README is the
+authority for that module: if this page and the code disagree, the code wins, and this
+page is fixed in the same change.
 
 ## Layout
 
+One repository, three npm workspaces:
+
 | Folder | Runs on | Holds |
 |---|---|---|
-| `src/shared` | server and browser | The board model (`model.ts`), operations (`ops.ts`), importer (`importer.ts`). No I/O. |
-| `src/server` | Node | Config, database, migrations, auth, store, HTTP API, live events, mail. |
-| `src/web` | browser | React pages, the board, the sync client, styles. |
+| [`core/`](../core/README.md) | API and browser | The board model, its operations, the importer, the source rules and the exchange format. No I/O. |
+| [`api/`](../api/src) | Node | The NestJS API: one folder per module under `api/src/`, each with its README. |
+| [`web/`](../web/README.md) | browser | The React app: pages, the board, the sync client, the typed API client, styles. |
 
-The server runs TypeScript directly through Node's type stripping, so it has no build
-step. That is why the code uses only erasable syntax (no enums, no parameter properties)
-and imports files with their `.ts` extension. Only the web app is built, by Vite.
+`core/` is plain TypeScript with erasable syntax only (no enums, no parameter
+properties). Vite and Vitest use its sources, and the API loads its build (`core/dist`,
+ES modules, loaded from the CommonJS API through `require`).
+
+The API is built by `tsc` (NestJS needs decorators and their metadata, which Node's type
+stripping does not run). The web app is built by Vite.
+
+## The API
+
+### Modules, commands and queries
+
+Each domain module lives in `api/src/<module>/`: `projects`, `board`, `sharing`,
+`uploads`, `sources`, `exchange`, `accounts`, `auth`, `health`, plus `live-events` and
+`mail`, which other modules use. Writes are **commands** and reads are **queries**
+([`@nestjs/cqrs`](https://docs.nestjs.com/recipes/cqrs)), one folder per use case:
+
+```
+api/src/sharing/
+  commands/create-invite/create-invite.command.ts   the input
+  commands/create-invite/create-invite.handler.ts   the use case
+  queries/get-sharing/...
+  events/project-access-changed.event.ts
+  entities/  dto/  sharing.controller.ts  sharing.service.ts  README.md
+```
+
+- **Controllers only dispatch.** A controller turns HTTP into a command or a query and
+  sends it on the bus. It never calls a service or touches the database. ESLint's
+  `no-restricted-imports` enforces it, and
+  `api/src/common/controllers-dispatch.guardrail.spec.ts` fails on an inline disable. The
+  live events route is the one exception, listed in `api/eslint.config.mjs` with its reason.
+- **Access is checked first.** Most handlers start with `ProjectAccessService.check`,
+  which answers 404 without access. The three upload routes check it with guards instead
+  (`SignedInGuard`, `ProjectRoleGuard(min)` in `api/src/projects/project-role.guard.ts`),
+  so a file is refused before its body is read.
+- **Side effects are events.** A handler publishes an event (`ProjectRenamedEvent`,
+  `BoardChangedEvent`, `ProjectAccessChangedEvent`, ...). `LiveEventsHandler` turns them
+  into the Server-Sent Events open boards listen to. Removing an account's files is the
+  exception: it is a command Better Auth awaits before deleting the account, because the
+  files must go before the rows that point to them.
+- **Inputs** are `class-validator` DTOs, and responses are DTO classes. Both carry
+  `@ApiProperty`, which is how the OpenAPI file describes every route
+  ([docs/API.md](API.md)).
+
+### Transactions
+
+TypeORM on SQLite hands every transaction the same connection. Two transactions that
+overlap in time would interleave their statements and lose writes. So:
+
+- **Every transaction goes through `dataSource.transaction`**, which
+  `api/src/database/transaction-serializer.ts` runs one at a time. A guardrail test
+  (`transactions-serialized.guardrail.spec.ts`) fails on any other way to open one.
+- **A transaction body awaits the database and nothing else.** Files are read, written
+  and removed outside it, before or after.
+- **Correctness that must survive a race lives in the SQL**: the op log's primary key
+  `(project_id, version)`, op ids unique per project, and unique link and invitation
+  tokens.
+
+### The database
+
+| Table | Holds |
+|---|---|
+| `user`, `session`, `account`, `verification` | Owned by Better Auth. |
+| `project` | Title, owner, board state, version, a cached summary for the project list, soft-delete date. |
+| `op_log` | Every applied operation: `(project_id, version)` primary key, and op id unique per project. |
+| `project_member` | Role per user (`owner`, `editor`, `viewer`); `via_link_id` is set when the person joined through a link. |
+| `share_link` | The project's link, with its role. Turning it off deletes it. |
+| `project_invite` | Email invitations: a **hash** of the token, the role, and an expiry after 14 days. |
+| `upload` | Capsule images, stored on disk under `DATA_DIR/uploads/<project>/`. |
+| `source` | The source library (lot 2): one row per source, with its citation fields, notes, tags and at most one document, stored under `DATA_DIR/sources/<owner>/`. |
+| `project_source` | The sources a project's capsules point to, kept in step with the board on every change, so members can open what the project cites without seeing the rest of the library (lot 2). |
+| `_migration`, `typeorm_migration` | Which migrations ran. |
+
+The entities in `api/src/*/entities/` describe these tables, and
+`schema-matches-entities.guardrail.spec.ts` fails when an entity and the migrated schema
+disagree.
+
+### Migrations
+
+`npm run db:migrate` (`api/src/migrate.ts`) runs Better Auth's migrations, then
+TypeORM's (`api/src/migrations/`). Running it again changes nothing. The API never
+migrates on boot: it refuses to start on a database with a pending migration. The Docker
+image runs the migrations each time the container starts, before the API.
+
+The first TypeORM migration, `Baseline1796169600000`, applies the numbered SQL
+migrations of lots 1 and 2 (`api/src/database/legacy-migrations.ts`) that a database has
+not run yet, recorded in `_migration` as before. A database made before lot 10 therefore
+opens as it is, with no data move. To change the schema, add a new TypeORM migration and
+change the entity in the same commit. A migration that has shipped is never edited.
+
+### Middleware
+
+Before Nest's own pipeline, `api/src/app.factory.ts` runs, in order: the security
+headers, the same-origin check on writes, Better Auth's handler for `/api/auth/*`, the
+JSON body parser (10 MB), and the session middleware, which puts the signed-in person on
+the request. Then come the guards, the validation pipe, the handler, and the exception
+filter that turns every error into `{ error, code }`.
 
 ## Data model
 
@@ -24,49 +120,40 @@ A project is one **board**, stored as a JSON document in `project.state`:
 - **capsules**: one piece of material each. A capsule has a kind (event, quote, picture,
   study, external, analysis, figure, text, idea), a status (new, todo, progress, ready,
   written), text fields, an optional image, a "to check" flag, an optional request for
-  AI help, and a short history.
+  AI help, and a short history. Since lot 2 it may point to a library source, with a
+  locator such as a page; capsules saved before lot 2 have neither field.
 - **trash**: deleted capsules, kept so they can be restored.
 
-Limits on sizes and counts are in `LIMITS` (`src/shared/model.ts`). A board is capped at
+Limits on sizes and counts are in `LIMITS` (`core/src/model.ts`). A board is capped at
 5 MB.
 
 The board is a single document rather than rows because it is small, always loaded
-whole, and changed by small operations. Rows would only pay off for cross-project
-queries, which come with the source library (lot 2).
-
-### Tables
-
-| Table | Holds |
-|---|---|
-| `user`, `session`, `account`, `verification` | Owned by Better Auth. |
-| `project` | Title, owner, board state, version, a cached summary for the project list, soft-delete date. |
-| `op_log` | Every applied operation: `(project_id, version)` primary key, and op id unique per project. |
-| `project_member` | Role per user (`owner`, `editor`, `viewer`); `via_link_id` is set when the person joined through a link. |
-| `share_link` | At most one live link per project, with its role. |
-| `project_invite` | Email invitations: a **hash** of the token, the role, and an expiry after 14 days. |
-| `upload` | Image files, stored on disk under `DATA_DIR/uploads/<project>/`. |
+whole, and changed by small operations. Sources are rows, because they are shared across
+projects.
 
 ## Sync
 
-The server holds the truth, and clients are optimistic.
+The API holds the truth, and clients are optimistic.
 
-1. Every change is an **operation** (`Op` in `src/shared/ops.ts`): add, update, move or
+1. Every change is an **operation** (`Op` in `core/src/ops.ts`): add, update, move or
    delete a capsule or a topic, or restore a capsule from the trash.
 2. `applyOp(board, op, meta)` is **deterministic**: it reads no clock and draws no
    random number, and it sorts with an id tie-break. The same operations on the same
    board give the same board everywhere. When an operation changes nothing, it returns
-   the same object.
+   the same object. `core/test/determinism.test.ts` fails on a clock, randomness or
+   locale-dependent sorting anywhere in `core/`, except in `newId`.
 3. The client applies an operation locally at once, adds it to a pending queue, and
    sends the queue with `POST /api/projects/:id/ops {since, ops}`.
-4. Inside one transaction, the server normalizes each operation (validates it and fills
+4. `ApplyOpsCommand` normalizes each operation in one transaction (validates it and fills
    in missing ids), applies it, bumps the version and appends it to `op_log`. An op id
    that was already applied is skipped, so a retry after a lost response does no harm.
-5. The server answers with the results and the log entries since the client's version.
+   Then it publishes `BoardChangedEvent`.
+5. The API answers with the results and the log entries since the client's version.
    The client rebuilds its view in two steps: it applies those entries to its copy of
    the server board, then applies the operations still pending on top.
 6. Other clients learn about a new version over **Server-Sent Events**
    (`GET /api/projects/:id/events`) and pull the entries they are missing.
-7. If a client is more than 500 versions behind, the server answers `reset`, and the
+7. If a client is more than 500 versions behind, the API answers `reset`, and the
    client reloads the whole board.
 
 The last server board and the pending queue are kept in `localStorage`, so the app
@@ -77,9 +164,22 @@ Conflicts resolve as last-writer-wins per field, in server order. That is enough
 board where people mostly touch different capsules. Rich-text co-editing, planned for
 lot 4, will need a CRDT for the text itself (Yjs is the likely choice), not this log.
 
+## The web app
+
+- **It talks to the API only over HTTP**, through `client` in `web/src/server/client.ts`:
+  openapi-fetch, typed from `web/src/server/schema.d.ts`, which `npm run openapi:export`
+  generates from the API's OpenAPI file. A route or a payload the API does not have does
+  not compile.
+- **TanStack Query** holds server state outside the board: the project list, sharing,
+  invitations. The project list is also kept on the device, so it shows offline.
+- **The board keeps its own sync engine** (`ProjectSync`, `web/src/lib/sync.ts`), as
+  described above. A request cache does not fit optimistic operations with a queue.
+- **The source library** has its own small store (`web/src/lib/library.ts`), kept on the
+  device like the board. Its pages are still to be built in lot 2.
+
 ## Access
 
-Each request resolves a role for the project:
+Each request resolves a role for the project (`ProjectAccessService`):
 
 1. A **member** row gives `owner`, `editor` or `viewer`.
 2. Otherwise a **share token** (header `x-share-token`, or `?share=`) gives the link's
@@ -95,55 +195,63 @@ An invitation is bound to the invited email address. Only the account with that 
 can accept it, and when email delivery is configured, that address must be verified.
 Accepting an invitation never lowers an existing role.
 
-Only the owner manages sharing in lot 1.
+Only the owner manages sharing.
+
+People in a project see the sources its capsules cite, without the owner's private
+notes. A capsule may cite only your own sources, or ones its project already cites.
 
 ## Auth
 
 [Better Auth](https://www.better-auth.com) owns accounts, sessions, password reset,
-email verification, sign-in links and social providers. Its tables are migrated by its
-own migrator, run by `npm run db:migrate` before paperclip's numbered migrations.
+email verification, sign-in links and social providers. It is mounted at `/api/auth/*`
+before Nest's pipeline, on its own connection to the same database, and its tables are
+migrated by its own migrator.
 
 - Email verification is required only when `SMTP_URL` is set. Without email delivery,
   nobody could ever verify.
 - `SIGNUP=invite-only` blocks account creation in a `user.create.before` hook unless the
-  email is in `ALLOWED_EMAILS` or has a pending invitation.
-- Deleting an account first removes the uploads of the projects it owns. The projects
-  themselves go through the database cascade.
+  email is in `ALLOWED_EMAILS` or has a pending invitation (`HasPendingInviteQuery`).
+- Deleting an account first removes the files of the projects it owns and its library's
+  documents (`RemoveAccountFilesCommand`). The rows go through the database cascade.
 
 ## Security
 
 - **Same-origin writes**: every mutating `/api` request with an `Origin` header other than
   `APP_URL` gets a 403. On top of that, Better Auth's session cookies default to
   `SameSite=Lax`.
-- **Uploads**: only PNG, JPEG, GIF, WebP and AVIF, checked by content type, and served
-  with `nosniff`. SVG is refused because it can carry scripts.
+- **Uploads**: only PNG, JPEG, GIF, WebP and AVIF images, checked by content type, and
+  served with `nosniff`. SVG is refused because it can carry scripts. Uploads over their
+  limit are refused from `Content-Length`, before the body is read.
 - **Headers**: `X-Content-Type-Options: nosniff`, `Referrer-Policy` and
-  `X-Frame-Options: DENY` on every response. There is no Content-Security-Policy yet
-  (follow-up).
+  `X-Frame-Options: DENY` on every API response, and on the app's files in the `web`
+  container. There is no Content-Security-Policy yet (lot 7).
 - **Rate limits**: Better Auth limits sign-in attempts per client address. Invitations are
   limited to 40 per hour per user, in memory. The client address is the socket address,
   or `X-Forwarded-For` when `TRUST_PROXY=true`.
 - **Secrets**: `AUTH_SECRET`, or a random secret generated once into `DATA_DIR/secret`
   with mode 0600.
 
-## Migrations
+## Running and deploying
 
-`npm run db:migrate` (`src/server/migrate.ts`) runs Better Auth's migrations, then the
-numbered SQL migrations in `src/server/migrations.ts`, recorded in `_migration`. Running
-it again changes nothing. The server never migrates on boot: it refuses to start on a
-database that was never migrated.
-
-To add a migration, append an entry with the next number. Never edit one that has shipped.
+- **Development** (`npm run dev`): `tsc --watch` rebuilds `core` and the API, Node
+  restarts the API when its build changes, and Vite serves the app on 5173 and passes
+  `/api` to the API on 8787. The browser sees one origin.
+- **Docker** (`docker compose up`): two images built from the one repository.
+  `api/Dockerfile` builds `core` and the API, and starts by migrating. `web/Dockerfile`
+  builds the app and serves it with nginx
+  ([web/nginx.conf.template](../web/nginx.conf.template)), which forwards `/api` to the
+  API with buffering off for the live events. Only `web` is published. Data lives in the
+  `paperclip-data` volume.
 
 ## Limits of this design
 
-These are deliberate for lot 1. Each lifts when the need is real.
+These are deliberate. Each lifts when the need is real.
 
-- **One process.** Live events go through an in-memory hub (`src/server/hub.ts`), and
-  the invitation rate limit is in memory too. Running two instances needs a shared bus
-  (Redis or Postgres `LISTEN`/`NOTIFY`) and a shared limiter.
+- **One API process.** Live events go through an in-memory emitter
+  (`LiveEventsService`), and the invitation rate limit is in memory too. Running two
+  instances needs a shared bus (Redis or Postgres `LISTEN`/`NOTIFY`) and a shared limiter.
 - **SQLite.** In WAL mode it takes far more traffic than a writing tool sees. Postgres
-  becomes worth it with several instances or managed backups.
+  becomes worth it with several instances or managed backups (lot 7).
 - **Whole-board documents.** Fine up to the 5 MB cap. Larger projects would need the board
   split by topic.
 - **Soft delete without purge.** Deleted projects stay in the database. A purge job is a

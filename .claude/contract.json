@@ -8,7 +8,13 @@
   },
   "commit": {
     "convention": "conventional",
-    "scopes": [],
+    "scopes": [
+      "api",
+      "web",
+      "core",
+      "docker",
+      "docs"
+    ],
     "requireIssueKey": false
   },
   "local": {
@@ -35,14 +41,55 @@
   },
   "coupled": [
     {
-      "when": ["src/server/migrations.ts"],
-      "require": ["docs/architecture.md"],
-      "why": "A new migration changes the tables, and docs/architecture.md lists every table and what it holds."
+      "when": [
+        "api/src/migrations/**",
+        "api/src/**/entities/*.entity.ts"
+      ],
+      "require": [
+        "api/src/database/entities.ts",
+        "docs/architecture.md"
+      ],
+      "why": "An entity and its migration change together and are listed in entities.ts (schema-matches-entities.guardrail.spec.ts fails otherwise), and docs/architecture.md lists every table and what it holds."
     },
     {
-      "when": ["src/shared/ops.ts"],
-      "require": ["tests/ops.test.ts"],
-      "why": "Browsers and the server replay the same log through applyOp. An op change without a test is how they drift apart."
+      "when": [
+        "core/src/ops.ts"
+      ],
+      "require": [
+        "core/test/ops.test.ts"
+      ],
+      "why": "Browsers and the API replay the same log through applyOp. An op change without a test is how they drift apart."
+    },
+    {
+      "when": [
+        "api/src/**/*.controller.ts",
+        "api/src/**/dto/*.ts"
+      ],
+      "require": [
+        "api/openapi.json",
+        "web/src/server/schema.d.ts"
+      ],
+      "why": "The OpenAPI file and the web app types are generated from the routes and DTOs (npm run openapi:export); npm run check fails when they are stale."
+    },
+    {
+      "when": [
+        "api/src/common/api-error.ts"
+      ],
+      "require": [
+        "docs/API.md"
+      ],
+      "why": "docs/API.md lists every error code a client can branch on, with its status."
+    },
+    {
+      "when": [
+        "api/src/*/commands/**",
+        "api/src/*/queries/**",
+        "api/src/*/events/**"
+      ],
+      "require": [
+        "api/src/*/README.md"
+      ],
+      "why": "Each module README lists its commands, queries and events, and is the authority for the module."
     }
   ]
 }

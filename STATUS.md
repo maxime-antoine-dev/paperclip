@@ -11,11 +11,10 @@
 | 7 | The public server: free, no billing; deployment on the owner's server, quotas and abuse limits, email, terms, admin, CSP, monitoring, backups | Proposed |
 | 8 | Data and charts: graph capsules from CSV or JSON, table steps, a graph maker with kinds that fit the data, columns to roles, colours, interactive charts, AI chart help | Proposed |
 | 9 | Publishing online: a public link to a finished piece, with interactive charts, as a snapshot you republish, safe to show strangers | Proposed |
-| 10 | An API and a web app, on CQRS: a NestJS API with commands and queries, TypeORM on SQLite, OpenAPI, and the React app typed from it; a refactor with no change for users | Proposed |
+| 10 | An API and a web app, on CQRS: a NestJS API with commands and queries, TypeORM on SQLite, OpenAPI, and the React app typed from it; a refactor with no change for users | **Done**, not yet deployed anywhere |
 
-Next: lot 10, carrying lot 2's work so far, then the rest of lot 2, then lot 3, lot 8,
-lot 4 and lot 9. Decisions so far are listed in
-[docs/brainstorm.md](docs/brainstorm.md#decided).
+Next: the rest of lot 2, then lot 3, lot 8, lot 4 and lot 9. Decisions so far are listed
+in [docs/brainstorm.md](docs/brainstorm.md#decided).
 
 The scope of each proposed lot is in [docs/brainstorm.md](docs/brainstorm.md).
 
@@ -51,36 +50,90 @@ follow-up list below, not into the diff.
 
 ## Lot 2: where it stopped (2026-12-02)
 
-Paused halfway on branch `lot-2-sources`, before a refactor of the technical stack.
-`npm run check` passes: type-check, 87 tests, production build.
+Paused halfway, then carried into the new layout by lot 10. It resumes on the API and
+web app as they are now.
 
-**Done and tested** (tests in `tests/sources.test.ts`, `tests/exchange.test.ts`, the
-lot 2 block of `tests/api.test.ts`, and `tests/ops.test.ts`):
+**Done and tested** (tests in `core/test/sources.test.ts`, `core/test/exchange.test.ts`,
+`core/test/ops.test.ts`, and the lot 2 block of `api/test/api.test.ts`):
 
-- `src/shared/sources.ts`: source kinds, cleaning (strict and lenient), kind guessing,
+- `core/src/sources.ts`: source kinds, cleaning (strict and lenient), kind guessing,
   DOI, ISBN and link normalization, duplicate keys, accepted document types, citation lines.
-- `src/shared/exchange.ts`: the import format, the forgiving reader, the three prompts, the
-  library export. Plain TypeScript with no I/O, so it survives a change of stack.
-- Capsules carry `sourceId` and `locator` (`src/shared/ops.ts`, `model.ts`, `importer.ts`).
-- Server: migration `002_source_library`, the store's library functions, and the routes:
-  `/api/sources` (list, add with or without a document, edit, delete, document, export),
-  `/api/projects/:id/sources` (with its documents), and `/api/import`. Project export is
-  format version 2, and project import reuses sources you already have. The account export
-  includes the library, and deleting an account removes its documents. `MAX_DOCUMENT_MB`
-  defaults to 30.
+- `core/src/exchange.ts`: the import format, the forgiving reader, the three prompts, the
+  library export.
+- Capsules carry `sourceId` and `locator` (`core/src/ops.ts`, `model.ts`, `importer.ts`).
+- API: the `sources` module (`/api/sources`: list, add with or without a document, edit,
+  delete, document; `/api/projects/:id/sources` with its documents) and the `exchange`
+  module (`/api/import`, project export in format version 2, library export). Project
+  import reuses sources you already have. The account export includes the library, and
+  deleting an account removes its documents. `MAX_DOCUMENT_MB` defaults to 30. The tables
+  come from migration `002_source_library`, now applied by the TypeORM baseline.
 - A capsule may cite only your own sources, or ones its project already cites.
 - Images and documents over the size limit are refused before their body is read. This
   also changes the lot 1 image upload.
 
 **Not done:**
 
-- The whole web interface. Only `src/web/lib/library.ts` (the library store and its API
-  calls) is written. It type-checks but nothing uses it yet and it was never run. Still to
-  build: the library page, the source panel, the source picker and citation in the capsule
-  panel, dropping files and links on the board, "Add documents", the import dialog with
-  prompts and preview, export buttons, and the Library link in the header.
-- `docs/import-format.md` (the published format), and the README and architecture pages.
-- Nothing was tried in a browser.
+- The whole web interface. Only `web/src/lib/library.ts` (the library store and its API
+  calls, now on the typed client) is written. Nothing uses it yet and it was never run.
+  Still to build: the library page, the source panel, the source picker and citation in the
+  capsule panel, dropping files and links on the board, "Add documents", the import dialog
+  with prompts and preview, export buttons, and the Library link in the header.
+- `docs/import-format.md` (the published format).
+- Nothing of lot 2 was tried in a browser.
+- **A defect to fix**: replacing or removing a source's document changes the file on disk
+  before the database row (`set-source-file.handler.ts`, `remove-source-file.handler.ts`),
+  with no undo. If the row update fails, the row describes a file that is no longer there.
+  Adding a source already cleans up after a failure; these two should write the new file
+  under a new name, update the row, then remove the old file.
+
+## Lot 10: what was verified
+
+- `npm run check` passes: type-check of the three workspaces, ESLint on the API, 101 tests,
+  the production build, and the OpenAPI file and web types are current.
+- **Same routes, same answers.** The 25 HTTP tests of lots 1 and 2 were moved to `fetch`
+  against a real server before anything else changed, and pass unchanged against the
+  NestJS API. All 38 routes of the old server are served, at the same paths.
+- **The guardrails fail when broken**: a controller importing a service, an inline ESLint
+  disable, a transaction opened another way, an entity that disagrees with the migrated
+  schema, and `Date.now()` in `core/`. Each was tried.
+- **A lot 2 database opens as it is.** A database made by the old lot 2 server (an
+  account, a project with a capsule citing a source, a document, an image, an invitation,
+  a link) was migrated by the new API: the only schema change is TypeORM's own
+  `typeorm_migration` table, and a second run changes nothing. The new API then answered
+  the project, the board, the library, the project's sources, the sharing state and the
+  project list exactly as the old server did (compared field by field), served the same
+  document and image bytes, accepted the old session cookie, and applied a new operation
+  on top of the old log.
+- The original 100-capsule board imports with no warnings (`core/test/importer.test.ts`,
+  run next to that project).
+- **In a browser** (headless Chrome, two accounts and an anonymous visitor), against
+  `npm run dev` and again against `docker compose up`: sign-up, the project list (also
+  offline, from the copy on the device), creating a project, adding a capsule with an
+  uploaded image, renaming, the share dialog (invite, the manual invitation link, resend,
+  turning the link on and changing its role, changing a member's role), accepting an
+  invitation through the invitation page, the anonymous link view, **live sync** between
+  two people, an **offline edit sent on reconnect**, leaving a project and deleting one. No
+  console errors. This run found two bugs, both fixed: the web app's API folder was caught
+  by the dev proxy, and the share dialog read the link switch after React had reset it.
+- **Docker**: both images build on their default bases (`node:24-bookworm-slim`,
+  `nginx:1.28-alpine`). `docker compose up` migrates, then both health checks turn
+  healthy. nginx serves the app at any path, the service worker and the manifest with
+  `no-cache`, `/assets` with a year of caching, gzip, the security headers, and forwards
+  `/api` with live events unbuffered. A cross-site write gets `CROSS_SITE`. Data and the
+  session survive `docker compose down` and `up`. The API runs as the `node` user, and
+  stops in half a second.
+- `npm run dev`: the API rebuilds and restarts on change, and Vite passes `/api` to it.
+
+## Lot 10: what was not verified
+
+- Real email through `SMTP_URL`, sign-in links, and GitHub and Google sign-in inside the
+  NestJS API. Better Auth's handler is mounted as before and the password routes work;
+  these were never tried, as in lot 1.
+- Running behind a separate HTTPS reverse proxy.
+- The source library's web code (`web/src/lib/library.ts`): it type-checks against the
+  generated types, but nothing uses it yet. The API routes behind it are tested.
+- Importing a board file with images through the web dialog. The API import is tested.
+- Deleting an account through the settings page. The API path is tested.
 
 ## Lot 1: what was verified
 
@@ -177,3 +230,42 @@ Known gaps. Each one is a decision, not an oversight.
   and duplicates are reused.
 - **No storage quota per account** (already a lot 7 item). Documents make it more pressing:
   a document can be up to `MAX_DOCUMENT_MB`.
+
+## Follow-ups (out of lot 10)
+
+Known gaps. Each one is a decision, not an oversight.
+
+- **better-sqlite3 stays on 12.** TypeORM 0.3's peer range stops at 12, and npm overrides
+  do not reach peer ranges. Move to 13 when TypeORM allows it.
+- **TypeORM 1.x.** A major upgrade with its own migration guide, kept apart from this
+  refactor so the two cannot hide each other's bugs.
+- **openapi-typescript wants TypeScript 5.** The repo uses TypeScript 6 (`@nestjs/swagger`
+  accepts 5 or 6, and typescript-eslint loads TypeScript's JavaScript API, which TypeScript
+  7 does not have yet), and
+  npm installs TypeScript 5.9 beside it for the type generator only. Revisit when
+  openapi-typescript supports 6 or 7.
+- **A busy database answers 500.** SQLite waits up to 5 seconds for a lock, then fails.
+  A `DATABASE_BUSY` 503 that clients retry is worth adding when lot 7 puts real traffic on
+  one server.
+- **Nest logs every route at start-up.** Harmless, and noisy in `npm run dev`. A quieter
+  logger can come with lot 7's monitoring.
+- **The client address behind a second proxy.** The `web` container sends the address it
+  sees, so behind Caddy or Traefik every visitor shares the proxy's address for sign-in
+  rate limits. nginx's `real_ip` settings fix it, and they depend on the hosting, so they
+  come with lot 7's deployment.
+- **The API image is 650 MB.** It carries the whole production `node_modules`. A slimmer
+  image (pruning, a distroless base) is not worth it before lot 7 deploys it.
+- **The JavaScript bundle is 152 KB gzipped** (139 KB in lot 1): lot 2's code, TanStack
+  Query and the typed client. Splitting by route is still left for when lot 4's editor adds
+  weight.
+- **A request that changed nothing can still announce a new version.** `ApplyOpsCommand`
+  and `ApplyImportCommand` compare with a version read before their transaction, so a write
+  landing in between makes them publish `BoardChangedEvent`. Clients then pull and find
+  nothing new. Harmless, so it waits for a reason to touch that code.
+- **The migrator's DataSource is not in the transaction guardrail.** It is safe because
+  migrations run alone, before the API starts, and the serializer patches every
+  `EntityManager` once installed. Worth a line in the guardrail when lot 3 adds a job
+  runner.
+- **The project list refetches when the tab becomes visible**, not on every window focus as
+  before (TanStack Query's default). Switching back to a visible window no longer refreshes
+  it; switching tabs does.

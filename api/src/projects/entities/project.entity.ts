@@ -1,8 +1,8 @@
 import { Column, Entity, PrimaryColumn } from 'typeorm';
 
 /**
- * A project and its board. `state` is the board as JSON, rebuilt from the op log and
- * written only by the board's ApplyOps path (and once at creation). `summary` is the
+ * A project and its board. `state` is the board as JSON, updated in place as each op is
+ * applied and logged, and written only by the board's ApplyOps path (and once at creation). `summary` is the
  * small count shown in the project list.
  */
 @Entity({ name: 'project' })

@@ -1,33 +1,50 @@
 # paperclip
 
-A research board for writing: one Node process, one SQLite file, a React PWA.
-Start with README.md (how to run), docs/architecture.md (how it works), STATUS.md
-(what is done and what was deliberately left out).
+A research board for writing: a NestJS API (`api/`), a React PWA (`web/`) and the board
+code they share (`core/`), with one SQLite file. Start with README.md (how to run),
+docs/architecture.md (how it works), STATUS.md (what is done and what was deliberately
+left out). Each API module's README is the authority for that module.
 
 ## Commands
 
-- `npm run dev`: migrate, then API on 8787 and web on 5173. Emails print in the terminal.
-- `npm run check`: type-check, tests, build. Run it before every commit and show its output.
-- `npm run db:migrate`: idempotent. The server never migrates on boot.
+- `npm run dev`: builds, migrates, then API on 8787 (rebuilt on change) and web on 5173.
+  Emails print in the terminal.
+- `npm run check`: type-check, lint, tests, build, and the OpenAPI file and web types are
+  current. Run it before every commit and show its output.
+- `npm run db:migrate`: idempotent. The API never migrates on boot.
+- `npm run openapi:export`: after any route or DTO change. Commit `api/openapi.json` and
+  `web/src/server/schema.d.ts` with it.
+- `/new-module`, `/new-command`, `/new-query` (`.claude/commands/`): how a use case is added.
 
 ## Rules
 
-- The server runs `.ts` through Node type stripping with no build: erasable syntax only
-  (no enums, no parameter properties), and relative imports keep the `.ts` extension.
-- `applyOp` in `src/shared/ops.ts` must stay deterministic: no `Date.now()`, no
-  randomness, no locale-dependent sorting. Clients and server replay the same log.
-- Every change to a board is an `Op`. Never write `project.state` outside `store.applyOps`.
-- SQL lives in `src/server/store.ts`. Migrations are append-only, numbered entries in
-  `src/server/migrations.ts`, and a shipped one is never edited.
-- Colours, spacing and type are tokens in `src/web/styles/tokens.css`. No raw colours in
+- **Controllers only dispatch** through `CommandBus` and `QueryBus`: writes are commands,
+  reads are queries, one folder each in `api/src/<module>/commands|queries/<action>/`. ESLint
+  enforces it; never disable it inline.
+- **Every transaction is `dataSource.transaction(...)`** (serialized for SQLite, checked by a
+  guardrail test), and awaits the database and nothing else: files, mail and network go
+  outside it. A race is caught by the SQL (a guarded `WHERE`, a unique index).
+- `applyOp` in `core/src/ops.ts` must stay deterministic: no clock, no randomness, no
+  locale-dependent sorting anywhere in `core/` (a guardrail test; `newId` is the one
+  exception). Clients and the API replay the same log. An op change comes with a test in
+  `core/test/ops.test.ts`.
+- `core/` and `web/` use erasable syntax only (no enums, no parameter properties), and their
+  relative imports keep the `.ts` extension.
+- Every change to a board is an `Op`. Only `BoardService.applyOps` writes `project.state`
+  after a project is created.
+- A schema change is a new TypeORM migration in `api/src/migrations/` plus the entity, in the
+  same change. A shipped migration is never edited.
+- Errors a client acts on are `ApiError(code, message)`, with the code listed in
+  `docs/API.md`.
+- The web app calls the API only through `client` (`web/src/server/client.ts`), typed from
+  the OpenAPI file. TanStack Query outside the board; the board keeps `ProjectSync`.
+- Colours, spacing and type are tokens in `web/src/styles/tokens.css`. No raw colours in
   components or other stylesheets, so a design pass can swap the tokens.
 - Work ships in lots (see STATUS.md). Scope that shows up mid-lot goes on the follow-up
   list with a reason, not into the diff.
-- If behaviour changes, update README.md or docs/architecture.md in the same change.
+- If behaviour changes, update the module README, README.md or docs/architecture.md in the
+  same change.
 - Conventional commits, lowercase, imperative, naming what a user would notice.
-
-Lot 10 (STATUS.md) turns this into a NestJS API on CQRS and a separate web app, and
-replaces the layout and several rules above. Until it merges, they hold as written.
 
 ## Working on a lot
 

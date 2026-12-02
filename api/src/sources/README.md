@@ -1,0 +1,90 @@
+# sources
+
+The source library (lot 2): one per account, private to it. A source has citation fields,
+a private note, a "to check" note, tags, a visibility and at most one stored document. This
+module owns the library routes, what a project's members see of the sources it cites, and
+the documents on disk. The citation rule on capsules belongs to [board](../board/README.md),
+JSON import and export to [exchange](../exchange/README.md), and the field rules (cleaning,
+kind guessing, duplicates, document types) to [`core/src/sources.ts`](../../../core/src/sources.ts).
+
+## Routes
+
+| Method | Path | Who | Dispatches |
+|---|---|---|---|
+| `GET` | `/api/sources` | signed in | `ListSourcesQuery` |
+| `POST` | `/api/sources` | signed in (`SignedInGuard`) | `AddSourceCommand` |
+| `PATCH` | `/api/sources/:sid` | the source's owner | `UpdateSourceCommand` |
+| `DELETE` | `/api/sources/:sid` | the source's owner | `DeleteSourceCommand` |
+| `PUT` | `/api/sources/:sid/file` | the source's owner (`SignedInGuard` first) | `SetSourceFileCommand` |
+| `DELETE` | `/api/sources/:sid/file` | the source's owner | `RemoveSourceFileCommand` |
+| `GET` | `/api/sources/:sid/file` | the source's owner | `GetSourceDocumentQuery` |
+| `GET` | `/api/projects/:id/sources` | viewer | `ListProjectSourcesQuery` |
+| `GET` | `/api/projects/:id/sources/:sid/file` | viewer | `GetProjectSourceDocumentQuery` |
+
+`POST /api/sources` takes JSON `{ source, reuse }`, or a form with `file`, `source` (the
+fields as JSON text) and `reuse` (`"true"`). It answers 201 with a new source, or 200 when
+`reuse` returned one you already had. `GET /api/sources/export` belongs to exchange.
+
+## Commands
+
+- `AddSourceCommand`: a source from fields, a document, or both. The kind is guessed when
+  it is not given, and a document's title defaults to its file name.
+- `UpdateSourceCommand` edits the fields (flat, or nested under `source`).
+  `DeleteSourceCommand` deletes the source and its document. `SetSourceFileCommand`
+  attaches or replaces the document, and `RemoveSourceFileCommand` removes it.
+
+## Queries
+
+- `ListSourcesQuery`: your library, most recently changed first, each source with the
+  projects you are a member of that cite it.
+- `GetSourceDocumentQuery`: the document of one of your sources.
+- `ListProjectSourcesQuery`: the sources a project cites, with their owner's name.
+- `GetProjectSourceDocumentQuery`: the document of a source the project cites, whoever owns it.
+
+## Events
+
+- `CitedSourcesChangedEvent`, published by the update, delete, set-file and remove-file
+  commands with every project that cites the source, deleted ones included.
+  [live-events](../live-events/README.md) sends `sources` to each.
+
+## Tables
+
+| Entity | Table | Notes |
+|---|---|---|
+| `SourceEntity` | `source` | Cascades from its owner in `user`. `authors` and `tags` are JSON arrays. `visibility` is `friends` (the default) or `private`, by a check constraint. `file_name`, `file_mime`, `file_size` and `file_hash` describe the document. Indexed by owner, and by owner and file hash. |
+| `ProjectSourceEntity` | `project_source` | Primary key `(project_id, source_id)`, cascading from both, so deleting a source or a project removes its rows. Written by projects' `syncProjectSources`. |
+
+A document is stored on disk at `DATA_DIR/sources/<owner id>/<source id>`.
+
+## Rules
+
+- **A library is private.** Every `/api/sources/:sid` route answers 404 for a source that
+  is not yours, as if it did not exist. ([`own-source.ts`](own-source.ts))
+- **Members see what the project cites, not the owner's notes.** The project's list leaves
+  out `note`, `check` and `visibility` ([`source-library.service.ts`](source-library.service.ts)).
+  A document is served through a project only if the project cites that source
+  ([`queries/get-project-source-document/get-project-source-document.handler.ts`](queries/get-project-source-document/get-project-source-document.handler.ts)).
+- **Fields are checked strictly** by core's `cleanSourceFields`, and a source needs a
+  title or a link. Either failure is a 400 `INVALID_SOURCE`.
+- **Choosing a kind settles it.** An edit that sets `kind` without `kindUnsure` clears
+  `kindUnsure`. ([`commands/update-source/update-source.handler.ts`](commands/update-source/update-source.handler.ts))
+- **Reuse.** With `reuse`, a source of yours with the same DOI, ISBN or link, or failing
+  that the identical file (same SHA-256), comes back instead of a copy. Without it, every
+  add makes a new source. ([`commands/add-source/add-source.handler.ts`](commands/add-source/add-source.handler.ts))
+- **Documents.** Only core's `DOCUMENT_TYPES` (PDF, images, Word, OpenDocument, RTF, EPUB,
+  text, Markdown, CSV, spreadsheets, audio), by declared type, or by extension when the
+  browser only says `octet-stream`. HTML and SVG are refused: they can carry scripts. Over
+  `MAX_DOCUMENT_MB` (30), a document is refused before its body is read. A download
+  carries the file's hash as `ETag` (`private, no-cache`, 304 when current), and PDFs,
+  images and audio open inline. ([`source-documents.service.ts`](source-documents.service.ts))
+- **Files stay outside transactions.** Adding writes the document first, then the row, and
+  removes the document if the row fails. Deleting removes the row, then the document.
+  Path segments must match `^[\w-]+$`.
+- **Deleting a source** leaves the capsules that cited it with a dangling `sourceId`.
+
+## Lot notes
+
+- The whole module is lot 2. Capsules saved before lot 2 have no `sourceId` or `locator`.
+- `visibility` (**Hide from friends**) is stored now and read by no route until lot 5.
+  `kindUnsure` marks weak guesses for lot 3's AI to settle.
+- No web interface yet: only `web/src/lib/library.ts` calls these routes, and nothing uses it.
