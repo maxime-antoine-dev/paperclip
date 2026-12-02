@@ -148,3 +148,10 @@ These paths are written but have not been tried end to end:
 - Accepting an invitation through the web pages. The API tests cover it.
 - The Docker image on its default `node:24` base, and `docker compose up`. The image was
   tested on a `node:22` base. Details are in [STATUS.md](STATUS.md).
+
+## Licence
+
+paperclip is free software, licensed under the
+[GNU Affero General Public License, version 3 or later](LICENSE). You may use, change
+and host it, including for others. If you run a modified version as an online service,
+you must offer its source code to the people who use it.

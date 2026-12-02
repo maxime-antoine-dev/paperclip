@@ -3,12 +3,15 @@
 | Lot | Scope | State |
 |---|---|---|
 | 1 | Foundation: accounts, projects, board, live sync, offline, PWA, sharing, import and export, Docker | **Done**, not yet deployed anywhere |
-| 2 | Sources and documents: drag and drop, source library, JSON export and import of sources | Proposed |
+| 2 | Sources and documents: drag and drop, source library sorted by kind, import from past AI conversations with a preview, JSON export and import of sources | Proposed |
 | 3 | AI: own keys, Ollama, Sign in with ChatGPT, MCP connector, project chat, source formatting | Proposed |
-| 4 | Writing and drafting: editor, section and full drafts, built-in and custom prompts | Proposed |
-| 5 | Working together: comments, presence, activity, ownership transfer | Proposed |
-| 6 | Everyday comfort: undo, views, tags, templates, languages | Proposed |
-| 7 | Hosted service: billing, admin, CSP, monitoring, scale-out | Proposed |
+| 4 | Writing: redact mode (capsules and running text kept in step), a redacted text per capsule, section and full drafts, built-in and custom prompts, presets with their own export modes | Proposed |
+| 5 | Working together: friends and their source libraries, comments, presence, activity, ownership transfer | Proposed |
+| 6 | Everyday comfort: undo, views, tags, languages | Proposed |
+| 7 | The public server: free, no billing; deployment on the owner's server, quotas and abuse limits, email, terms, admin, CSP, monitoring, backups | Proposed |
+
+Next: lot 2, then lot 3. Decisions so far are listed in
+[docs/brainstorm.md](docs/brainstorm.md#decided).
 
 The scope of each proposed lot is in [docs/brainstorm.md](docs/brainstorm.md).
 
@@ -51,6 +54,9 @@ Known gaps. Each one is a decision, not an oversight.
 - **No purge of deleted projects.** A deleted project is hidden, and stays in the
   database and on disk. A purge job after a grace period can come with the hosted
   service (lot 7). It needs a decision on how long to keep data.
+- **No storage quota per account.** Uploads are capped per file (`MAX_UPLOAD_MB`), not per
+  account. It matters once strangers use the free public server, which shares a machine
+  with other projects, so it comes with lot 7, before the public launch.
 - **One process only.** Live events and the invitation rate limit are in memory. That is
   fine for one server. A shared bus is needed only to run several instances (lot 7).
 - **SQLite only.** It is enough for one server, and Postgres is wanted only with
@@ -71,7 +77,9 @@ Known gaps. Each one is a decision, not an oversight.
 - **The import keeps the original kinds and statuses.** They match the original board
   exactly. A board from elsewhere with unknown values falls back to *idea* and *new*, with
   a warning, rather than adding a mapping screen.
+- **No link to the source code inside the app.** The AGPL asks anyone running a modified
+  copy as a service to offer its source to their users. A "Source code" link in the
+  settings, read from configuration, would make that easy for forks. It is small and can
+  come with the next lot that touches the settings page.
 - **Two "Sign in" buttons for anonymous viewers of a shared link**, one in the header and
   one in the banner. This is cosmetic, and left for the design pass.
-- **The repository is private.** Others can only clone it once it is public with a licence.
-  See the open decisions in the brainstorm.

@@ -1,6 +1,7 @@
 {
   "name": "paperclip",
   "version": "0.1.0",
+  "license": "AGPL-3.0-or-later",
   "private": true,
   "type": "module",
   "description": "Collect the material for a piece of writing, sort it by topic, track what is written, and share it.",
