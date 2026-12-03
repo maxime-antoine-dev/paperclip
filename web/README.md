@@ -307,6 +307,29 @@ code to use rather than redo:
   TypeScript parser and fails on a button or link whose only content is an icon and has no
   name, on `hide-sm` inside a control, and on a radio marked with `aria-pressed`.
 
+## Document styles
+
+Lot 26 gives each project a style sheet (core's `layout.ts`), set in Write mode's **Layout**
+panel ([`write/LayoutPanel.tsx`](src/write/LayoutPanel.tsx)) and by AI apps.
+
+- **On screen**, [`write/doc-style.tsx`](src/write/doc-style.tsx) puts the layout in a
+  context; each kind of text takes its style inline (`docProps`), since the CSP allows style
+  attributes and not style sheets built at run time. `MarkdownBlocks` styles paragraphs,
+  headings, quotes and lists; Write mode and the print view style the title, the section
+  headings, captions, notes and references. `.piece--styled` makes the stylesheets' own
+  typography step back. A colour set in a style shows on paper and on a light screen; on a
+  dark one the text keeps the theme's ink (`data-colored`).
+- **Fonts**: twelve OFL families in `src/public/doc-fonts/` (fetched by
+  `scripts/doc-fonts.mjs` from Fontsource), declared in `styles/doc-fonts.css` (Newsreader and
+  Instrument Sans are the app's own, in `tokens.css`). A face is fetched when some text uses
+  it, kept by the service worker afterwards, and not precached.
+- **Word**: the export turns the sheet into Word styles (Title, Heading 1 to 3, Quote, List
+  Paragraph, Caption, footnote text, References, header, footer), sets the paper, margins,
+  a title page, the table of contents (a field Word fills on opening) and the page numbers
+  by section, and embeds each font's four faces, turned from WOFF into TrueType in the
+  browser ([`write/woff.ts`](src/write/woff.ts)). Word lays its pages out itself: numbers
+  that start several pages into the text start on its second page there.
+
 ## Generated types
 
 `npm run openapi:export` writes `api/openapi.json` from the API, then
@@ -342,6 +365,10 @@ check", six colours for people).
   `StatusSwatch`, `Mark` (AI, to check, unsure, hidden), `Menu`, `Dialog` and `SidePanel`.
 
 ## Lot notes
+
+- Lot 26 added the document styles above: the **Layout** panel and its button in Write
+  mode's toolbar, the styles on Write mode's page, the print view and published pages, and
+  the Word export's styles, page, contents, numbers and embedded fonts.
 
 - Lot 13 is the accessibility pass above. The interface now opens in English, and the
   terms screen lets someone who will not accept export their projects and delete their

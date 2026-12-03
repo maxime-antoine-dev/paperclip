@@ -6,6 +6,8 @@ import { useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { annexOf, pieceTerms, sectionHeading, type Piece } from '@paperclip/core/writing';
 import type { Figure } from './export.ts';
+import { layoutOf } from '@paperclip/core/layout';
+import { DocLayoutContext, docProps, useDocProps } from './doc-style.tsx';
 import { MarkdownBlocks, MarkdownLine } from './Markdown.tsx';
 
 type Props = { piece: Piece; title: string; figures: ReadonlyMap<string, Figure>; onDone: () => void };
@@ -45,13 +47,16 @@ export function PrintPiece({ piece, title, figures, onDone }: Props) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const annex = annexOf(piece);
+  // The document's styles (lot 26), as Write mode shows them.
+  const layout = layoutOf(piece.writing);
   return createPortal(
     <div ref={root} className="print-root">
-      <article className="piece piece--print" lang={piece.writing.language}>
-        <h1 className="piece__title">{title}</h1>
+      <DocLayoutContext.Provider value={layout}>
+      <article className="piece piece--print piece--styled" lang={piece.writing.language}>
+        <h1 className="piece__title" {...docProps(layout, 'title')}>{title}</h1>
         {piece.sections.filter((s) => s.blocks.length).map((s) => (
           <section key={s.topic.id} className="piece__section">
-            <h2>{sectionHeading(piece, s)}</h2>
+            <h2 {...docProps(layout, 'h1')}>{sectionHeading(piece, s)}</h2>
             {s.blocks.map((b) => {
               const f = figures.get(b.capsule.id);
               const after = !b.cite ? null : 'note' in b.cite
@@ -73,36 +78,38 @@ export function PrintPiece({ piece, title, figures, onDone }: Props) {
         ))}
         {piece.notes.length > 0 && (
           <section className="piece__end">
-            <h2>{pieceTerms(piece.writing.language).notes}</h2>
-            <ol>{piece.notes.map((n, i) => <li key={i}><MarkdownLine text={n} /></li>)}</ol>
+            <h2 {...docProps(layout, 'h1')}>{pieceTerms(piece.writing.language).notes}</h2>
+            <ol>{piece.notes.map((n, i) => <li key={i} {...docProps(layout, 'note')}><MarkdownLine text={n} /></li>)}</ol>
           </section>
         )}
         {piece.references.length > 0 && (
           <section className="piece__end">
-            <h2>{pieceTerms(piece.writing.language).references}</h2>
-            <ul className="piece__refs">{piece.references.map((r, i) => <li key={i}><MarkdownLine text={r} /></li>)}</ul>
+            <h2 {...docProps(layout, 'h1')}>{pieceTerms(piece.writing.language).references}</h2>
+            <ul className="piece__refs">{piece.references.map((r, i) => <li key={i} {...docProps(layout, 'references')}><MarkdownLine text={r} /></li>)}</ul>
           </section>
         )}
         {annex.entries.length > 0 && (
           <section className="piece__end">
-            <h2>{annex.title}</h2>
-            <ul className="piece__refs">{annex.entries.map((e, i) => <li key={i}><MarkdownLine text={e.entry} /> {e.where}</li>)}</ul>
+            <h2 {...docProps(layout, 'h1')}>{annex.title}</h2>
+            <ul className="piece__refs">{annex.entries.map((e, i) => <li key={i} {...docProps(layout, 'references')}><MarkdownLine text={e.entry} /> {e.where}</li>)}</ul>
           </section>
         )}
       </article>
+      </DocLayoutContext.Provider>
     </div>,
     document.body,
   );
 }
 
 function PrintFigure({ figure: f, url }: { figure: Figure; url: string | undefined }) {
+  const captionStyle = useDocProps('caption');
   switch (f.kind) {
     case 'picture':
     case 'link':
       return (
         <figure className="block__figure">
           <img src={f.kind === 'link' ? f.href : url} alt={f.alt} />
-          {f.caption && <figcaption className="block__caption"><MarkdownLine text={f.caption} /></figcaption>}
+          {f.caption && <figcaption className="block__caption" {...captionStyle}><MarkdownLine text={f.caption} /></figcaption>}
         </figure>
       );
     case 'table':
@@ -113,7 +120,7 @@ function PrintFigure({ figure: f, url }: { figure: Figure; url: string | undefin
             <thead><tr>{f.columns.map((c, i) => <th key={i}>{c}</th>)}</tr></thead>
             <tbody>{f.rows.map((r, i) => <tr key={i}>{r.map((v, j) => <td key={j}>{v}</td>)}</tr>)}</tbody>
           </table>
-          {f.caption && <figcaption className="block__caption"><MarkdownLine text={f.caption} /></figcaption>}
+          {f.caption && <figcaption className="block__caption" {...captionStyle}><MarkdownLine text={f.caption} /></figcaption>}
         </figure>
       );
     case 'number':
@@ -121,7 +128,7 @@ function PrintFigure({ figure: f, url }: { figure: Figure; url: string | undefin
         <figure className="block__figure">
           {f.title && <p className="chart__title">{f.title}</p>}
           <p><strong className="print-number">{f.value}</strong> {f.label}</p>
-          {f.caption && <figcaption className="block__caption"><MarkdownLine text={f.caption} /></figcaption>}
+          {f.caption && <figcaption className="block__caption" {...captionStyle}><MarkdownLine text={f.caption} /></figcaption>}
         </figure>
       );
     case 'missing':

@@ -14,6 +14,7 @@ import { McpServerService } from './mcp-server.service';
 import { GetAppUserHandler } from './queries/get-app-user/get-app-user.handler';
 import { ListAppsHandler } from './queries/list-apps/list-apps.handler';
 import { ReadDatasetHandler } from './queries/read-dataset/read-dataset.handler';
+import { ReadLayoutHandler } from './queries/read-layout/read-layout.handler';
 import { ReadBoardHandler } from './queries/read-board/read-board.handler';
 import { SearchLibraryHandler } from './queries/search-library/search-library.handler';
 
@@ -24,7 +25,7 @@ import { SearchLibraryHandler } from './queries/search-library/search-library.ha
   providers: [
     McpServerService, PublicFetch, DatasetReader,
     AddDatasetHandler, AddImageHandler, ChangeBoardHandler, DisconnectAppHandler, MakeChartHandler,
-    GetAppUserHandler, ListAppsHandler, ReadBoardHandler, ReadDatasetHandler, SearchLibraryHandler,
+    GetAppUserHandler, ListAppsHandler, ReadBoardHandler, ReadDatasetHandler, ReadLayoutHandler, SearchLibraryHandler,
   ],
   exports: [McpServerService],
 })

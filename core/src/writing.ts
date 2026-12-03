@@ -4,6 +4,7 @@
 // piece from here, so they agree on what is in it, in what order, and how it is cited.
 
 import { countWords, escapeMarkdown, parseMarkdown, plainText, type MdBlock } from './markdown.ts';
+import { cleanLayoutPatch, LayoutError, type LayoutPatch } from './layout.ts';
 import { INBOX, byOrder, type Board, type Capsule, type Topic } from './model.ts';
 import { authorLine, cleanDoi, sourceHref, sourceTitle, type SourceFields } from './sources.ts';
 
@@ -171,6 +172,12 @@ export type Writing = {
   length: number | null;
   /** The piece's language (lot 6). Boards from before lot 6 read as English. */
   language: PieceLang;
+  /**
+   * The document's styles and page (lot 26), only where they differ from the preset's sheet
+   * (`layoutOf` in layout.ts gives the whole sheet). Absent on boards that changed none,
+   * which includes every board from before lot 26.
+   */
+  layout?: LayoutPatch;
 };
 
 export const WRITING_LIMITS = { style: 2000, length: 200_000 } as const;
@@ -213,6 +220,15 @@ export function cleanWriting(raw: unknown): Partial<Writing> {
   if ('language' in r) {
     if (!isPieceLang(r.language)) throw new WritingError(`Unknown language "${String(r.language)}".`);
     out.language = r.language;
+  }
+  // Lot 26: a change to the layout, merged into what the board stores (ops.ts).
+  if ('layout' in r) {
+    try {
+      out.layout = cleanLayoutPatch(r.layout);
+    } catch (e) {
+      if (e instanceof LayoutError) throw new WritingError(e.message);
+      throw e;
+    }
   }
   return out;
 }
@@ -351,17 +367,19 @@ export function sectionHeading(piece: Piece, s: PieceSection): string {
  */
 export type PieceTerms = {
   notes: string; references: string; showNotes: string; annex: string; citedIn: string; readOut: string;
+  /** The table of contents' title (lot 26). */
+  contents: string;
   by: string; minRead: string; published: string; updated: string; publishedWith: string; chart: string; backToText: string;
   months: readonly string[];
 };
 const TERMS: Record<'en' | 'fr', PieceTerms> = {
   en: {
-    notes: 'Notes', references: 'References', showNotes: 'Show notes', annex: 'Annex: the sources', citedIn: 'Cited in', readOut: 'Read out',
+    notes: 'Notes', references: 'References', showNotes: 'Show notes', annex: 'Annex: the sources', citedIn: 'Cited in', readOut: 'Read out', contents: 'Contents',
     by: 'By', minRead: 'min read', published: 'Published', updated: 'Updated', publishedWith: 'Published with', chart: 'Chart', backToText: 'Back to the text',
     months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
   },
   fr: {
-    notes: 'Notes', references: 'Références', showNotes: 'Notes de l’épisode', annex: 'Annexe : les sources', citedIn: 'Cité dans', readOut: 'À lire',
+    notes: 'Notes', references: 'Références', showNotes: 'Notes de l’épisode', annex: 'Annexe : les sources', citedIn: 'Cité dans', readOut: 'À lire', contents: 'Sommaire',
     by: 'Par', minRead: 'min de lecture', published: 'Publié le', updated: 'mis à jour le', publishedWith: 'Publié avec', chart: 'Graphique', backToText: 'Retour au texte',
     months: ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
   },

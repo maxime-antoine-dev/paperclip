@@ -287,31 +287,19 @@ What was verified is in [STATUS.md](../STATUS.md).
 Left out, with reasons: other documents from the conversation (lot 21's library intake),
 and files from Claude, which sends none to connectors.
 
-### Lot 26: Document styles (proposed)
+### Lot 26: Document styles (done)
 
-Asked by the owner on 2026-12-03: a layout as customisable as a word processor's, set by
-the person or by an AI app. Each project gets a style sheet, in a **Layout** panel of Write
-mode:
+A style sheet per project, set in Write mode's **Layout** panel and by AI apps
+(`read_layout`, `set_layout`): twelve text types, each with its font among twelve free
+families, size, weight, slant, underline, colour, capitals, alignment and spacing; the page
+(paper, margins, a title page, numbers from a chosen page, header, footer, contents). Kept
+as what differs from the preset, changed by `updateWriting`. Write mode, the print view and
+published pages show it; Word gets it as Word styles with the page, contents, numbers and
+fonts embedded. What was verified is in [STATUS.md](../STATUS.md).
 
-- **Text types**: title, heading 1 (the sections), headings 2 and 3 (in a capsule's text,
-  lot 27), body, quote, list, caption (under a figure, with its source), note, references,
-  header and footer. For each: the font, size, bold, italic, underline, colour, capitals,
-  alignment, line height, space before and after, indent.
-- **The page**: A4 or Letter, margins, page numbers (on or off, the page they start from,
-  where, 1 or i), the header and footer's text (title, author, date), and a table of
-  contents (on or off, how deep, its title).
-- **Kept in the board's writing settings**, changed by `updateWriting` as the others are:
-  in the history, undone, live for everyone, replayed the same everywhere. Core checks it
-  (`cleanLayout`); each preset brings its own sheet (a thesis numbered, an article plain).
-- **One sheet for every output**: Write mode's page, the print view, Word (its own styles,
-  page numbers from the chosen page, a table of contents Word fills on opening, the fonts
-  embedded) and published pages (fonts, sizes and colours, not the page). Markdown keeps
-  the structure only.
-- **Fonts**: about twelve free families (serif, sans and mono, under the OFL), served by
-  paperclip since the Content-Security-Policy allows no other, WOFF2 for pages and TTF to
-  embed in Word, fetched only when a project uses them and not precached (lot 14).
-- **AI apps**: `read_layout` and `set_layout`, a part at a time ("heading 1 in Source
-  Serif, 20 pt, dark blue"), checked like a person's change and credited.
+Left out, with reasons: the print view's page settings (lot 28 replaces it), numbers that
+start several pages into the text in Word (Word paginates itself), non-Latin glyphs in Word
+(Latin subsets embedded), and a style library shared between projects.
 
 ### Lot 27: Footnotes and headings in the text (proposed)
 

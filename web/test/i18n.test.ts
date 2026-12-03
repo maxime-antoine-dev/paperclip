@@ -17,6 +17,7 @@ import { BUILT_IN_PROMPTS, PROMPT_ANSWERS, PROMPT_SCOPES, PROMPT_VARIABLES } fro
 import { AUDIENCES } from '@paperclip/core/publishing';
 import { DOCUMENT_TYPES, SOURCE_KINDS } from '@paperclip/core/sources';
 import { AGGREGATES, FILTER_OPS, STEP_LABELS } from '@paperclip/core/steps';
+import { ALIGNS, CAPS, NUMBER_PLACES, PAGE_SIZES, TEXT_KINDS } from '@paperclip/core/layout';
 import { CITATION_STYLES, PRESETS } from '@paperclip/core/writing';
 import { fr, FR_PARTS } from '../src/i18n/fr.ts';
 
@@ -96,6 +97,8 @@ const coreLabels = (): string[] => [
   ...STATUSES.flatMap((s) => [s.label, s.help]),
   ...CITATION_STYLES.flatMap((c) => [c.label, c.help]),
   ...PRESETS.flatMap((p) => [p.label, p.help]),
+  ...TEXT_KINDS.flatMap((k) => [k.label, k.help]),
+  ...[...CAPS, ...ALIGNS, ...NUMBER_PLACES, ...PAGE_SIZES.filter((p) => p.id !== 'a4')].map((x) => x.label),
   ...SOURCE_KINDS.map((k) => k.label),
   ...Object.values(DOCUMENT_TYPES).map((d) => d.label),
   ...AUDIENCES.flatMap((a) => [a.label, a.help]),

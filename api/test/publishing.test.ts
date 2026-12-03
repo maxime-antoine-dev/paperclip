@@ -92,12 +92,15 @@ describe('publishing', () => {
     expect(res.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
     expect(res.headers.get('x-robots-tag')).toBe('noindex');
     expect(html).toContain('<meta name="robots" content="noindex">');
-    expect(html).toContain('<h1 class="piece__title">Rents in Lyon</h1>');
+    // The document's styles (lot 26) come inline: the title's font and size, a colour only when set.
+    expect(html).toMatch(/<h1 class="piece__title" style="font-family:&quot;Newsreader&quot;, Georgia, serif;font-size:26pt;[^"]*">Rents in Lyon<\/h1>/);
+    expect(html).toContain('<article class="piece piece--published piece--styled">');
+    expect(html).not.toContain('data-colored');
     // Written text is escaped; its Markdown is rendered; links are marked as people's.
     expect(html).toContain('Rents rose <em>fast</em> &lt;script&gt;alert(1)&lt;/script&gt; in <a href="https://example.org/lyon" rel="nofollow ugc noopener">Lyon</a>.');
     expect(html).not.toContain('<script>alert');
     expect(html).toContain('<a href="#note-1" id="call-1"');
-    expect(html).toContain('<li id="note-1">Ann, <em>Private &lt;diary&gt;</em>, 2020, p. 2.');
+    expect(html).toMatch(/<li id="note-1" style="[^"]*font-size:9pt[^"]*">Ann, <em>Private &lt;diary&gt;<\/em>, 2020, p\. 2\./);
     // The chart: its still, and a data island with only the columns it draws.
     const island = /<script type="application\/json" id="chart-data-1">(.*?)<\/script>/.exec(html)?.[1] ?? '';
     expect(island).toContain('Paris \\u003cb\\u003e');
@@ -142,7 +145,7 @@ describe('publishing', () => {
     expect((await t.call('GET', `/api/projects/${pid}/publication`, { cookie: ann })).json.publication.stale).toBe(true);
     const third = await put({ audience: 'public', charts: [] });
     expect(third.json.publication).toMatchObject({ url, stale: false });
-    expect((await page(url)).html).toContain('<h1 class="piece__title">Rents in Lyon, again</h1>');
+    expect((await page(url)).html).toMatch(/<h1 class="piece__title" style="[^"]*">Rents in Lyon, again<\/h1>/);
     expect(fs.readdirSync(path.join(t.dataDir, 'published', id)).sort()).toEqual(['2', '3']);
     expect((await t.request(`/api/a/${id}/1/chart-1.png`)).status).toBe(404);
     // Any slug finds it; an unknown id is a 404 page.

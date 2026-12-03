@@ -7,7 +7,8 @@
 import { useContext, useMemo, useRef, useState, type DragEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router';
-import { BookOpen, CircleStop, Download, FileText, Globe, LayoutGrid, MoreHorizontal, Printer, Settings2, Sparkles } from 'lucide-react';
+import { BookOpen, CircleStop, Download, FileText, Globe, LayoutGrid, MoreHorizontal, Printer, Settings2, Sparkles, Type } from 'lucide-react';
+import { layoutOf } from '@paperclip/core/layout';
 import type { Board } from '@paperclip/core/model';
 import type { Op } from '@paperclip/core/ops';
 import { BUILT_IN_PROMPTS, fillPrompt, promptVariables, type PromptScope, type PromptTarget } from '@paperclip/core/prompts';
@@ -20,6 +21,8 @@ import type { AnySource } from '../server/library.ts';
 import { usePublication } from '../server/publishing.ts';
 import { runWrite, usePrompts } from '../server/writing.ts';
 import { Block, type PromptChoice, type Suggestion } from './Block.tsx';
+import { DocLayoutContext, docProps } from './doc-style.tsx';
+import { LayoutPanel } from './LayoutPanel.tsx';
 import { downloadPiece, exportedPiece, loadFigures, type ExportContext, type Figure } from './export.ts';
 import { MarkdownLine } from './Markdown.tsx';
 import { CAPSULE_DRAG, isCapsuleDrag } from './moves.ts';
@@ -70,7 +73,7 @@ export function WriteView({ board, title, projectId, share, canEdit, canAsk, mem
   const viaOf = (id: string) => chartSources?.via(id) ?? { projectId, share };
   const [suggested, setSuggested] = useState<Map<string, Suggestion>>(new Map());
   const [running, setRunning] = useState<null | { name: string; done: number; total: number }>(null);
-  const [dialog, setDialog] = useState<null | 'prompts' | 'settings' | 'publish'>(null);
+  const [dialog, setDialog] = useState<null | 'prompts' | 'settings' | 'layout' | 'publish'>(null);
   const [exporting, setExporting] = useState(false);
   const [printing, setPrinting] = useState<null | { piece: Piece; figures: Map<string, Figure> }>(null);
   const [drop, setDropState] = useState<{ topic: string; before: string | null } | null>(null);
@@ -82,6 +85,8 @@ export function WriteView({ board, title, projectId, share, canEdit, canAsk, mem
   const cites = useMemo(() => new Map<string, CiteSource>([...sources].map(([id, s]) => [id, s])), [sources]);
   const piece = useMemo(() => assemblePiece(board, cites, { all: true }), [board, cites]);
   const preset = presetOf(piece.writing.preset);
+  // The document's styles (lot 26): the page shows them as they are set.
+  const layout = useMemo(() => layoutOf(piece.writing), [piece.writing]);
   const custom = usePrompts(projectId, canAsk);
   // Asked whatever the server's PUBLISHING: the owner can always publish for friends (lot 5).
   const publication = usePublication(projectId, share, member);
@@ -228,6 +233,10 @@ export function WriteView({ board, title, projectId, share, canEdit, canAsk, mem
         <button type="button" className="icon-btn" aria-pressed={dialog === 'settings'} onClick={() => setDialog((d) => (d === 'settings' ? null : 'settings'))}
           title={t('Preset, citations, style and length')} aria-label={t('Writing settings')}><Settings2 size={16} /></button>
       )}
+      {canEdit && (
+        <button type="button" className="icon-btn" aria-pressed={dialog === 'layout'} onClick={() => setDialog((d) => (d === 'layout' ? null : 'layout'))}
+          title={t('Fonts, sizes, colours, the page and its numbers')} aria-label={t('Layout')}><Type size={16} /></button>
+      )}
       <span className="hide-sm">
         <Menu label={t('Export the piece')} icon={exporting ? <Spinner label={t('Exporting')} /> : <Download size={16} />} text={t('Export')} disabled={exporting}>
           {(close) => preset.export.formats.map((f) => {
@@ -319,8 +328,9 @@ export function WriteView({ board, title, projectId, share, canEdit, canAsk, mem
       </aside>
 
       <div className="write__desk">
-        <article className="piece" lang={piece.writing.language}>
-          <h1 className="piece__title">{title}</h1>
+        <DocLayoutContext.Provider value={layout}>
+        <article className="piece piece--styled" lang={piece.writing.language}>
+          <h1 className="piece__title" {...docProps(layout, 'title')}>{title}</h1>
           <p className="piece__meta">{settingsLine}</p>
           {/* The outline is hidden on narrow screens: the reminder shows here instead. */}
           <div className="write__narrow">{unsorted}</div>
@@ -331,7 +341,7 @@ export function WriteView({ board, title, projectId, share, canEdit, canAsk, mem
             <section key={s.topic.id} id={`sec-${s.topic.id}`} className="piece__section"
               onDragOver={(e) => dragOver(e, s.topic.id, null)} onDrop={dropped}>
               <div className="piece__head">
-                <h2>{s.number ? `${s.number}. ` : ''}{s.topic.title}</h2>
+                <h2 {...docProps(layout, 'h1', { margin: 0 })}>{s.number ? `${s.number}. ` : ''}{s.topic.title}</h2>
                 <span className="muted num">{s.words ? tn(s.words, '{n} word', '{n} words') : ''}{preset.export.script && s.words ? ` · ${s.minutes} min` : ''}</span>
                 {offered('topic').length > 0 && s.blocks.length > 0 && (
                   <Menu label={t('Ask your AI about “{title}”', { title: s.topic.title })} icon={<Sparkles size={15} />} disabled={Boolean(running)}>
@@ -361,19 +371,21 @@ export function WriteView({ board, title, projectId, share, canEdit, canAsk, mem
 
           {piece.notes.length > 0 && (
             <section className="piece__end">
-              <h2>{pieceTerms(piece.writing.language).notes}</h2>
-              <ol>{piece.notes.map((n, i) => <li key={i}><MarkdownLine text={n} /></li>)}</ol>
+              <h2 {...docProps(layout, 'h1')}>{pieceTerms(piece.writing.language).notes}</h2>
+              <ol>{piece.notes.map((n, i) => <li key={i} {...docProps(layout, 'note')}><MarkdownLine text={n} /></li>)}</ol>
             </section>
           )}
           {piece.references.length > 0 && (
             <section className="piece__end">
-              <h2>{pieceTerms(piece.writing.language).references}</h2>
-              <ul className="piece__refs">{piece.references.map((r, i) => <li key={i}><MarkdownLine text={r} /></li>)}</ul>
+              <h2 {...docProps(layout, 'h1')}>{pieceTerms(piece.writing.language).references}</h2>
+              <ul className="piece__refs">{piece.references.map((r, i) => <li key={i} {...docProps(layout, 'references')}><MarkdownLine text={r} /></li>)}</ul>
             </section>
           )}
         </article>
+        </DocLayoutContext.Provider>
       </div>
       {canEdit && <WritingSettingsPanel open={dialog === 'settings'} onClose={() => setDialog(null)} writing={piece.writing} dispatch={dispatch} />}
+      {canEdit && <LayoutPanel open={dialog === 'layout'} onClose={() => setDialog(null)} layout={layout} dispatch={dispatch} />}
       </div>
 
       {canAsk && <PromptsDialog open={dialog === 'prompts'} onClose={() => setDialog(null)} projectId={projectId} canShare={canEdit} builtIn={BUILT_IN} custom={custom.data ?? []} />}

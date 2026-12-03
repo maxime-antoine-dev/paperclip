@@ -6,6 +6,7 @@
 // no script, the picture stays. Notes link both ways.
 
 import { drawChart, escapeHtml, type ChartTheme } from '@paperclip/core/chart-option';
+import { cssText, styleCss, type Layout, type TextKind } from '@paperclip/core/layout';
 import { parseInline, type Inline, type MdBlock } from '@paperclip/core/markdown';
 import { readingMinutes, type Audience, type PublishedBlock, type PublishedFigure, type Snapshot } from '@paperclip/core/publishing';
 import { pieceTerms } from '@paperclip/core/writing';
@@ -81,16 +82,27 @@ function inline(nodes: readonly Inline[]): string {
 const line = (md: string) => inline(parseInline(md));
 
 /** Markdown blocks, with `after` (a note call or a citation mark) at the end of the last one. */
-function blocks(list: readonly MdBlock[], after: string): string {
+/**
+ * A kind of text's style (lot 26) as attributes: ` style="..."`, and `data-colored` when the
+ * style sets a colour, which the reader drops on a dark screen. Nothing for a piece
+ * published before lot 26, which keeps the reader's look.
+ */
+type Styler = (kind: TextKind) => string;
+function stylerOf(layout: Layout | undefined): Styler {
+  if (!layout) return () => '';
+  return (kind) => ` style="${e(cssText(styleCss(layout.styles[kind], kind)))}"${layout.styles[kind].color ? ' data-colored' : ''}`;
+}
+
+function blocks(list: readonly MdBlock[], after: string, st: Styler): string {
   return list.map((b, i) => {
     const tail = i === list.length - 1 ? after : '';
     switch (b.t) {
-      case 'p': return `<p>${inline(b.c)}${tail}</p>`;
-      case 'h': return `<h3>${inline(b.c)}${tail}</h3>`;
-      case 'quote': return `<blockquote><p>${inline(b.c)}${tail}</p></blockquote>`;
+      case 'p': return `<p${st('body')}>${inline(b.c)}${tail}</p>`;
+      case 'h': return `<h3${st('h3')}>${inline(b.c)}${tail}</h3>`;
+      case 'quote': return `<blockquote${st('quote')}><p>${inline(b.c)}${tail}</p></blockquote>`;
       case 'list': {
         const tag = b.ordered ? 'ol' : 'ul';
-        return `<${tag}>${b.items.map((item, j) => `<li>${inline(item)}${j === b.items.length - 1 ? tail : ''}</li>`).join('')}</${tag}>`;
+        return `<${tag}${st('list')}>${b.items.map((item, j) => `<li>${inline(item)}${j === b.items.length - 1 ? tail : ''}</li>`).join('')}</${tag}>`;
       }
     }
   }).join('');
@@ -104,9 +116,9 @@ function citeOf(b: PublishedBlock): string {
 
 // ---- Figures ------------------------------------------------------------------------------
 
-const caption = (md: string) => (md ? `<figcaption class="chart__caption">${line(md)}</figcaption>` : '');
+const caption = (md: string, st: Styler = () => '') => (md ? `<figcaption class="chart__caption"${st('caption')}>${line(md)}</figcaption>` : '');
 
-function chartFigure(f: Extract<PublishedFigure, { kind: 'chart' }>, n: number, ctx: PageContext): string {
+function chartFigure(f: Extract<PublishedFigure, { kind: 'chart' }>, n: number, ctx: PageContext, st: Styler): string {
   const { chart, table } = f;
   const label = chart.title || pieceTerms(ctx.lang).chart;
   const head = chart.title || chart.subtitle
@@ -121,11 +133,11 @@ function chartFigure(f: Extract<PublishedFigure, { kind: 'chart' }>, n: number, 
       return `<figure class="chart">${head}<div class="chart-number"><span class="chart-number__value">${e(drawn.value)}</span>`
         + `${drawn.label ? `<span class="chart-number__label">${e(drawn.label)}</span>` : ''}`
         + `${drawn.change ? `<span class="chart-number__change" data-trend="${drawn.trend}">${e(drawn.change)}</span>` : ''}</div>`
-        + `${caption(f.caption)}${notes(drawn.notes)}</figure>`;
+        + `${caption(f.caption, st)}${notes(drawn.notes)}</figure>`;
     case 'table':
       return `<figure class="chart">${head}<div class="chart-table"><table><thead><tr>${drawn.columns.map((c) => `<th data-type="${e(c.type)}">${e(c.name)}</th>`).join('')}</tr></thead>`
         + `<tbody>${drawn.rows.map((r) => `<tr>${r.map((v, j) => `<td data-type="${e(drawn.columns[j]?.type ?? 'text')}">${e(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
-        + `${caption(f.caption)}${notes(drawn.notes)}</figure>`;
+        + `${caption(f.caption, st)}${notes(drawn.notes)}</figure>`;
     case 'echarts': {
       // The island is JSON in a script element: "<" is escaped so no text in it can close the element.
       const data = JSON.stringify({ chart, table }).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
@@ -133,18 +145,18 @@ function chartFigure(f: Extract<PublishedFigure, { kind: 'chart' }>, n: number, 
         ? `<img class="chart__still" src="${e(fileUrl(ctx.id, ctx.version, f.still))}" alt="${e(label)}" width="960" height="600" loading="lazy" decoding="async">`
         : `<p class="figure-missing">[${e(label)}]</p>`;
       return `<figure class="chart" data-chart="chart-data-${n}">${head}<div class="chart__drawing">${still}</div>`
-        + `${caption(f.caption)}${notes(drawn.notes)}<script type="application/json" id="chart-data-${n}">${data}</script></figure>`;
+        + `${caption(f.caption, st)}${notes(drawn.notes)}<script type="application/json" id="chart-data-${n}">${data}</script></figure>`;
     }
   }
 }
 
-function figure(f: PublishedFigure, n: number, ctx: PageContext): string {
+function figure(f: PublishedFigure, n: number, ctx: PageContext, st: Styler): string {
   switch (f.kind) {
-    case 'chart': return chartFigure(f, n, ctx);
+    case 'chart': return chartFigure(f, n, ctx, st);
     case 'image':
-      return `<figure class="figure"><img src="${e(fileUrl(ctx.id, ctx.version, f.file))}" alt="${e(f.alt)}" loading="lazy" decoding="async">${caption(f.caption)}</figure>`;
+      return `<figure class="figure"><img src="${e(fileUrl(ctx.id, ctx.version, f.file))}" alt="${e(f.alt)}" loading="lazy" decoding="async">${caption(f.caption, st)}</figure>`;
     case 'link':
-      return `<figure class="figure figure--link"><p><a href="${e(f.href)}" rel="nofollow noopener noreferrer">${e(f.alt || 'A picture')}</a> (a picture on another site)</p>${caption(f.caption)}</figure>`;
+      return `<figure class="figure figure--link"><p><a href="${e(f.href)}" rel="nofollow noopener noreferrer">${e(f.alt || 'A picture')}</a> (a picture on another site)</p>${caption(f.caption, st)}</figure>`;
     case 'missing':
       return `<p class="figure-missing">[${e(f.alt)}: ${e(f.reason)}]</p>`;
   }
@@ -165,6 +177,7 @@ function head(title: string, extra: string, ctx: Pick<PageContext, 'assets'>, la
 export function renderPage(snap: Snapshot, page: PageContext): string {
   const lang = snap.lang ?? 'en';
   const ctx = { ...page, lang };
+  const st = stylerOf(snap.layout);
   const w = pieceTerms(lang);
   const url = pageUrl(ctx.appUrl, ctx.id, ctx.slug);
   const image = snap.image ? `${ctx.appUrl}${fileUrl(ctx.id, ctx.version, snap.image)}` : '';
@@ -183,28 +196,28 @@ export function renderPage(snap: Snapshot, page: PageContext): string {
   let figures = 0;
   const sections = snap.sections.map((s) => {
     const body = s.blocks.map((b) => {
-      const fig = b.figure ? figure(b.figure, ++figures, ctx) : '';
+      const fig = b.figure ? figure(b.figure, ++figures, ctx, st) : '';
       const text = b.blocks.length
-        ? `<div class="block${b.readOut ? ' block--readout' : ''}">${b.readOut ? `<p class="block__readout">${e(w.readOut)}</p>` : ''}${blocks(b.blocks, citeOf(b))}</div>`
+        ? `<div class="block${b.readOut ? ' block--readout' : ''}">${b.readOut ? `<p class="block__readout">${e(w.readOut)}</p>` : ''}${blocks(b.blocks, citeOf(b), st)}</div>`
         : '';
       return fig + text;
     }).join('');
-    return `<section class="piece__section"><h2>${e(s.heading)}</h2>${body}</section>`;
+    return `<section class="piece__section"><h2${st('h1')}>${e(s.heading)}</h2>${body}</section>`;
   }).join('');
 
   const notes = snap.notes.length
-    ? `<section class="piece__end"><h2>${e(w.notes)}</h2><ol class="notes">${snap.notes.map((n, i) => `<li id="note-${i + 1}">${line(n)} <a href="#call-${i + 1}" class="note-back" aria-label="${e(w.backToText)}">↩</a></li>`).join('')}</ol></section>`
+    ? `<section class="piece__end"><h2${st('h1')}>${e(w.notes)}</h2><ol class="notes">${snap.notes.map((n, i) => `<li id="note-${i + 1}"${st('note')}>${line(n)} <a href="#call-${i + 1}" class="note-back" aria-label="${e(w.backToText)}">↩</a></li>`).join('')}</ol></section>`
     : '';
   const refs = snap.references.length
-    ? `<section class="piece__end"><h2>${e(w.references)}</h2><ul class="piece__refs">${snap.references.map((r) => `<li>${line(r)}</li>`).join('')}</ul></section>`
+    ? `<section class="piece__end"><h2${st('h1')}>${e(w.references)}</h2><ul class="piece__refs">${snap.references.map((r) => `<li${st('references')}>${line(r)}</li>`).join('')}</ul></section>`
     : '';
   const annex = snap.annex.entries.length
-    ? `<section class="piece__end"><h2>${e(snap.annex.title)}</h2><ul class="piece__refs">${snap.annex.entries.map((a) => `<li>${line(a.entry)} ${e(a.where)}</li>`).join('')}</ul></section>`
+    ? `<section class="piece__end"><h2${st('h1')}>${e(snap.annex.title)}</h2><ul class="piece__refs">${snap.annex.entries.map((a) => `<li${st('references')}>${line(a.entry)} ${e(a.where)}</li>`).join('')}</ul></section>`
     : '';
   const updated = ctx.updatedAt.slice(0, 10) !== ctx.publishedAt.slice(0, 10) ? ` · ${w.updated} ${dayOf(ctx.updatedAt, lang)}` : '';
 
-  return `${head(snap.title, meta, ctx, lang)}<body class="reader-page"><main class="reader"><article class="piece piece--published">`
-    + `<header class="reader__head"><h1 class="piece__title">${e(snap.title)}</h1>`
+  return `${head(snap.title, meta, ctx, lang)}<body class="reader-page"><main class="reader"><article class="piece piece--published${snap.layout ? ' piece--styled' : ''}">`
+    + `<header class="reader__head"><h1 class="piece__title"${st('title')}>${e(snap.title)}</h1>`
     + `<p class="reader__meta">${ctx.author ? `${e(w.by)} ${e(ctx.author)} · ` : ''}${readingMinutes(snap.words)} ${e(w.minRead)} · ${e(w.published)} ${dayOf(ctx.publishedAt, lang)}${e(updated)}</p></header>`
     + `${sections}${notes}${refs}${annex}</article>`
     + `<footer class="reader__foot">${e(w.publishedWith)} <a href="${e(ctx.appUrl)}/">paperclip</a>. `

@@ -66,7 +66,14 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/api\//, /^\/\.well-known\//, /^\/a\//, /^\/reader\//],
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
         // The reader goes with pages the API renders now: never an older copy from the cache.
-        globIgnores: ['reader/**'],
+        // The document fonts (lot 26) are not fetched ahead: a face comes the first time a
+        // piece uses it, and stays for offline use after that.
+        globIgnores: ['reader/**', 'doc-fonts/**'],
+        runtimeCaching: [{
+          urlPattern: ({ url }) => url.pathname.startsWith('/doc-fonts/'),
+          handler: 'CacheFirst',
+          options: { cacheName: 'doc-fonts', expiration: { maxEntries: 200 } },
+        }],
       },
     }),
   ],

@@ -9,6 +9,7 @@ import './styles/library.css';
 import './styles/ai.css';
 import './styles/charts.css';
 import './styles/write.css';
+import './styles/doc-fonts.css';
 import { App } from './app.tsx';
 import { applyTheme } from './lib/theme.ts';
 import { startServiceWorker } from './lib/sw.ts';

@@ -3,6 +3,7 @@
    the page loads one stylesheet whatever the app's build shares between its entries. */
 
 @import '../styles/tokens.css';
+@import '../styles/doc-fonts.css';
 @import '../styles/base.css';
 @import '../styles/charts.css';
 
@@ -64,3 +65,12 @@ li:target { background: var(--color-accent-soft); border-radius: var(--radius-sm
   .piece--published figure { break-inside: avoid; }
 }
 .reader__report { margin-left: var(--space-2); }
+
+/* The document's styles (lot 26): each kind of text takes its style inline, so the reader's
+   own quote marking steps back; a colour set in a style is dropped on a dark screen. */
+.piece--styled blockquote { padding-left: 0; border-left: 0; color: inherit; }
+.piece--styled ul, .piece--styled ol { padding-left: 0; }
+.piece--styled .piece__refs li { text-indent: 0; padding-left: 0; }
+@media (prefers-color-scheme: dark) {
+  .piece--published [data-colored] { color: inherit !important; }
+}

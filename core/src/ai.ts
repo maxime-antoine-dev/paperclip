@@ -2,6 +2,7 @@
 // and how the changes an AI proposes are told in plain words. Shared by the API, which
 // talks to the AI, and the web app, which shows the proposals. Deterministic, like ops.ts.
 
+import { layoutChangeParts, type LayoutPatch } from './layout.ts';
 import { INBOX, KINDS, STATUSES, type Actor, type Board, type Capsule } from './model.ts';
 import type { Op } from './ops.ts';
 
@@ -165,8 +166,11 @@ export function describeOps(board: Board, ops: readonly Op[]): string[] {
         return `Move ${capName(op.id)} to the trash`;
       case 'restoreCapsule':
         return `Restore ${capName(op.id)} from the trash`;
-      case 'updateWriting':
-        return `Change the writing settings: ${Object.keys(op.patch).join(', ')}`;
+      case 'updateWriting': {
+        const { layout, ...rest } = op.patch as { layout?: LayoutPatch } & Record<string, unknown>;
+        const parts = [...Object.keys(rest), ...(layout ? layoutChangeParts(layout).map((p) => `layout (${p})`) : [])];
+        return `Change the writing settings: ${parts.join(', ')}`;
+      }
       default:
         return 'A change';
     }

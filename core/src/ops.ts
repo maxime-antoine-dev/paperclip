@@ -3,6 +3,7 @@
 // log. applyOp is deterministic (no clock, no randomness), so all three end up identical.
 
 import { ChartError, cleanChart } from './charts.ts';
+import { storedLayout } from './layout.ts';
 import { cleanWriting, writingOf, WritingError, type Writing } from './writing.ts';
 import {
   INBOX, LIMITS, ID_RE, KIND_IDS, SOURCE_ID_RE, STATUS_IDS, STATUSES, byOrder, newId,
@@ -363,6 +364,11 @@ export function applyOp(board: Board, op: Op, ctx: { at: string; by: Actor }): B
       }
       const now = writingOf(b);
       const next: Partial<Writing> = { ...now, ...patch };
+      // Lot 26: a layout change is merged into what the board stores, not put in its place.
+      if (patch.layout) {
+        const layout = storedLayout(now.layout, patch.layout);
+        if (layout) next.layout = layout; else delete next.layout;
+      }
       // A board from before lot 6 keeps no language until one is chosen, so its AI still
       // writes in the language of the material (writingOf reads it as English).
       const unchosen = !b.writing?.language;

@@ -31,6 +31,8 @@ Built per request for the person and the app the token names
 | `rename_project` | projects' `RenameProjectCommand` | A project's new title (lot 25). Editors only. |
 | `add_image` | `AddImageCommand` | A picture on a capsule, from a file or a link (lot 25). Editors only. |
 | `add_dataset` | `AddDatasetCommand` | A table into the library, from a file, a link or text (lot 25). |
+| `read_layout` | `ReadLayoutQuery` | The project's document styles and page as they apply, with the text types and fonts (lot 26). Members only. |
+| `set_layout` | `ChangeBoardCommand` (an `updateWriting` of the layout) | Changes a part of the styles or page, checked by core's `cleanLayoutPatch` (lot 26). Editors only. |
 | `read_dataset` | `ReadDatasetQuery` | A table's columns, types, ranges and first rows (lot 25). |
 | `make_chart` | `MakeChartCommand` | A chart on a capsule from a table, checked against it (lot 25). Editors only. |
 

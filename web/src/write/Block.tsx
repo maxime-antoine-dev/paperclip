@@ -15,6 +15,7 @@ import type { Via } from '../charts/dataset.ts';
 import { imageUrl } from '../lib/sync.ts';
 import type { AnySource } from '../server/library.ts';
 import { MarkdownBlocks, MarkdownLine } from './Markdown.tsx';
+import { useDocProps } from './doc-style.tsx';
 import { CAPSULE_DRAG, moveBy } from './moves.ts';
 import { movedText } from '../board/Board.tsx';
 import { hereLabel, useCapsuleMarks } from '../board/marks.ts';
@@ -62,6 +63,7 @@ export function Block({ block, board, notes, projectId, share, canEdit, dispatch
   // Lot 5: open comments on its capsule, and who else has it open.
   const marks = useCapsuleMarks();
   const toast = useToast();
+  const captionStyle = useDocProps('caption');
   const c = block.capsule;
   const comments = marks.comments.get(c.id) ?? 0;
   const here = marks.here.get(c.id) ?? [];
@@ -154,7 +156,7 @@ export function Block({ block, board, notes, projectId, share, canEdit, dispatch
         {img && (
           <figure className="block__figure">
             <img src={img} alt={c.title} loading="lazy" />
-            {block.figure?.caption && <figcaption className="block__caption"><MarkdownLine text={block.figure.caption} /></figcaption>}
+            {block.figure?.caption && <figcaption className="block__caption" {...captionStyle}><MarkdownLine text={block.figure.caption} /></figcaption>}
           </figure>
         )}
 

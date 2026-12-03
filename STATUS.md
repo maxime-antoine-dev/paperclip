@@ -18,7 +18,7 @@
 | 14 | Lighter builds: routes loaded on demand, a smaller precache and API image | Proposed |
 | 15 | TypeORM 1 and an `npm audit` pass | Proposed |
 | 25 | AI apps bring files: a picture or a table from the conversation or a link, a chart made from a table, and projects renamed, through the connector | **Done**, deployed on the owner's server (asked after deploying, built before 14) |
-| 26 | Document styles: a style sheet per project (each text type's font, size, weight, italic, underline, colour, spacing; the page, page numbers, header and footer, table of contents), for Write mode, Word, the print view and published pages, set by AI apps too | Proposed |
+| 26 | Document styles: a style sheet per project (each text type's font, size, weight, italic, underline, colour, spacing; the page, page numbers, header and footer, table of contents), for Write mode, Word, the print view and published pages, set by AI apps too | **Done**, not yet deployed |
 | 27 | Footnotes and headings in the text: numbered notes of one's own, headings 2 and 3, for every output and for AI apps | Proposed |
 | 28 | A paged preview, and the PDF it prints: real pages, page numbers, notes at the foot of the page, the table of contents with its page numbers | Proposed, after 26 and 27 |
 
@@ -28,6 +28,67 @@ it, and lots 16 to 24 come after it (all in [docs/brainstorm.md](docs/brainstorm
 [docs/brainstorm.md](docs/brainstorm.md#decided).
 
 The scope of each proposed lot is in [docs/brainstorm.md](docs/brainstorm.md).
+
+## Lot 26: the boundary
+
+Asked by the owner on 2026-12-03, with lots 27 and 28; built on branch
+`lots-26-28-document-layout`, one commit per lot, one pull request. In:
+
+- **A style sheet per project** in the writing settings: twelve text types (title,
+  headings 1 to 3, body, quote, list, caption, note, references, header, footer), each with
+  a font, size, bold, italic, underline, colour, capitals, alignment, line height, spacing
+  and indent; the page (A4 or Letter, margins, a title page, page numbers from a chosen page
+  and number, where, arabic or roman, a header and a footer line, a table of contents and
+  its depth). Each preset brings its sheet; a board keeps only what it changed.
+- **Changed by `updateWriting`**, merged rather than replaced, so it is in the history,
+  undone, live and replayed the same everywhere.
+- **A Layout panel** in Write mode, saved as it is set.
+- **Twelve free font families**, served by paperclip, fetched only when used.
+- **Write mode, the print view and published pages** show the styles; **Word** gets them as
+  Word styles, with the page, the contents, the numbers, the header and footer, and the
+  fonts embedded.
+- **AI apps**: `read_layout` and `set_layout`.
+
+## Follow-ups (out of lot 26)
+
+- **The print view's paper size and margins**: the print view is replaced by lot 28's
+  paged preview, which sets the page; until then the browser's print settings decide.
+- **Word's page numbers when they start several pages into the text**: Word lays its pages
+  out itself, so they start on the text's second page there; the preview (lot 28) is exact.
+- **Glyphs outside Latin and Latin Extended in Word**: the embedded faces are the Latin
+  subsets; a Greek or Cyrillic letter falls back to another font in Word.
+- **A style library shared between projects**: a sheet is one object to copy, later.
+
+## Lot 26: what was verified
+
+- `npm run check` passes: type-check, lint, 337 tests, the build, and the OpenAPI file and
+  web types current.
+- `core/test/layout.test.ts`: every text type has a full style; the thesis sheet (title
+  page, contents, numbers from 2, justified body); a change checked (unknown keys, ranges,
+  rounding, colours) and refused with its reason; stored as only what differs, `null`
+  putting a setting back; `updateWriting` merging two changes and keeping them across a
+  change of preset; its line in the history; a style as CSS; roman page numbers.
+- `web/test/woff.test.ts`: each of the twelve fonts' WOFF files back into TrueType with
+  its tables (`cmap`, `glyf`, `head`, `name`) at their lengths.
+- `api/test/mcp.test.ts`: `read_layout` and `set_layout` through the connector (a change
+  credited to the app, merged into what the board stores, a wrong font and a page 0
+  refused with the reason); `api/test/publishing.test.ts`: the published page's title and
+  notes carry their styles inline, and no colour when none is set.
+- In a headless Chrome on the dev server (scratchpad scripts): the Layout panel opens from
+  Write mode's toolbar; choosing EB Garamond for heading 1 restyles the section headings at
+  once and the font loads. A Word export of a piece with a title page, contents, numbers
+  from page 3 in roman, a header with the title, Letter paper and a coloured heading 1:
+  the file has the 16 faces of its 4 fonts embedded, Letter pages, the contents field (1
+  to 2 levels, linked), the header with the title, `lowerRoman` numbers starting at 1 on
+  the text's section, Word asked to update fields, Heading 1 in EB Garamond 18 pt #1f3a5f
+  and the body in Source Serif 4.
+
+## Lot 26: what was not verified
+
+- **The Word file opened in Word**: its parts were read, not shown by Word or LibreOffice.
+- **A real browser's look of every font and style**: one font change was looked at; the
+  others are set the same way.
+- **Published pages in a browser**: their HTML was tested, not looked at.
 
 ## Lot 25: the boundary
 

@@ -196,3 +196,26 @@
   display: inline-flex; align-items: center; gap: 3px; padding: 0 6px; height: 20px; border: 0; border-radius: var(--radius-full);
   background: var(--color-accent-soft); color: var(--color-accent); font: inherit; font-size: var(--text-xs); cursor: pointer;
 }
+
+/* The document's styles (lot 26): each kind of text takes its style inline (doc-style.tsx), so
+   the stylesheet's own typography steps back. A colour set in a style is for paper and a
+   light screen: on a dark screen the text keeps the theme's ink. */
+.piece--styled .block__text blockquote { padding-left: 0; border-left: 0; color: inherit; }
+.piece--styled .block__text blockquote p { margin: 0; }
+.piece--styled .block__text ul, .piece--styled .block__text ol { padding-left: 0; }
+.piece--styled .piece__refs li { text-indent: 0; padding-left: 0; }
+:root[data-theme="dark"] .piece [data-colored] { color: inherit !important; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .piece [data-colored] { color: inherit !important; }
+}
+
+/* The Layout panel */
+.panel--layout .layout__group { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.panel--layout .layout__group legend { font: 600 var(--text-md)/var(--text-md--line-height) var(--font-sans); margin-bottom: var(--space-2); }
+.layout__row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); align-items: end; }
+.layout__row--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.layout__check { padding-bottom: 10px; }
+.layout__color { display: flex; align-items: center; gap: var(--space-2); }
+.layout__color input[type="color"] { width: 44px; height: var(--size-control-md); padding: 2px; border: 1px solid var(--color-line-strong); border-radius: var(--radius-sm); background: var(--color-surface); }
+.seg--icons button { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; }
+.field__label { font: 600 var(--text-sm)/var(--text-sm--line-height) var(--font-sans); color: var(--color-ink); margin: 0; }
