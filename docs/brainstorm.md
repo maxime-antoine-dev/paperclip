@@ -272,6 +272,18 @@ with every screen reader), and a keyboard drag for Write mode's outline (the blo
 buttons do it). No screen reader was driven: names and announcements were read from
 Chrome's accessibility tree.
 
+### Lot 25: AI apps bring files (done)
+
+Asked once ChatGPT was connected, and built before lot 14: through the connector, an AI app
+renames a project, puts a picture on a capsule, adds a table (CSV, TSV or JSON) to the
+library and draws a chart from it. A file comes from the person's conversation (ChatGPT's
+file inputs) or a link, fetched by the server from public addresses only; a table is read
+before it is stored, and a chart checked against its table, the reason given when not.
+What was verified is in [STATUS.md](../STATUS.md).
+
+Left out, with reasons: other documents from the conversation (lot 21's library intake),
+and files from Claude, which sends none to connectors.
+
 ### Lot 14: Lighter builds
 
 Routes loaded on demand (the main chunk is 254 KB gzipped), what the service worker
@@ -565,6 +577,19 @@ server's messages in the interface's language.
     region from screen readers, so `announce()` writes where it will be heard. Toasts are
     read through it rather than being a live region themselves.
   - **The status stays a native select**, not the design's chip with a menu.
+
+- **2026-12-03, AI apps bring files (lot 25)**:
+  - **A file reaches the server as a link it fetches**, never as bytes written into a
+    tool's arguments, which an AI cannot do for a real file: ChatGPT's file inputs give a
+    short-lived link, and any app may give a link on the web.
+  - **The fetch is the first part of lot 22's**: https only, to public addresses only,
+    checked on the address actually connected to, redirects included, within the upload
+    and document limits.
+  - **Nothing unreadable is stored, nothing undrawable is set**: a table is read before it
+    lands in the library, a chart checked against its table, and the app told why, so it
+    corrects itself rather than leaving a broken capsule.
+  - **Pictures and tables only**: they have a place on a capsule; other documents wait for
+    lot 21.
 
 ## Open decisions
 

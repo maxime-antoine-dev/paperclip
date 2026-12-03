@@ -17,6 +17,7 @@
 | 13 | Accessibility: an audit with axe, the keyboard and a screen reader, keyboard moves, focus and live regions | **Done**, not yet deployed anywhere; no screen reader was driven (see what was not verified) |
 | 14 | Lighter builds: routes loaded on demand, a smaller precache and API image | Proposed |
 | 15 | TypeORM 1 and an `npm audit` pass | Proposed |
+| 25 | AI apps bring files: a picture or a table from the conversation or a link, a chart made from a table, and projects renamed, through the connector | **Done**, not yet deployed (asked after deploying, built before 14) |
 
 Lots 1 to 13 are done, and paperclip runs on the owner's server (below), with sign-ups
 closed until its operator, terms and email are set. Lots 14 and 15 do not block opening
@@ -24,6 +25,96 @@ it, and lots 16 to 24 come after it (all in [docs/brainstorm.md](docs/brainstorm
 [docs/brainstorm.md](docs/brainstorm.md#decided).
 
 The scope of each proposed lot is in [docs/brainstorm.md](docs/brainstorm.md).
+
+## Lot 25: the boundary
+
+Asked by the owner once ChatGPT was connected: an AI app can add pictures and tables, make
+charts, and rename projects, as a person can in the app. Branch `lot-25-app-files`. In:
+
+- **`rename_project`**: a project's new title (editors and owners, as in the app).
+- **`add_image`**: a picture on a capsule, from a file the person gives the app in the
+  conversation (ChatGPT's file inputs, `openai/fileParams`) or an https link. Stored like an
+  upload (PNG, JPEG, GIF, WebP, AVIF, `MAX_UPLOAD_MB`, the project owner's quota), the type
+  read from the bytes, never from the sender; the capsule's change is credited to the app.
+- **`add_dataset`**: a CSV, TSV or JSON table into the library, as a source of kind
+  statistics with its file, from a file in the conversation, an https link, or the text
+  of the table in the call. It is read first: a table paperclip cannot read is refused
+  before anything is stored. Answers its columns.
+- **`read_dataset`**: the columns, their types and the first rows of a table in the
+  library, to choose a chart.
+- **`make_chart`**: a chart on a capsule from a table of the library, in paperclip's chart
+  format (the one the AI chart help of lot 8 writes), checked against the table: a column
+  that does not exist or does not fit is refused with the reason, so the app corrects it.
+- **Fetching a file from a link**, for the two above: https only, to public addresses only
+  (each address checked when connecting, redirects included), within the upload and
+  document limits, 20 s at most. It is the start of lot 22's safe fetch, not all of it.
+- Tests through the connector, and the module README, README.md and the connector's
+  instructions.
+
+## Follow-ups (out of lot 25)
+
+- **Other documents from the conversation** (a PDF, a Word file into the library): this
+  lot takes pictures and tables, which have a place on the board; documents belong to lot
+  21's library intake.
+- **Claude's connectors send no files**: Claude can give a link, or write a table into the
+  call. Nothing to build until Claude passes files to connectors.
+- **A limit on fetches shared between processes, and per address**: the 60 links an hour
+  per account live in memory, like the other limits (lot 22 takes the fetch further).
+
+## Lot 25: what was verified
+
+- `npm run check` passes: type-check, lint, 329 tests (one skipped: core's import of the
+  chess board, whose file was moved), the build, and the OpenAPI file and web types current.
+  In one of three full runs, lot 12's flaky AI test ("answers one question at a time") got
+  200 twice instead of 200 and 409; it passed alone three times and in the next full run.
+- `api/test/mcp.test.ts`, through the MCP client SDK with the app's token (links answered
+  by the test, no network):
+  - the eleven tools listed, `add_image` and `add_dataset` with `openai/fileParams`, and
+    `make_chart`'s description holding the chart format;
+  - `rename_project` trims and saves the title;
+  - `add_image` from a conversation file (`download_url`, `file_name`): stored as
+    `share.png`, `image/png` read from the bytes although the link said
+    `application/octet-stream`, set on the capsule, credited to the app; HTML that calls
+    itself a PNG refused; a capsule that is not there refused with no fetch; a link that
+    answers 404 refused, the picture unchanged; a capsule deleted while its picture
+    downloads leaves no upload behind;
+  - `add_dataset` from a link (semicolons and decimal commas read, `players.csv` stored as
+    `text/csv` with kind statistics) and from text; a table that cannot be read refused
+    with nothing added to the library;
+  - `read_dataset` on its own table; refused on another person's table and on a source
+    with no table;
+  - `make_chart`: a missing column refused with the columns there are, a step naming a
+    missing column refused, a line chart and a sorted and cut bar chart set and credited.
+- `api/src/common/fetch/public-fetch.spec.ts`: 27 addresses off the public internet
+  refused, and text that is no address, (private, loopback, link-local, shared, reserved, multicast, IPv4 written as
+  IPv6 both ways), 8 public ones let through; http, `file:`, a non-link and a link with a
+  password refused; `127.0.0.1`, `[::1]`, `[::7f00:1]`, `10.0.0.1`, `169.254.169.254` and
+  `localhost` refused before connecting; the 61st link in an hour refused for one account
+  and not another; PNG, JPEG, GIF, WebP and AVIF (major or compatible brand) read from their
+  bytes, SVG and HTML not.
+- Against the real internet, with the built API: a Wikimedia picture fetched through its
+  redirect (170 KB, JPEG read from the bytes); `localtest.me`, a public name for
+  127.0.0.1, refused; a redirect to plain http refused; a 5,000-byte file over a 1 KB
+  limit refused.
+- The review (`/code-review medium`) found nine problems, all fixed: a picture left stored
+  and counted when the capsule went away during the download; fetches with no limit per
+  account, and before a full storage was noticed; a missing file answered as a server
+  error; AVIF files whose brand is among the compatible ones refused; IPv4-compatible IPv6
+  addresses (`::7f00:1`) let through; a slow file cut off answered with the wrong reason
+  (or never answered); a compressed answer read as the file; a file name cut at any dot;
+  and a stale comment.
+
+## Lot 25: what was not verified
+
+- **ChatGPT's file inputs for real**: the shape (`download_url`, `file_id`, `mime_type`,
+  `file_name`) is OpenAI's documented one, sent by the test; no file was given to ChatGPT.
+  A forum report says the mobile app sends a bare id instead: such a call is refused by
+  the tool's schema.
+- **A redirect to a private address on the real internet**: the public redirect services
+  tried refuse to send one. A redirect goes through the same checks as the first link
+  (the redirect to plain http shows it), and a name resolving to 127.0.0.1 is refused.
+- **A slow or compressed file from a real server**: the time limit and the compression
+  refusal are read in the code, not run.
 
 ## Deploying on the owner's server
 

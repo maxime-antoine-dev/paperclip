@@ -28,6 +28,18 @@ Built per request for the person and the app the token names
 | `change_board` | `ChangeBoardCommand` | Applies changes at once, checked as a chat proposal is. Editors only. |
 | `add_source` | `AddSourceCommand` (with reuse) | Adds a source, or finds the one already there. |
 | `create_project` | `CreateProjectCommand` | A new project, blank or from a template. |
+| `rename_project` | projects' `RenameProjectCommand` | A project's new title (lot 25). Editors only. |
+| `add_image` | `AddImageCommand` | A picture on a capsule, from a file or a link (lot 25). Editors only. |
+| `add_dataset` | `AddDatasetCommand` | A table into the library, from a file, a link or text (lot 25). |
+| `read_dataset` | `ReadDatasetQuery` | A table's columns, types, ranges and first rows (lot 25). |
+| `make_chart` | `MakeChartCommand` | A chart on a capsule from a table, checked against it (lot 25). Editors only. |
+
+**Files from the conversation** (lot 25): `add_image` and `add_dataset` list their `file`
+argument in the tool's `_meta["openai/fileParams"]`, so ChatGPT passes a file the person
+gave it as `{ download_url, file_id, mime_type, file_name }`. Any app may give `fileUrl`, an
+https link, instead; `add_dataset` also takes the table as `text`. Either way the server
+fetches the link with common's `PublicFetch`
+([`../common/fetch/public-fetch.ts`](../common/fetch/public-fetch.ts)).
 
 ## Commands and queries
 
@@ -36,6 +48,18 @@ Built per request for the person and the app the token names
   it, so a suspension cuts AI apps off at once.
 - `ChangeBoardCommand`, `ReadBoardQuery`, `SearchLibraryQuery`: the tools above, on
   [ai](../ai/README.md)'s `AiBoardService`.
+- `AddImageCommand` (lot 25): checks the board can be edited and has the capsule, then
+  fetches, reads the type from the bytes (uploads' `sniffImage`), stores it with uploads'
+  `UploadImageCommand`, and sets it through `ChangeBoardCommand`.
+- `AddDatasetCommand` (lot 25): fetches or takes the text, reads the table with core's
+  `readData` before storing anything, then adds a new source (never a reused one, whose
+  file it would replace) with sources' `AddSourceCommand`. Answers the table as
+  `describeTable` puts it.
+- `ReadDatasetQuery`, `MakeChartCommand` (lot 25), on `DatasetReader`
+  ([`dataset-reader.service.ts`](dataset-reader.service.ts)): a table of the person's
+  library, or one the project cites when the person can open it. `MakeChartCommand` reads
+  it with the chart's settings, runs its steps, checks it with core's `chartProblems`, and
+  sets the chart and the citation through `ChangeBoardCommand`.
 - `ListAppsQuery`: the apps a person connected, and the address to give a new one.
 - `DisconnectAppCommand`: removes the app's consent and its tokens, in one transaction.
 
@@ -68,6 +92,13 @@ whether MCP is on or off. This module reads and deletes rows of `oauthConsent`,
   Registrations are limited per address (lot 12, see [auth](../auth/README.md)).
 - **The app is credited.** Its changes go in the board's history as
   `appActor(clientId, name)`, with the person as `op_log.user_id`.
+- **A link is fetched only from the public internet** (lot 25): https, to an address that
+  is public when connecting (each redirect checked again, three at most), within
+  `MAX_UPLOAD_MB` for pictures and `MAX_DOCUMENT_MB` for tables, in 20 s, sent as it is
+  (not compressed), and 60 links an hour per account (`RATE_LIMITED`). A storage already
+  full is refused before the download. A picture's type is read from its bytes, never
+  taken from the sender, and a picture the capsule could not take (deleted meanwhile) is
+  removed at once.
 - **The app asks its person, not paperclip.** `change_board` applies at once, unlike a chat
   proposal: AI apps confirm a tool marked destructive with their person before calling it.
 
@@ -76,3 +107,5 @@ whether MCP is on or off. This module reads and deletes rows of `oauthConsent`,
 - The whole module is lot 3. Not verified against Claude's or ChatGPT's own connectors: the
   tests run the OAuth flow and the MCP client SDK end to end.
 - Left for later: read-only connections (scopes), browser-based MCP clients (CORS).
+- Lot 25 added renaming, pictures, tables and charts. Other documents from the conversation
+  (a PDF into the library) are lot 21's; Claude sends no files to connectors, only links.

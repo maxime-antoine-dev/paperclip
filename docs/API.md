@@ -106,7 +106,7 @@ everything thrown into this shape. An unexpected error is logged on the server a
 | `QUOTA_EXCEEDED` | 413 | Storing this would take the account over its storage quota (`QUOTA_MB`, lot 7), or, for a change to what exists (board changes, comments, AI chat, source entries), the account already stores more than 110% of it (lot 12). In someone else's project, the quota is the owner's. Deleted projects count until they are removed for good. |
 | `UNSUPPORTED_FILE` | 415 | Not an image type the board accepts (PNG, JPEG, GIF, WebP, AVIF; never SVG). |
 | `AI_KEY_REFUSED` | 422 | The AI provider refused the API key (when connecting it, or later). |
-| `RATE_LIMITED` | 429 | Too many invitations sent in the last hour (40 per person), 100 friend requests waiting for an answer (lot 5), or more than 5 reports in an hour from one address (lot 7). |
+| `RATE_LIMITED` | 429 | Too many invitations sent in the last hour (40 per person), 100 friend requests waiting for an answer (lot 5), or more than 5 reports in an hour from one address (lot 7), or more than 60 files fetched from links in an hour for one account through the connector (lot 25). |
 | `AI_RATE_LIMITED` | 429 | The AI provider says the key is over its rate or spending limit. |
 | `WRITE_LIMIT` | 429 | The account wrote more than `WRITE_MB_PER_HOUR` in the last hour (lot 12): board changes, comments, AI chat questions and source entries. `Retry-After` says in how many seconds enough of the hour has gone by. |
 | `SERVER_ERROR` | 500 | Something unexpected went wrong. |

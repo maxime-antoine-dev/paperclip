@@ -303,7 +303,10 @@ Lot 3 brings AI in two ways, both on the person's own account, never the operato
   plugin is the OAuth 2.1 server the app signs in with (dynamic registration, client
   metadata documents, consent on `/consent`); its tokens are JWTs bound to `/api/mcp`.
   The tools dispatch the same queries and commands as the chat, and an app's changes
-  apply at once, credited to the app.
+  apply at once, credited to the app. Since lot 25 an app can also rename a project, put a
+  picture on a capsule, add a table to the library and draw a chart from it; a file comes
+  as a link the server fetches (a file of the conversation, for ChatGPT, is a short-lived
+  link too).
 
 An AI's actor is `{ kind: 'ai' }`, named after the model or the app. The person who
 accepted, or whose token it is, stays the op's `user_id`.
@@ -432,6 +435,10 @@ What a server open to strangers needs, each piece in the module that owns it:
 - **Same-origin writes**: every mutating `/api` request with an `Origin` header other than
   `APP_URL` gets a 403. On top of that, Better Auth's session cookies default to
   `SameSite=Lax`.
+- **Fetching a link** (lot 25, the connector's pictures and tables): https only, to public
+  addresses only, checked on the address connected to (a name that resolves to a private
+  one, or a redirect to one, is refused), size and time limits kept while reading, 60
+  links an hour per account (`PublicFetch` in `api/src/common/fetch/`).
 - **Uploads**: only PNG, JPEG, GIF, WebP and AVIF images, checked by content type, and
   served with `nosniff`. SVG is refused because it can carry scripts. Uploads over their
   limit are refused from `Content-Length`, before the body is read.

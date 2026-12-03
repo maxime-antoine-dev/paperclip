@@ -5,6 +5,8 @@
 import crypto from 'node:crypto';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { ApiError } from '../src/common/api-error';
+import { PublicFetch, type FetchedFile } from '../src/common/fetch/public-fetch';
 import { APP, setup } from './harness';
 
 const REDIRECT = 'https://ai.example/api/mcp/auth_callback';
@@ -89,7 +91,10 @@ describe('MCP connector', () => {
 
   it('lets the app work as the person, credited to the app', async () => {
     mcp = await connect(token);
-    expect((await mcp.listTools()).tools.map((x) => x.name)).toEqual(['list_projects', 'read_board', 'search_library', 'change_board', 'add_source', 'create_project']);
+    expect((await mcp.listTools()).tools.map((x) => x.name)).toEqual([
+      'list_projects', 'read_board', 'search_library', 'change_board', 'add_source', 'create_project',
+      'rename_project', 'add_image', 'add_dataset', 'read_dataset', 'make_chart',
+    ]);
     const created = text(await mcp.callTool({ name: 'create_project', arguments: { title: 'Attention', template: 'article' } }));
     const pid = /id (\S+)\./.exec(created)![1];
     expect((await t.call('GET', '/api/projects', { cookie: ann })).json.projects.map((p: any) => p.id)).toEqual([pid]);
@@ -126,6 +131,108 @@ describe('MCP connector', () => {
     const bobs = (await t.call('POST', '/api/projects', { cookie: bob, body: { title: 'Bob’s' } })).json.project.id;
     const hidden = await mcp.callTool({ name: 'read_board', arguments: { projectId: bobs } });
     expect(hidden.isError).toBe(true);
+  });
+
+  it('renames a project, puts pictures and tables in from a file or a link, and draws charts (lot 25)', async () => {
+    // No network in the tests: the links an app gives are answered here.
+    const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+    const files: Record<string, FetchedFile> = {
+      'https://files.example/upload/abc': { data: PNG, mime: 'application/octet-stream', name: 'abc' },
+      'https://files.example/page.png': { data: Buffer.from('<!doctype html><p>Not found</p>'), mime: 'image/png', name: 'page.png' },
+      'https://data.example/players.csv': { data: Buffer.from('Year;Women;Men\n2001;5,5;94,5\n2026;11,2;88,8\n'), mime: 'text/plain', name: 'players.csv' },
+    };
+    const asked: string[] = [];
+    t.get(PublicFetch).get = (link: string) => {
+      asked.push(link);
+      const f = files[link];
+      return f ? Promise.resolve(f) : Promise.reject(new ApiError('INVALID_REQUEST', 'That link answered 404, not the file.'));
+    };
+    const ok = async (name: string, args: Record<string, unknown>) => {
+      const r = await mcp.callTool({ name, arguments: args });
+      expect(r.isError, `${name}: ${text(r)}`).toBeFalsy();
+      return text(r);
+    };
+    const refused = async (name: string, args: Record<string, unknown>) => {
+      const r = await mcp.callTool({ name, arguments: args });
+      expect(r.isError, `${name} should be refused`).toBe(true);
+      return text(r);
+    };
+    const capsule = async (pid: string, id: string) => (await t.call('GET', `/api/projects/${pid}`, { cookie: ann })).json.board.capsules.find((c: any) => c.id === id);
+
+    // ChatGPT's file inputs: the tool says which argument takes a file of the conversation.
+    const tools = (await mcp.listTools()).tools;
+    expect(tools.find((x) => x.name === 'add_image')?._meta).toEqual({ 'openai/fileParams': ['file'] });
+    expect(tools.find((x) => x.name === 'make_chart')?.description).toContain('"kind": "line"');
+
+    const pid = /id (\S+)\./.exec(await ok('create_project', { title: 'Chess' }))![1];
+    expect(await ok('rename_project', { projectId: pid, title: '  The gender gap in chess ' })).toBe('Renamed to “The gender gap in chess”.');
+    expect((await t.call('GET', '/api/projects', { cookie: ann })).json.projects.find((p: any) => p.id === pid).title).toBe('The gender gap in chess');
+    await ok('change_board', { projectId: pid, changes: [{ op: 'addCapsule', capsule: { id: 'c-share', title: 'Share of women', type: 'figure' } }] });
+
+    // A picture from the conversation: fetched, its type read from its bytes, credited to the app.
+    await ok('add_image', { projectId: pid, capsuleId: 'c-share', file: { download_url: 'https://files.example/upload/abc', file_id: 'file_1', file_name: 'share.png' } });
+    const pictured = await capsule(pid, 'c-share');
+    expect(pictured.image).toMatch(/^file:/);
+    expect(pictured.history.at(-1).by).toEqual({ kind: 'ai', id: `app:${clientId}`, name: 'Test AI' });
+    expect(t.sql('select name from upload where id = ?', pictured.image.slice(5))).toBe('share.png');
+    expect(t.sql('select mime from upload where id = ?', pictured.image.slice(5))).toBe('image/png');
+    // What only says it is a picture is not one; a capsule that is not there is never fetched for.
+    expect(await refused('add_image', { projectId: pid, capsuleId: 'c-share', fileUrl: 'https://files.example/page.png' })).toMatch(/not a PNG, JPEG/);
+    asked.length = 0;
+    expect(await refused('add_image', { projectId: pid, capsuleId: 'c-nope', fileUrl: 'https://files.example/upload/abc' })).toMatch(/not on this board/);
+    expect(asked).toEqual([]);
+    expect(await refused('add_image', { projectId: pid, capsuleId: 'c-share' })).toMatch(/Give the image/);
+    expect(await refused('add_image', { projectId: pid, capsuleId: 'c-share', fileUrl: 'https://files.example/gone.png' })).toContain('answered 404');
+    expect((await capsule(pid, 'c-share')).image).toBe(pictured.image);
+    // A capsule deleted while its picture downloads: the picture is not kept, and counts for nothing.
+    await ok('change_board', { projectId: pid, changes: [{ op: 'addCapsule', capsule: { id: 'c-gone', title: 'Soon gone' } }] });
+    const uploads = t.sql('select count(*) from upload where project_id = ?', pid);
+    files['https://files.example/slow.png'] = { data: PNG, mime: 'image/png', name: 'slow.png' };
+    const fetchFor = t.get(PublicFetch).get;
+    t.get(PublicFetch).get = async (link: string, max: number, account: string) => {
+      const { version } = (await t.call('GET', `/api/projects/${pid}`, { cookie: ann })).json;
+      await t.call('POST', `/api/projects/${pid}/ops`, { cookie: ann, body: { since: version, ops: [{ id: 'op-gone', op: { op: 'deleteCapsule', id: 'c-gone' } }] } });
+      return fetchFor(link, max, account);
+    };
+    expect(await refused('add_image', { projectId: pid, capsuleId: 'c-gone', fileUrl: 'https://files.example/slow.png' })).toMatch(/Nothing was changed/);
+    expect(t.sql('select count(*) from upload where project_id = ?', pid)).toBe(uploads);
+    t.get(PublicFetch).get = fetchFor;
+
+    // A table from a link: read before it is stored (semicolons, decimal commas), answered as columns.
+    const fromLink = await ok('add_dataset', { fileUrl: 'https://data.example/players.csv', title: 'Players by sex', publishedIn: 'FIDE', year: 2026 });
+    const sid = /id (\S+?):/.exec(fromLink)![1];
+    expect(fromLink).toContain('"Women" (number)');
+    expect(fromLink).toContain('semicolons, "," as the decimal mark');
+    const library = (await t.call('GET', '/api/sources', { cookie: ann })).json.sources;
+    expect(library.find((x: any) => x.id === sid)).toMatchObject({ kind: 'statistics', title: 'Players by sex', publishedIn: 'FIDE', file: { name: 'players.csv', mime: 'text/csv' } });
+    // A table written in the call; one that cannot be read leaves nothing in the library.
+    const fromText = await ok('add_dataset', { text: 'Country,Players\nIndia,300\nFrance,120\nGeorgia,60\n', title: 'Players by country' });
+    const sid2 = /id (\S+?):/.exec(fromText)![1];
+    expect(fromText).toContain('"Players" (number)');
+    expect(await refused('add_dataset', { text: '{"rows": [1, 2', title: 'Broken' })).toMatch(/The table cannot be read/);
+    expect(await refused('add_dataset', { title: 'Nothing' })).toMatch(/Give the table/);
+    expect((await t.call('GET', '/api/sources', { cookie: ann })).json.sources.length).toBe(library.length + 1);
+    expect(await ok('read_dataset', { sourceId: sid })).toContain('“Players by sex” (players.csv)');
+
+    // A chart that names a column the table lacks is refused with the columns there are.
+    const wrong = await refused('make_chart', { projectId: pid, capsuleId: 'c-share', sourceId: sid, chart: { kind: 'line', x: 'Year', y: ['Woman'] } });
+    expect(wrong).toContain('There is no column “Woman”');
+    expect(wrong).toContain('"Year" (number), "Women" (number), "Men" (number)');
+    expect(await refused('make_chart', { projectId: pid, capsuleId: 'c-share', sourceId: sid2, chart: { kind: 'bar', x: 'Country', y: ['Players'], steps: [{ do: 'sort', column: 'Rank' }] } }))
+      .toMatch(/Step 1:/);
+    await ok('make_chart', { projectId: pid, capsuleId: 'c-share', sourceId: sid, chart: { kind: 'line', x: 'Year', y: ['Women', 'Men'], title: 'Share of players by sex' } });
+    const charted = await capsule(pid, 'c-share');
+    expect(charted).toMatchObject({ sourceId: sid, chart: { kind: 'line', x: 'Year', y: ['Women', 'Men'], title: 'Share of players by sex' } });
+    expect(charted.history.at(-1).by.name).toBe('Test AI');
+    // Steps run before the check: a table sorted then cut is drawn.
+    await ok('change_board', { projectId: pid, changes: [{ op: 'addCapsule', capsule: { id: 'c-countries', title: 'Where women play', type: 'figure' } }] });
+    await ok('make_chart', { projectId: pid, capsuleId: 'c-countries', sourceId: sid2, chart: { kind: 'bar', x: 'Country', y: ['Players'], steps: [{ do: 'sort', column: 'Players', desc: true }, { do: 'top', n: 2 }] } });
+
+    // Someone else's table, or a source without one, is not read.
+    const bobs = (await t.call('POST', '/api/sources', { cookie: bob, body: { source: { title: 'Bob’s data', kind: 'statistics' } } })).json.source.id;
+    expect(await refused('read_dataset', { sourceId: bobs })).toMatch(/not in your library/);
+    const book = /id (\S+)\./.exec(await ok('add_source', { title: 'Birth of the Chess Queen', authors: ['Yalom, Marilyn'], year: 2004 }))![1];
+    expect(await refused('read_dataset', { sourceId: book })).toMatch(/holds no table/);
   });
 
   it('lists the app in settings, and cuts it off at once when disconnected', async () => {

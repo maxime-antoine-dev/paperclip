@@ -64,8 +64,9 @@ version or run your own.
   the fields to keep. Keys are sealed on the server and never shown again.
 - **Use your boards from Claude or ChatGPT**: add paperclip as a connector (MCP) with the
   address shown in Settings. The app signs in to your account, asks your consent, and can
-  then read your boards, search your library, add sources, create projects and change
-  boards, credited by name. Settings lists the connected apps and disconnects them. Needs
+  then read your boards, search your library, add sources, create and rename projects,
+  change boards, put a picture on a capsule, add a table of data and draw a chart from it
+  (from a file you give it in the conversation, or a link), credited by name. Settings lists the connected apps and disconnects them. Needs
   the server on HTTPS.
 - **Charts from your data**: on a capsule, **Make a chart** from a CSV, TSV or JSON file,
   or a table pasted from a spreadsheet; the file joins your library and the capsule cites
