@@ -415,11 +415,19 @@ export function figureNumbers(piece: Piece): Map<string, number> {
  * `caption`; the caption as it is otherwise.
  */
 export function numberedCaption(piece: Piece, b: PieceBlock, n: number | undefined, caption: string): string {
-  const figures = layoutOf(piece.writing).figures;
-  if (!figures.numbered || !n) return caption;
-  const label = figures.label || pieceTerms(piece.writing.language).figure;
+  const label = figureLabel(piece, n);
+  if (!label) return caption;
   const title = (b.capsule.chart?.title || b.capsule.title).trim();
-  return `**${md(label)} ${n}.** ${md(title)}${/[.!?…]$/.test(title) ? '' : '.'}${caption ? ` ${caption}` : ''}`;
+  return `**${md(label)}.** ${md(title)}${/[.!?…]$/.test(title) ? '' : '.'}${caption ? ` ${caption}` : ''}`;
+}
+
+/**
+ * "Figure 2", plain, when the layout numbers figures; '' otherwise. A figure that cannot be
+ * drawn keeps its number with it, so no output skips one.
+ */
+export function figureLabel(piece: Piece, n: number | undefined): string {
+  const figures = layoutOf(piece.writing).figures;
+  return figures.numbered && n ? `${figures.label || pieceTerms(piece.writing.language).figure} ${n}` : '';
 }
 
 export function pieceWords(text: string | undefined): number {

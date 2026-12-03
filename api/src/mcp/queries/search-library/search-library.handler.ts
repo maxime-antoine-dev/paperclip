@@ -1,6 +1,7 @@
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { AiBoardService } from '../../../ai/ai-board.service';
-import { SourceLibraryService } from '../../../sources/source-library.service';
+import { sourceTitle } from '@paperclip/core/sources';
+import { sourceOf, SourceLibraryService } from '../../../sources/source-library.service';
 import { markedWords } from '../../../sources/text/source-text.types';
 import { SourceTextService } from '../../../sources/text/source-text.service';
 import { SearchLibraryQuery } from './search-library.query';
@@ -24,7 +25,8 @@ export class SearchLibraryHandler implements IQueryHandler<SearchLibraryQuery, s
     const hits = typeof query === 'string' && query.trim() ? await this.texts.search(userId, query, { limit: 10 }) : [];
     if (!hits.length) return fields;
     const lines = await Promise.all(hits.map(async (h) => {
-      const title = (await this.library.get(h.sourceId))?.title ?? h.sourceId;
+      const row = await this.library.get(h.sourceId);
+      const title = row ? sourceTitle(sourceOf(row)) : h.sourceId;
       return `- ${title} (source ${h.sourceId}), ${UNIT_WORD[h.unit]} ${h.page}: ${markedWords(h.passage)}`;
     }));
     return `${fields}\n\nInside the documents (the words found between « and »; read_source reads more):\n${lines.join('\n')}`;

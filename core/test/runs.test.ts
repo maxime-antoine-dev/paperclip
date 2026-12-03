@@ -96,6 +96,18 @@ describe('undoing an AI app\'s call (lot 30)', () => {
     expect(undoRun(restored, shot)).toEqual({ ops: [], kept: 1 });
   });
 
+  it('brings back a topic the call emptied and deleted, with the capsules it moved out of it', () => {
+    const b = base();
+    const { after, shot } = call(b,
+      { op: 'moveCapsule', id: 'c-1', topic: 'context', before: null },
+      { op: 'moveCapsule', id: 'c-2', topic: 'context', before: null },
+      { op: 'deleteTopic', id: 'hook' },
+    );
+    const { ops, kept } = undoRun(after, shot);
+    expect(kept).toBe(0);
+    expect(seen(run(after, me, ...ops))).toEqual(seen(b));
+  });
+
   it('undoes nothing twice: the same call undone again finds the board as it is', () => {
     const b = base();
     const { after, shot } = call(b, { op: 'updateTopic', id: 'context', patch: { blurb: 'Why it matters.' } });

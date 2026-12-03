@@ -41,10 +41,10 @@ export class ChangeBoardHandler implements ICommandHandler<ChangeBoardCommand, C
       new ApplyOpsCommand(project.id, { user, shareToken: null }, checked.ops.map((op, i) => ({ id: `${batch}:${i}`, op })), null, actor),
     );
     const applied = checked.lines.filter((_, i) => r.results[i]?.ok);
+    const ops = checked.ops.filter((_, i) => r.results[i]?.ok);
     // Lot 30: what undoes the call, from the board before it and as the checked changes
     // leave it (a change refused meanwhile is then simply found "changed since").
     if (applied.length) {
-      const ops = checked.ops.filter((_, i) => r.results[i]?.ok);
       try {
         await this.dataSource.transaction((m) => m.insert(AppRunEntity, {
           id: batch, projectId: project.id, userId: user.id, appId: app.clientId, appName: app.name.slice(0, 80),
@@ -55,11 +55,14 @@ export class ChangeBoardHandler implements ICommandHandler<ChangeBoardCommand, C
         this.logger.warn(`An app's run could not be kept for undo: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
-    // A change someone else made in between can make a later one fail: say which.
-    return {
-      applied,
-      problems: r.results.flatMap((x, i) => (x.ok ? [] : [`${checked.lines[i] ?? `Change ${i + 1}`}: ${x.error}`])),
-      warnings: applied.length ? changeWarnings(checked.after, checked.ops) : [],
-    };
+    // A change someone else made in between can make a later one fail: say which, and warn
+    // only about what was applied, on the board as it is then.
+    let warnings: string[] = [];
+    if (applied.length === checked.ops.length) warnings = changeWarnings(checked.after, ops);
+    else if (applied.length) {
+      const { project: saved } = await this.access.check(projectId, { user, shareToken: null }, 'viewer');
+      warnings = changeWarnings(JSON.parse(saved.state) as Board, ops);
+    }
+    return { applied, problems: r.results.flatMap((x, i) => (x.ok ? [] : [`${checked.lines[i] ?? `Change ${i + 1}`}: ${x.error}`])), warnings };
   }
 }

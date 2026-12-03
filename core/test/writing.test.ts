@@ -189,5 +189,8 @@ describe('numbered figures (lot 34)', () => {
       null, expect.stringMatching(/^\*\*Figure 1\.\*\* A photo of a club\. Source/), '**Figure 2.** Ratings?',
     ]);
     expect(blocks.map((b) => b.display ?? null)).toEqual([null, null, { width: 50 }]);
+    // A figure that cannot be drawn keeps its number: no output skips one.
+    const gone = snapshotOf(piece, 'Title', (b) => (b.capsule.id === 'c-2' ? { kind: 'missing', alt: b.capsule.title, reason: 'The file is gone.' } : null));
+    expect(gone.sections[0].blocks[1].figure).toEqual({ kind: 'missing', alt: 'Figure 1: A photo of a club', reason: 'The file is gone.' });
   });
 });

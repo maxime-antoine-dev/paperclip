@@ -38,6 +38,30 @@ after (all in [docs/brainstorm.md](docs/brainstorm.md)). Decisions so far are li
 
 The scope of each proposed lot is in [docs/brainstorm.md](docs/brainstorm.md).
 
+## Lots 29 to 35: what the review found
+
+A code review of the whole branch, once the lots were done. Fixed:
+
+- **A document replaced while its text was being read was never read again**: a read
+  waiting its turn is shared, a running one no longer is (lot 33; tested).
+- **pdf.js read on the API's own thread**, and the 60-second limit did not stop it: each
+  document is read in a worker thread, ended at the limit or past 1 GB (lot 33). Checked
+  on the compiled build, a PDF read through the worker and a broken one "failed"; **the
+  time and memory limits themselves were not triggered**.
+- **Undoing a call that emptied and deleted a topic** left the topic empty and the
+  capsules out of it: the topics a call deleted come back before its capsules (lot 30;
+  tested).
+- **An activity line of more than 50 calls could not be undone**: the app sends them 50 at
+  a time (lot 30).
+- **`finish_request` could leave its answer while saying nothing changed** (a request
+  withdrawn meanwhile): the request is marked done first, then the answer left (lot 31).
+- Smaller: the search finds only the text of a source's current document; an app is
+  warned only about the changes applied, on the board as saved; a figure that cannot be
+  drawn keeps its number (tested); a source with no title shows its derived title among
+  the document hits.
+
+Kept: one branch for the seven lots, as asked (lot 29's boundary).
+
 ## Lot 35: the boundary
 
 Asked by the owner on 2026-12-03, while lots 29 to 34 were being built ("we must also add

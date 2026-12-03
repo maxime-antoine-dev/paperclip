@@ -93,6 +93,14 @@ export function undoRun(board: Board, run: RunShot): { ops: Op[]; kept: number }
   };
   const keep = () => { kept += 1; };
 
+  // The topics the run deleted come back first, at their place, so its capsules can go back into them.
+  for (const [id, { before, after }] of Object.entries(run.topics)) {
+    if (!before || after) continue;
+    if (topicShot(work, id)) { keep(); continue; }
+    if (!tryOp({ op: 'addTopic', topic: { id, title: before.title, blurb: before.blurb } })) { keep(); continue; }
+    for (let i = work.topics.length - 1; i > before.index; i -= 1) tryOp({ op: 'moveTopic', id, dir: -1 });
+  }
+
   for (const [id, { before, after }] of Object.entries(run.capsules)) {
     const now = capsuleShot(work, id);
     const unchanged = now !== null && after !== null && now.trashed === after.trashed
@@ -129,6 +137,7 @@ export function undoRun(board: Board, run: RunShot): { ops: Op[]; kept: number }
     }
   }
 
+  // Then the topics it added (empty once their capsules are undone) and those it changed.
   for (const [id, { before, after }] of Object.entries(run.topics)) {
     const now = topicShot(work, id);
     if (!before) {
@@ -137,13 +146,7 @@ export function undoRun(board: Board, run: RunShot): { ops: Op[]; kept: number }
       if (now.title === after.title && now.blurb === after.blurb) { if (!tryOp({ op: 'deleteTopic', id })) keep(); } else keep();
       continue;
     }
-    if (!after) {
-      // Deleted by the run: back, at its place, unless someone made one with its id since.
-      if (now) { keep(); continue; }
-      if (!tryOp({ op: 'addTopic', topic: { id, title: before.title, blurb: before.blurb } })) { keep(); continue; }
-      for (let i = work.topics.length - 1; i > before.index; i -= 1) tryOp({ op: 'moveTopic', id, dir: -1 });
-      continue;
-    }
+    if (!after) continue;
     if (!now) { keep(); continue; }
     const patch: { title?: string; blurb?: string } = {};
     for (const k of ['title', 'blurb'] as const) {

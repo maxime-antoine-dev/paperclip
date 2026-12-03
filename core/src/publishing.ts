@@ -8,7 +8,7 @@ import { layoutOf, type CapsuleDisplay, type Layout } from './layout.ts';
 import { rolesOf, type Chart } from './charts.ts';
 import { DATA_LIMITS, type Cell, type Column, type Table } from './data.ts';
 import { plainText, type MdBlock } from './markdown.ts';
-import { annexOf, figureNumbers, numberedCaption, sectionHeading, type Piece, type PieceBlock, type PieceLang } from './writing.ts';
+import { annexOf, figureLabel, figureNumbers, numberedCaption, sectionHeading, type Piece, type PieceBlock, type PieceLang } from './writing.ts';
 
 export const AUDIENCES = [
   { id: 'link', label: 'Anyone with the link', help: 'Search engines are asked not to list it.' },
@@ -173,7 +173,9 @@ export function snapshotOf(piece: Piece, title: string, figure: (b: PieceBlock) 
     blocks: s.blocks.map((b): PublishedBlock => {
       const raw = b.figure ? figure(b) : null;
       // Lot 34: "Figure 2." before its caption, when the layout numbers figures.
-      const f = raw && raw.kind !== 'missing' ? { ...raw, caption: numberedCaption(piece, b, numbers.get(b.capsule.id), raw.caption) } : raw;
+      const n = numbers.get(b.capsule.id);
+      const label = figureLabel(piece, n);
+      const f = !raw ? raw : raw.kind === 'missing' ? (label ? { ...raw, alt: `${label}: ${raw.alt}` } : raw) : { ...raw, caption: numberedCaption(piece, b, n, raw.caption) };
       if (f?.kind === 'chart' && f.still) image ??= f.still;
       if (f?.kind === 'image') firstPicture ??= f.file;
       return { blocks: b.blocks, cite: b.cite, readOut: piece.mode.script && b.readOut, figure: f, ...(b.capsule.display ? { display: b.capsule.display } : {}) };

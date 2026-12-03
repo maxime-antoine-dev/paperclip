@@ -248,7 +248,7 @@ export function LibraryPage() {
               </div>
             )}
             {/* Lot 33: the words searched, inside your documents too. */}
-            {whose === 'mine' && <TextHits q={f.q} titleOf={(id) => sources.find((x) => x.id === id)?.title ?? null} onOpen={(id) => setOpen(id)} />}
+            {whose === 'mine' && <TextHits q={f.q} titleOf={(id) => { const x = sources.find((s) => s.id === id); return x ? sourceTitle(x) : null; }} onOpen={(id) => setOpen(id)} />}
           </>
         )}
       </main>

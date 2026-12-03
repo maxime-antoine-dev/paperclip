@@ -86,6 +86,16 @@ describe('the text of the library\'s documents (lot 33)', () => {
     expect(t.sql('select count(*) from source_text_index')).toBe(0);
   });
 
+  it('reads a document replaced while the first one is being read, and searches only the current one', async () => {
+    const sid = (await upload(ann, pdfOf(['Openings of the old book']), 'old.pdf', 'application/pdf')).source.id;
+    // Replaced at once, without waiting for the first read.
+    await upload(ann, Buffer.from('Endgames of the new book.'), 'new.txt', 'text/plain', `/api/sources/${sid}/file`, 'PUT');
+    await idle();
+    expect((await t.call('GET', `/api/sources/${sid}/text`, { cookie: ann })).json).toMatchObject({ status: 'ok', unit: 'part' });
+    expect((await t.call('GET', '/api/sources/text-search?q=endgames', { cookie: ann })).json.hits).toHaveLength(1);
+    expect((await t.call('GET', '/api/sources/text-search?q=openings', { cookie: ann })).json.hits).toEqual([]);
+  });
+
   it('reads documents stored before lot 33 on demand, or all at once with sources:text', async () => {
     const a = (await upload(ann, pdfOf(['Old document one']), 'a.pdf', 'application/pdf')).source.id;
     const b = (await upload(ann, pdfOf(['Old document two']), 'b.pdf', 'application/pdf')).source.id;
@@ -94,7 +104,8 @@ describe('the text of the library\'s documents (lot 33)', () => {
     await t.get(DataSource).transaction((m) => m.query('delete from source_text'));
     expect((await t.call('GET', `/api/sources/${a}/text`, { cookie: ann })).json.status).toBe('reading');
     expect((await t.call('POST', `/api/sources/${a}/text`, { cookie: ann })).json).toMatchObject({ status: 'ok', pages: 1 });
-    expect(await t.get(CommandBus).execute(new ReadAllSourceTextsCommand())).toEqual({ read: 1, withText: 1 });
+    // b, and the text file of the test before: every document whose text is not read.
+    expect(await t.get(CommandBus).execute(new ReadAllSourceTextsCommand())).toEqual({ read: 2, withText: 2 });
     expect((await t.call('GET', `/api/sources/${b}/text`, { cookie: ann })).json.status).toBe('ok');
     // A deleted source takes its text and its pages in the index.
     await t.call('DELETE', `/api/sources/${b}`, { cookie: ann });

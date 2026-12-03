@@ -106,9 +106,10 @@ fetches the link with common's `PublicFetch`
   live projects the person owns or edits, most recently changed first, each board in its
   order, with what was asked (`ask`); 100 at most, the rest counted.
 - `FinishRequestCommand` (lot 31): the capsule must be waiting (`INVALID_REQUEST`
-  otherwise). The answer goes in first, as a comment `via` the app, so a comment refused
-  leaves the request waiting; then `ChangeBoardCommand` marks it `done` (a run the person
-  can undo, lot 30).
+  otherwise). `ChangeBoardCommand` marks it `done` first (a run the person can undo,
+  lot 30), so a request withdrawn meanwhile is refused with no answer left; then the answer
+  goes in as a comment `via` the app. A comment refused then (over the quota, say) is said
+  as a warning: the request is done, and the app leaves its answer with `add_comment`.
 - `ListAppsQuery`: the apps a person connected, and the address to give a new one.
 - `DisconnectAppCommand`: removes the app's consent and its tokens, in one transaction.
 

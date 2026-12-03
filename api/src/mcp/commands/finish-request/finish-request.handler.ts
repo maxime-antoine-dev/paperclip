@@ -19,10 +19,18 @@ export class FinishRequestHandler implements ICommandHandler<FinishRequestComman
     const c = (JSON.parse(project.state) as Board).capsules.find((x) => x.id === capsuleId);
     if (!c) throw new ApiError('NOT_FOUND', 'That capsule is not on the board.');
     if (c.aiRequest !== 'waiting') throw new ApiError('INVALID_REQUEST', 'That capsule has no request waiting: list_requests gives those that do.');
-    // The answer first: a comment refused (too long, over the quota) leaves the request waiting.
-    await this.commands.execute(new AddCommentCommand(project.id, { user, shareToken: null }, capsuleId, reply, app.name));
-    return this.commands.execute<ChangeBoardCommand, ChangeBoardResult>(
+    // Done first: a request withdrawn meanwhile is refused here, and no answer is left for it.
+    const r = await this.commands.execute<ChangeBoardCommand, ChangeBoardResult>(
       new ChangeBoardCommand(user, app, project.id, [{ op: 'updateCapsule', id: capsuleId, patch: { aiRequest: 'done' } }]),
     );
+    if (!r.applied.length) return r;
+    try {
+      await this.commands.execute(new AddCommentCommand(project.id, { user, shareToken: null }, capsuleId, reply, app.name));
+    } catch (e) {
+      if (!(e instanceof ApiError)) throw e;
+      // The request is done; the answer is the app's to leave again, once (over the quota, say).
+      return { ...r, warnings: [...r.warnings, `Your answer could not be left as a comment (${e.message}): leave it with add_comment.`] };
+    }
+    return r;
   }
 }

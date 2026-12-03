@@ -88,9 +88,16 @@ most 2 million characters and 5,000 pages are kept; a zip that unpacks past 64 M
 refused. Pictures, tables (read_dataset reads those), audio, old Word, RTF and spreadsheets
 are not read, and say why; a PDF with no text layer (a scan) says so.
 
+[`text/read-apart.ts`](text/read-apart.ts) runs that reading in a worker thread
+([`text/read-text.worker.ts`](text/read-text.worker.ts)), so pdf.js never holds the API's
+thread, and ends it after 60 seconds or past 1 GB of memory (the read then fails, and
+says so). From the sources (the tests) there is no compiled worker, and it reads in place.
+
 [`text/source-text.service.ts`](text/source-text.service.ts) reads one document at a time,
 in the background, outside any transaction, then writes the text and its index rows in one
-transaction, unless the document changed meanwhile (its replacement's read does it). A
+transaction, unless the document changed meanwhile (its replacement's read does it: a read
+waiting its turn is shared, a running one is not). The search reads only the text of a
+source's current document. A
 search (`search`) wants every word, or the start of one, in one page, ranked by FTS5's
 `bm25`, a passage per source with the words found between `\u0002` and `\u0003`.
 

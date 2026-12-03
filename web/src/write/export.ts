@@ -11,7 +11,7 @@ import { pieceMarkdown } from '@paperclip/core/piece-markdown';
 import { fontFile, fontOf, type FontId } from '@paperclip/core/fonts';
 import { figureDisplay, layoutFonts, layoutOf, pageLine, PAGE_SIZES, PAPER_INK, type CapsuleDisplay, type TextKind } from '@paperclip/core/layout';
 import type { Board } from '@paperclip/core/model';
-import { annexOf, assemblePiece, figureNumbers, numberedCaption, pieceTerms, sectionHeading, type CiteSource, type Piece, type PieceBlock } from '@paperclip/core/writing';
+import { annexOf, assemblePiece, figureLabel, figureNumbers, numberedCaption, pieceTerms, sectionHeading, type CiteSource, type Piece, type PieceBlock } from '@paperclip/core/writing';
 import { isDataSource, loadDocumentBytes, prepare, type Via } from '../charts/dataset.ts';
 import { download, pngOf, svgOf } from '../charts/echarts.ts';
 import { lightChartTheme } from '../charts/theme.ts';
@@ -140,7 +140,9 @@ export async function loadFigures(piece: Piece, ctx: ExportContext): Promise<Map
       try {
         const f = b.figure!.kind === 'chart' ? await chartFigure(b, ctx) : await imageFigure(b, ctx);
         // Lot 34: "Figure 2." before the caption, when the layout numbers figures; every output reads it from here.
-        out.set(b.capsule.id, f.kind === 'missing' ? f : { ...f, caption: numberedCaption(piece, b, numbers.get(b.capsule.id), f.caption) });
+        const n = numbers.get(b.capsule.id);
+        const label = figureLabel(piece, n);
+        out.set(b.capsule.id, f.kind === 'missing' ? (label ? { ...f, alt: `${label}: ${f.alt}` } : f) : { ...f, caption: numberedCaption(piece, b, n, f.caption) });
       } catch (e) {
         out.set(b.capsule.id, { kind: 'missing', alt: b.capsule.title, reason: e instanceof Error ? e.message : 'It could not be drawn.' });
       }

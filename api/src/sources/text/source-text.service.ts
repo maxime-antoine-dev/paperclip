@@ -5,7 +5,8 @@ import { nowIso } from '../../common/ids';
 import { SourceEntity } from '../entities/source.entity';
 import { SourceTextEntity } from '../entities/source-text.entity';
 import { SourceDocumentsService } from '../source-documents.service';
-import { readText, type TextUnit } from './read-text';
+import { readApart } from './read-apart';
+import type { TextUnit } from './read-text';
 import type { SourceTextView, TextHit } from './source-text.types';
 
 export type { SourceTextView, TextHit } from './source-text.types';
@@ -36,14 +37,20 @@ export class SourceTextService {
     private readonly documents: SourceDocumentsService,
   ) {}
 
-  /** Reads a source's document after the ones already waiting; resolves once it is read (never rejects). */
+  /**
+   * Reads a source's document after the ones already waiting; resolves once it is read
+   * (never rejects). A read waiting its turn is shared; one already running is not, since
+   * the document may have changed under it: a new one is queued after it.
+   */
   schedule(sourceId: string): Promise<void> {
     const waiting = this.queued.get(sourceId);
     if (waiting) return waiting;
     const job = this.chain
-      .then(() => this.read(sourceId))
-      .catch((e: unknown) => this.logger.warn(`The text of source ${sourceId} could not be kept: ${e instanceof Error ? e.message : String(e)}`))
-      .finally(() => this.queued.delete(sourceId));
+      .then(() => {
+        this.queued.delete(sourceId);
+        return this.read(sourceId);
+      })
+      .catch((e: unknown) => this.logger.warn(`The text of source ${sourceId} could not be kept: ${e instanceof Error ? e.message : String(e)}`));
     this.queued.set(sourceId, job);
     this.chain = job;
     return job;
@@ -79,6 +86,7 @@ export class SourceTextService {
     const rows = await this.dataSource.query<{ source_id: string; page: number; unit: TextUnit; passage: string }[]>(
       `select i.source_id, i.page, t.unit, snippet(source_text_index, 0, char(2), char(3), '…', 24) as passage
        from source_text_index i join source_text t on t.source_id = i.source_id
+         join source s on s.id = t.source_id and s.file_hash = t.file_hash
        where source_text_index match ? and i.owner_id = ?${opts.sourceId ? ' and i.source_id = ?' : ''}
        order by bm25(source_text_index) limit ?`,
       [match, ownerId, ...(opts.sourceId ? [opts.sourceId] : []), limit * (opts.perSource ? 1 : 10)],
@@ -109,7 +117,7 @@ export class SourceTextService {
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
     }
-    const r = data ? await readText(data, row.fileMime) : { status: 'failed' as const, reason: 'The document is missing on the server.' };
+    const r = data ? await readApart(data, row.fileMime) : { status: 'failed' as const, reason: 'The document is missing on the server.' };
     const pages = r.status === 'ok' ? r.pages : [];
     await this.dataSource.transaction(async (m) => {
       const now = await m.findOneBy(SourceEntity, { id: sourceId });
