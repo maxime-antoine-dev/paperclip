@@ -3,7 +3,7 @@
 // and when the block is left. A suggestion from the AI shows under it, to accept or reject.
 
 import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type RefObject } from 'react';
-import { ArrowDown, ArrowUp, Check, ExternalLink, GripVertical, MessageSquare, Scissors, Sparkles, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, ExternalLink, GripVertical, MessageSquare, Scissors, Sparkles, Superscript, X } from 'lucide-react';
 import { parseMarkdown, plainText } from '@paperclip/core/markdown';
 import { LIMITS, KINDS, newId, type Board } from '@paperclip/core/model';
 import type { Op } from '@paperclip/core/ops';
@@ -15,6 +15,7 @@ import type { Via } from '../charts/dataset.ts';
 import { imageUrl } from '../lib/sync.ts';
 import type { AnySource } from '../server/library.ts';
 import { MarkdownBlocks, MarkdownLine } from './Markdown.tsx';
+import { useDocProps } from './doc-style.tsx';
 import { CAPSULE_DRAG, moveBy } from './moves.ts';
 import { movedText } from '../board/Board.tsx';
 import { hereLabel, useCapsuleMarks } from '../board/marks.ts';
@@ -62,6 +63,7 @@ export function Block({ block, board, notes, projectId, share, canEdit, dispatch
   // Lot 5: open comments on its capsule, and who else has it open.
   const marks = useCapsuleMarks();
   const toast = useToast();
+  const captionStyle = useDocProps('caption');
   const c = block.capsule;
   const comments = marks.comments.get(c.id) ?? 0;
   const here = marks.here.get(c.id) ?? [];
@@ -154,7 +156,7 @@ export function Block({ block, board, notes, projectId, share, canEdit, dispatch
         {img && (
           <figure className="block__figure">
             <img src={img} alt={c.title} loading="lazy" />
-            {block.figure?.caption && <figcaption className="block__caption"><MarkdownLine text={block.figure.caption} /></figcaption>}
+            {block.figure?.caption && <figcaption className="block__caption" {...captionStyle}><MarkdownLine text={block.figure.caption} /></figcaption>}
           </figure>
         )}
 
@@ -254,7 +256,28 @@ function TextEditor({ capsuleId, text, editor, reset, dispatch, placeholder }: {
     el.style.height = `${el.scrollHeight + 2}px`;
   }, [draft, editor]);
 
+  /**
+   * A note at the foot of the page (lot 27): ^[…] around what is selected, or an empty one at
+   * the cursor, which is left inside it. The button keeps the focus in the text, so nothing
+   * is saved half-made.
+   */
+  const addNote = () => {
+    const el = editor.current;
+    if (!el) return;
+    const { selectionStart: a, selectionEnd: b, value } = el;
+    // ^[ and ] would take the text past its limit, which the save would refuse.
+    if (value.length + 3 > LIMITS.text.text) return;
+    const chosen = value.slice(a, b);
+    const v = `${value.slice(0, a)}^[${chosen}]${value.slice(b)}`;
+    setDraft(v);
+    dirty.current = true;
+    stopTimer();
+    timer.current = window.setTimeout(() => save(v), SAVE_AFTER_MS);
+    requestAnimationFrame(() => { const at = a + 2 + chosen.length; el.focus(); el.setSelectionRange(at, at); });
+  };
+
   return (
+    <div className="block__editor">
     <textarea ref={editor} className="block__text block__input" value={draft} placeholder={placeholder} maxLength={LIMITS.text.text}
       aria-label={t('The text of this block')} rows={draft || placeholder.length < 70 ? 1 : 2} spellCheck
       onFocus={() => { focused.current = true; }}
@@ -270,5 +293,10 @@ function TextEditor({ capsuleId, text, editor, reset, dispatch, placeholder }: {
         stopTimer();
         timer.current = window.setTimeout(() => save(v), SAVE_AFTER_MS);
       }} />
+    <button type="button" className="block__note-btn" onMouseDown={(e) => e.preventDefault()} onClick={addNote}
+      title={t('A note at the foot of the page, written ^[like this]')}>
+      <Superscript size={14} aria-hidden="true" /> {t('Note')}
+    </button>
+    </div>
   );
 }

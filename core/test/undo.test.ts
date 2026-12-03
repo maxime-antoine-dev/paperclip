@@ -109,6 +109,22 @@ describe('inverseOf (lot 6)', () => {
     expect(writingOf(run(fr, ...inverseOf(old, { op: 'updateWriting', patch: { language: 'fr' } }, fr))).language).toBe('en');
   });
 
+  it('takes a layout change back: what it added out, what it changed or reset back (lot 26)', () => {
+    const b0 = base();
+    const set: Op = { op: 'updateWriting', patch: { layout: { styles: { h1: { font: 'lora' } } } } };
+    const b1 = applyOp(b0, set, ctx());
+    // On a board with no layout, the undo takes the whole change out.
+    expect(writingOf(run(b1, ...inverseOf(b0, set, b1))).layout).toBeUndefined();
+    // On top of a layout: the added setting goes, the changed one comes back, a reset is undone.
+    const change: Op = { op: 'updateWriting', patch: { layout: { styles: { h1: { font: 'eb-garamond' }, body: { size: 14 } }, page: { header: 'Ice' } } } };
+    const b2 = applyOp(b1, change, ctx());
+    expect(run(b2, ...inverseOf(b1, change, b2)).writing?.layout).toEqual(b1.writing?.layout);
+    const reset: Op = { op: 'updateWriting', patch: { layout: { styles: { h1: null } } } };
+    const b3 = applyOp(b2, reset, ctx());
+    expect(writingOf(b3).layout).toEqual({ styles: { body: { size: 14 } }, page: { header: 'Ice' } });
+    expect(run(b3, ...inverseOf(b2, reset, b3)).writing?.layout).toEqual(b2.writing?.layout);
+  });
+
   it('may no longer apply once someone else changed the board, and says why', () => {
     const b = base();
     const op: Op = { op: 'updateCapsule', id: 'c-a', patch: { title: 'A2' } };

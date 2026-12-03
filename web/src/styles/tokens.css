@@ -86,6 +86,9 @@
   /* Behind a picture that may be transparent, in both themes: still pictures are drawn on
      paper white. */
   --color-picture-ground: #ffffff;
+  /* A sheet of paper in the paged preview (lot 28): white, dark ink, in either theme. */
+  --color-sheet: #ffffff;
+  --color-sheet-ink: #1a1a1a;
 
   --color-canvas: #f5f3ee;
   --color-surface: #fffdf9;

@@ -4,6 +4,7 @@
 // copied. The page is rendered from the snapshot on every visit and never reads the board
 // again: a change to the board reaches readers when the owner republishes.
 
+import { layoutOf, type Layout } from './layout.ts';
 import { rolesOf, type Chart } from './charts.ts';
 import { DATA_LIMITS, type Cell, type Column, type Table } from './data.ts';
 import { plainText, type MdBlock } from './markdown.ts';
@@ -133,6 +134,11 @@ export type Snapshot = {
   image: string | null;
   /** The piece's language (lot 6). Absent on pieces published before, which are English. */
   lang?: PieceLang;
+  /**
+   * The document's styles (lot 26): the page takes its fonts, sizes and colours, not its
+   * page settings. Absent on pieces published before, which keep the reader's own look.
+   */
+  layout?: Layout;
 };
 
 /** The opening words of the piece, cut at a word, for a link preview. */
@@ -181,6 +187,7 @@ export function snapshotOf(piece: Piece, title: string, figure: (b: PieceBlock) 
     words: piece.words,
     image: image ?? firstPicture,
     lang: piece.writing.language,
+    layout: layoutOf(piece.writing),
   };
 }
 

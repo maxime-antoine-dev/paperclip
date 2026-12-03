@@ -15,7 +15,7 @@ from the product owner, the others from the first brainstorm.
 ## How the lots depend on each other
 
 Build order: 10 in the middle of 2, then the rest of 2, then 3, then 8, then 4, then 9, then 5, then 6,
-then 7, then 11, then 12, then 13 (all done). "Leaves room for"
+then 7, then 11, then 12, then 13, then 25, then 26, 27 and 28 (all done). "Leaves room for"
 means the lot must not close the door on a later one. It does not mean building it.
 
 | Lot | Needs | Leaves room for |
@@ -30,6 +30,9 @@ means the lot must not close the door on a later one. It does not mean building 
 | 6 Everyday comfort | 4 for the piece's language, 9 for the published page's words | More interface languages: one dictionary file each, checked by the same test. Undo across tabs: inverses are plain operations, computed by core. A read-only public board: the list and table views render without editing. |
 | 7 Public server | 9 for the pages it lets readers report, 5 for quotas that follow `owner_id` | More than one server: quotas, reports, suspensions and terms are rows, and the in-memory limits all go through one `RateLimiter`. An error-reporting service: every error goes through one logger. Emailing friend requests: the per-address mail limit is there. Per-account AI limits, should the server ever pay for AI. |
 | 11 Design pass | 1 to 10 | Tailwind: the tokens carry its names, so its theme file can replace `tokens.css`. Lot 13: one `SidePanel`, one `Menu`, one `Mark` to fix for the keyboard and screen readers. |
+| 26 Document styles | 4 (writing settings, exports), 11 (fonts and tokens) | Lot 28: the style sheet the preview paginates. More fonts: one entry each in the list. A style library shared between projects: a sheet is one object to copy. |
+| 27 Footnotes and headings | 4 (the Markdown tree and its outputs) | Lot 28: notes placed at the foot of their page. |
+| 28 Paged preview and PDF | 26 and 27 | A PDF made on the server, should one ever be needed without a browser. |
 | 12 Abuse limits | 7 | A shared limiter with more than one server: the budget and the cached usages are one service each. Paid storage, should it ever come: the quota reads one number per account. Lot 22's per-account fetch limits: `WriteBudget` is the shape of one. |
 
 ## Lot 1: Foundation (done)
@@ -283,6 +286,41 @@ What was verified is in [STATUS.md](../STATUS.md).
 
 Left out, with reasons: other documents from the conversation (lot 21's library intake),
 and files from Claude, which sends none to connectors.
+
+### Lot 26: Document styles (done)
+
+A style sheet per project, set in Write mode's **Layout** panel and by AI apps
+(`read_layout`, `set_layout`): twelve text types, each with its font among twelve free
+families, size, weight, slant, underline, colour, capitals, alignment and spacing; the page
+(paper, margins, a title page, numbers from a chosen page, header, footer, contents). Kept
+as what differs from the preset, changed by `updateWriting`. Write mode, the print view and
+published pages show it; Word gets it as Word styles with the page, contents, numbers and
+fonts embedded. What was verified is in [STATUS.md](../STATUS.md).
+
+Left out, with reasons: the print view's page settings (lot 28 replaces it), numbers that
+start several pages into the text in Word (Word paginates itself), non-Latin glyphs in Word
+(Latin subsets embedded), and a style library shared between projects.
+
+### Lot 27: Footnotes and headings in the text (done)
+
+`^[…]` notes of the author's own, numbered with the citations in the order of the piece, and
+`##`, `###` headings, in Write mode (a **Note** button), Word, Markdown, the print view and
+published pages; AI apps and the chat know the syntax. What was verified is in
+[STATUS.md](../STATUS.md).
+
+Left out, with reasons: notes at the foot of their page in print (lot 28), and underlined
+words inside a text (underlining is a style of a text type).
+
+### Lot 28: A paged preview, and the PDF it prints (done)
+
+A **Preview** in Write mode shows the piece as pages of the project's paper (Paged.js, MIT),
+with its title page, contents and their page numbers, header, footer and numbers from the
+chosen page, and notes at the foot of their page; the PDF is those pages printed. The CSP is
+unchanged: Paged.js's CSS goes into constructed style sheets. What was verified is in
+[STATUS.md](../STATUS.md).
+
+Left out, with reasons: finer breaks around long figures, a PDF made on the server, and
+Word's own pagination (decided).
 
 ### Lot 14: Lighter builds
 
@@ -578,6 +616,17 @@ server's messages in the interface's language.
     read through it rather than being a live region themselves.
   - **The status stays a native select**, not the design's chip with a menu.
 
+- **2026-12-03, document layout (lots 26 to 28)**, the owner's choices:
+  - **The preview is the PDF, exactly; Word is close.** The PDF is printed from the
+    preview's pages. Word lays its pages out itself, so its line and page breaks may
+    differ; making Word exact would mean converting on the server (LibreOffice on the
+    VPS), too heavy for what it brings.
+  - **About twelve font families**, chosen, free and served by paperclip, rather than a
+    large catalogue to host and keep up.
+  - **Published pages take the fonts, sizes and colours** of the style sheet, not the
+    page settings, which mean nothing on the web.
+  - **Word gets its fonts embedded**: the document shows as styled on any machine, for a
+    few hundred kilobytes more.
 - **2026-12-03, AI apps bring files (lot 25)**:
   - **A file reaches the server as a link it fetches**, never as bytes written into a
     tool's arguments, which an AI cannot do for a real file: ChatGPT's file inputs give a

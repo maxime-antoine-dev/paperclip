@@ -3,6 +3,7 @@
 // computed from the board before and after the change, with no clock and no new id, so
 // the same change undoes the same way everywhere (like applyOp).
 
+import { layoutUndo } from './layout.ts';
 import { byOrder, type Board, type Capsule, type CapsuleFields } from './model.ts';
 import type { CapsulePatch, Op } from './ops.ts';
 import { writingOf } from './writing.ts';
@@ -84,7 +85,11 @@ export function inverseOf(before: Board, op: Op, after: Board): Op[] {
       const was = writingOf(before);
       const now = writingOf(after);
       const patch: Record<string, unknown> = {};
-      for (const k of Object.keys(was) as (keyof typeof was)[]) if (was[k] !== now[k]) patch[k] = was[k];
+      for (const k of Object.keys(was) as (keyof typeof was)[]) if (k !== 'layout' && was[k] !== now[k]) patch[k] = was[k];
+      // Lot 26: a layout change is merged into what the board keeps, so its undo takes out what
+      // it added and puts back what it changed.
+      const layout = layoutUndo(was.layout, now.layout);
+      if (layout) patch.layout = layout;
       return Object.keys(patch).length ? [{ op: 'updateWriting', patch }] : [];
     }
   }

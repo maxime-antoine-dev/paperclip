@@ -1,6 +1,7 @@
 // The written text of a capsule (lot 4) is a small Markdown: paragraphs, *emphasis*,
-// **strong**, [links](https://...), bare links, > quotes, - and 1. lists, and ### small
-// headings. It is parsed here into a tree, and every output (the reading view, Word, the
+// **strong**, [links](https://...), bare links, > quotes, - and 1. lists, ## headings and
+// ### smaller ones (lot 27, which made `##` a level of its own), and ^[notes] at the foot of
+// the page (lot 27). It is parsed here into a tree, and every output (the reading view, Word, the
 // print view, a published page later) renders that tree. No output takes HTML from an
 // author: the tree has no node for it, and a link is only ever http(s) or mailto.
 
@@ -9,15 +10,20 @@ export type Inline =
   | { t: 'em'; c: Inline[] }
   | { t: 'strong'; c: Inline[] }
   | { t: 'link'; href: string; c: Inline[] }
-  | { t: 'br' };
+  | { t: 'br' }
+  /** A note of the author's, written ^[like this] (lot 27). Never inside another note. */
+  | { t: 'note'; c: Inline[] }
+  /** Where an assembled piece put a note: its number among the piece's notes (lot 27, assemblePiece). */
+  | { t: 'ref'; n: number };
 
 export type MdBlock =
   | { t: 'p'; c: Inline[] }
-  | { t: 'h'; c: Inline[] }
+  /** `##` is a heading 2, `###` (and smaller) a heading 3; before lot 27 every heading read as a 3. */
+  | { t: 'h'; level: 2 | 3; c: Inline[] }
   | { t: 'quote'; c: Inline[] }
   | { t: 'list'; ordered: boolean; items: Inline[][] };
 
-const ESCAPABLE = '\\`*_{}[]()#+-.!>~|';
+const ESCAPABLE = '\\`*_{}[]()#+-.!>~|^';
 const SAFE_HREF = /^(https?:\/\/|mailto:)[^\s<>"]+$/i;
 const BARE_LINK = /^https?:\/\/[^\s<>"]+/i;
 const isWordChar = (c: string | undefined) => c != null && /[\p{L}\p{N}]/u.test(c);
@@ -48,7 +54,18 @@ function delimited(s: string, i: number, d: string): number {
   return end;
 }
 
-export function parseInline(s: string): Inline[] {
+/** Where the bracket opened before `from` closes, brackets inside counted, or -1. */
+function bracketEnd(s: string, from: number): number {
+  let depth = 1;
+  for (let j = from; j < s.length; j++) {
+    if (s[j] === '\\') { j += 1; continue; }
+    if (s[j] === '[') depth += 1;
+    else if (s[j] === ']' && --depth === 0) return j;
+  }
+  return -1;
+}
+
+export function parseInline(s: string, inNote = false): Inline[] {
   const out: Inline[] = [];
   let buf = '';
   const flush = () => {
@@ -64,11 +81,21 @@ export function parseInline(s: string): Inline[] {
     if (ch === '\n') { flush(); out.push({ t: 'br' }); i += 1; continue; }
     if ((ch === '*' || ch === '_') && s[i + 1] === ch) {
       const end = delimited(s, i, ch + ch);
-      if (end > 0) { flush(); out.push({ t: 'strong', c: parseInline(s.slice(i + 2, end)) }); i = end + 2; continue; }
+      if (end > 0) { flush(); out.push({ t: 'strong', c: parseInline(s.slice(i + 2, end), inNote) }); i = end + 2; continue; }
     }
     if (ch === '*' || ch === '_') {
       const end = delimited(s, i, ch);
-      if (end > 0) { flush(); out.push({ t: 'em', c: parseInline(s.slice(i + 1, end)) }); i = end + 1; continue; }
+      if (end > 0) { flush(); out.push({ t: 'em', c: parseInline(s.slice(i + 1, end), inNote) }); i = end + 1; continue; }
+    }
+    // A note (lot 27): ^[text], with links and emphasis inside, not another note.
+    if (ch === '^' && s[i + 1] === '[' && !inNote) {
+      const close = bracketEnd(s, i + 2);
+      if (close > i + 2 && s.slice(i + 2, close).trim()) {
+        flush();
+        out.push({ t: 'note', c: parseInline(s.slice(i + 2, close).trim(), true) });
+        i = close + 1;
+        continue;
+      }
     }
     if (ch === '[') {
       const close = closer(s, i + 1, ']');
@@ -77,7 +104,7 @@ export function parseInline(s: string): Inline[] {
         const href = paren > 0 ? s.slice(close + 2, paren).trim() : '';
         if (SAFE_HREF.test(href)) {
           flush();
-          out.push({ t: 'link', href, c: parseInline(s.slice(i + 1, close)) });
+          out.push({ t: 'link', href, c: parseInline(s.slice(i + 1, close), inNote) });
           i = paren + 1;
           continue;
         }
@@ -103,7 +130,7 @@ export function parseInline(s: string): Inline[] {
 
 const LIST_ITEM = /^\s{0,3}([-*+]|\d{1,9}[.)])\s+(.*)$/;
 const QUOTE = /^\s{0,3}>\s?(.*)$/;
-const HEADING = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/;
+const HEADING = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
 
 /** The blocks of a text. Blank lines separate paragraphs; one line break stays a line break. */
 export function parseMarkdown(text: string): MdBlock[] {
@@ -114,7 +141,7 @@ export function parseMarkdown(text: string): MdBlock[] {
     const line = lines[i];
     if (!line.trim()) { i += 1; continue; }
     const h = HEADING.exec(line);
-    if (h) { out.push({ t: 'h', c: parseInline(h[1]) }); i += 1; continue; }
+    if (h) { out.push({ t: 'h', level: h[1].length <= 2 ? 2 : 3, c: parseInline(h[2]) }); i += 1; continue; }
     if (QUOTE.test(line)) {
       const quoted: string[] = [];
       while (i < lines.length && QUOTE.test(lines[i])) { quoted.push(QUOTE.exec(lines[i])![1]); i += 1; }
@@ -145,8 +172,55 @@ export function parseMarkdown(text: string): MdBlock[] {
   return out;
 }
 
+/** The words of inline text; a note's words are not the text's (lot 27). */
 export function inlineText(c: readonly Inline[]): string {
-  return c.map((n) => (n.t === 'text' ? n.v : n.t === 'br' ? '\n' : inlineText(n.c))).join('');
+  return c.map((n) => (n.t === 'text' ? n.v : n.t === 'br' ? '\n' : n.t === 'note' || n.t === 'ref' ? '' : inlineText(n.c))).join('');
+}
+
+/** Inline nodes back to Markdown (lot 27: a note's text, for the piece's list of notes). */
+export function inlineMarkdown(c: readonly Inline[]): string {
+  return c.map((n): string => {
+    switch (n.t) {
+      case 'text': return n.v.replace(/[\\`*_[\]^]/g, (ch) => `\\${ch}`);
+      case 'br': return '\n';
+      case 'em': return `*${inlineMarkdown(n.c)}*`;
+      case 'strong': return `**${inlineMarkdown(n.c)}**`;
+      case 'link': return `[${inlineMarkdown(n.c)}](${n.href})`;
+      case 'note': return `^[${inlineMarkdown(n.c)}]`;
+      case 'ref': return `[^${n.n}]`;
+    }
+  }).join('');
+}
+
+/**
+ * Blocks back to Markdown (lot 27): a piece's text for its Markdown export, a note's number
+ * as [^n]. Headings go `depth` levels down, under the export's own section headings.
+ */
+export function blocksMarkdown(blocks: readonly MdBlock[], depth = 0): string {
+  const lead = (s: string) => s.replace(/^(\s*)([#>]|[-+]\s|\d+[.)]\s)/, '$1\\$2');
+  return blocks.map((b) => {
+    switch (b.t) {
+      case 'p': return lead(inlineMarkdown(b.c));
+      case 'h': return `${'#'.repeat(b.level + depth)} ${inlineMarkdown(b.c)}`;
+      case 'quote': return inlineMarkdown(b.c).split('\n').map((l) => `> ${l}`).join('\n');
+      case 'list': return b.items.map((it, i) => `${b.ordered ? `${i + 1}.` : '-'} ${lead(inlineMarkdown(it))}`).join('\n');
+    }
+  }).join('\n\n');
+}
+
+/** The notes written in some blocks, in reading order (lot 27). */
+export function notesIn(blocks: readonly MdBlock[]): Inline[][] {
+  const out: Inline[][] = [];
+  const walk = (nodes: readonly Inline[]) => {
+    for (const n of nodes) {
+      if (n.t === 'note') out.push(n.c);
+      else if (n.t === 'em' || n.t === 'strong' || n.t === 'link') walk(n.c);
+    }
+  };
+  for (const b of blocks) {
+    if (b.t === 'list') b.items.forEach(walk); else walk(b.c);
+  }
+  return out;
 }
 
 /** The words a reader sees, without the marks: for counting, and for an AI. */
@@ -164,5 +238,5 @@ export function countWords(text: string): number {
 
 /** Text that reads as itself in Markdown: a title with a star or an underscore stays plain. */
 export function escapeMarkdown(s: string): string {
-  return s.replace(/[\\`*_[\]]/g, (c) => `\\${c}`).replace(/^(\s*)([#>]|[-+]\s|\d+[.)]\s)/, '$1\\$2');
+  return s.replace(/[\\`*_[\]^]/g, (c) => `\\${c}`).replace(/^(\s*)([#>]|[-+]\s|\d+[.)]\s)/, '$1\\$2');
 }

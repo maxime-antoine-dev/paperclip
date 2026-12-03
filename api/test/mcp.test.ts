@@ -93,7 +93,7 @@ describe('MCP connector', () => {
     mcp = await connect(token);
     expect((await mcp.listTools()).tools.map((x) => x.name)).toEqual([
       'list_projects', 'read_board', 'search_library', 'change_board', 'add_source', 'create_project',
-      'rename_project', 'add_image', 'add_dataset', 'read_dataset', 'make_chart',
+      'rename_project', 'add_image', 'add_dataset', 'read_dataset', 'read_layout', 'set_layout', 'make_chart',
     ]);
     const created = text(await mcp.callTool({ name: 'create_project', arguments: { title: 'Attention', template: 'article' } }));
     const pid = /id (\S+)\./.exec(created)![1];
@@ -232,6 +232,21 @@ describe('MCP connector', () => {
     // Steps run before the check: a table sorted then cut is drawn.
     await ok('change_board', { projectId: pid, changes: [{ op: 'addCapsule', capsule: { id: 'c-countries', title: 'Where women play', type: 'figure' } }] });
     await ok('make_chart', { projectId: pid, capsuleId: 'c-countries', sourceId: sid2, chart: { kind: 'bar', x: 'Country', y: ['Players'], steps: [{ do: 'sort', column: 'Players', desc: true }, { do: 'top', n: 2 }] } });
+
+    // Lot 26: the layout, read whole and changed a part at a time, credited to the app.
+    const read = JSON.parse(await ok('read_layout', { projectId: pid }));
+    expect(read.layout.styles.h1).toMatchObject({ font: 'instrument-sans', bold: true });
+    expect(read.fonts.map((f: any) => f.id)).toContain('source-serif-4');
+    expect(read.textTypes.map((k: any) => k.id)).toEqual(['title', 'h1', 'h2', 'h3', 'body', 'quote', 'list', 'caption', 'note', 'references', 'header', 'footer']);
+    expect(await ok('set_layout', { projectId: pid, layout: { styles: { h1: { font: 'source-serif-4', size: 20, color: '#1F3A5F' } }, page: { numbers: { place: 'bottom-right' }, contents: { show: true } } } }))
+      .toContain('Change the writing settings: layout (heading 1), layout (page numbers), layout (table of contents)');
+    const after = JSON.parse(await ok('read_layout', { projectId: pid })).layout;
+    expect(after.styles.h1).toMatchObject({ font: 'source-serif-4', size: 20, color: '#1f3a5f', bold: true });
+    expect(after.page).toMatchObject({ numbers: { place: 'bottom-right', show: true }, contents: { show: true } });
+    expect(await refused('set_layout', { projectId: pid, layout: { styles: { h1: { font: 'Comic Sans' } } } })).toMatch(/Change 1: The h1 font is one of the fonts listed/);
+    expect(await refused('set_layout', { projectId: pid, layout: { page: { numbers: { from: 0 } } } })).toMatch(/first numbered page is a number from 1 to 999/);
+    const board = (await t.call('GET', `/api/projects/${pid}`, { cookie: ann })).json.board;
+    expect(board.writing.layout).toEqual({ styles: { h1: { font: 'source-serif-4', size: 20, color: '#1f3a5f' } }, page: { numbers: { place: 'bottom-right' }, contents: { show: true } } });
 
     // Someone else's table, or a source without one, is not read.
     const bobs = (await t.call('POST', '/api/sources', { cookie: bob, body: { source: { title: 'Bob’s data', kind: 'statistics' } } })).json.source.id;

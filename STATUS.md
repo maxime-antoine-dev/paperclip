@@ -18,6 +18,9 @@
 | 14 | Lighter builds: routes loaded on demand, a smaller precache and API image | Proposed |
 | 15 | TypeORM 1 and an `npm audit` pass | Proposed |
 | 25 | AI apps bring files: a picture or a table from the conversation or a link, a chart made from a table, and projects renamed, through the connector | **Done**, deployed on the owner's server (asked after deploying, built before 14) |
+| 26 | Document styles: a style sheet per project (each text type's font, size, weight, italic, underline, colour, spacing; the page, page numbers, header and footer, table of contents), for Write mode, Word, the print view and published pages, set by AI apps too | **Done**, not yet deployed |
+| 27 | Footnotes and headings in the text: numbered notes of one's own, headings 2 and 3, for every output and for AI apps | **Done**, not yet deployed |
+| 28 | A paged preview, and the PDF it prints: real pages, page numbers, notes at the foot of the page, the table of contents with its page numbers | **Done**, not yet deployed |
 
 Lots 1 to 13 are done, and paperclip runs on the owner's server (below), with sign-ups
 closed until its operator, terms and email are set. Lots 14 and 15 do not block opening
@@ -25,6 +28,165 @@ it, and lots 16 to 24 come after it (all in [docs/brainstorm.md](docs/brainstorm
 [docs/brainstorm.md](docs/brainstorm.md#decided).
 
 The scope of each proposed lot is in [docs/brainstorm.md](docs/brainstorm.md).
+
+## Lot 28: the boundary
+
+In: a **Preview** in Write mode showing the piece as pages of the project's paper, with its
+styles, a title page, the contents and their page numbers, the header, footer and page
+numbers from the chosen page, and notes at the foot of their page; the PDF printed from
+those pages (**Export › PDF**), which replaces lot 4's print view; Paged.js (MIT) loaded
+on demand, its CSS through constructed style sheets so the app's CSP stays as it is.
+
+## Follow-ups (out of lot 28)
+
+- **Exact page breaks around long figures**: a figure is kept whole and goes to the next
+  page with the text after it, which can leave space at the foot of a page.
+- **A PDF made on the server**, without a browser: not needed while the browser prints.
+- **Word**: still paginates itself (decided).
+
+## Lot 28: what was verified
+
+- `npm run check` passes; `web/test/paged.test.ts`: the page's CSS (paper in millimetres,
+  margins, notes floated, the marker counter), numbers from page 3 in roman (–, –, i, ii,
+  iii), none when hidden, the header, footer and number in their places and joined where
+  they share one, nothing on the title page.
+- In a headless Chrome on the dev server, a piece with a title page, contents to heading 2,
+  numbers from page 3 in roman at the bottom right, a header with the title, Letter paper,
+  three notes of its own and citation notes: the preview showed the pages at 816 × 1056 px
+  (Letter), the title page bare, the contents page with only the header, then i, ii, iii;
+  the contents gave "The hook i, Context i, What the dust says ii"; each note at the foot of
+  its page. Chrome's own PDF of the preview (`printToPDF`) had the same pages, Letter, the
+  same contents and numbers, the pictures, and the notes numbered 1 to 12 in the piece's
+  order (a first run numbered every note on a page alike: the marker counter was wrong,
+  fixed). Two more bugs found and fixed there: text in the dark theme's ink on white paper
+  (the theme is light while the preview is open), and pictures freed before they were drawn
+  in development's double mount.
+- **The production build under the production CSP** (nginx's header, served by a local
+  proxy to the dev API): the preview made 7 pages, numbers i to v from page 3, notes at the
+  foot, the fonts loaded, and Chrome reported **no** CSP violation (a first run reported the
+  empty `<style>` Paged.js makes; it is now kept out of the page).
+
+- **The review of the three lots** (`/code-review high`) found nine problems, all fixed
+  and tested: a layout change could not be undone (its undo now takes out what it added and
+  puts back what it changed or reset, `layoutUndo`, tested in `core/test/undo.test.ts`); a
+  Word bullet list named its style twice, which Word reads as damaged XML (one style per
+  list paragraph now, checked in the generated XML); dragging across the colour picker sent
+  a change at each step (sent once chosen now); resetting what was never set stored nulls
+  and a change of nothing; line heights stored as 1.1500000000000001; the preview moving
+  the focus back to Close whenever the page behind re-rendered; the Note button able to
+  push a text past its limit; a raw colour in the page's CSS (a token now); and the three
+  lots on one branch (the owner's request, said in lot 26's boundary). The test the
+  definition of done asks for in `core/test/ops.test.ts` found one more: a layout change
+  that changed nothing was still a change on a board that never chose a language (the
+  writing settings are compared key by key now).
+
+## Lot 28: what was not verified
+
+- **Printing from the print dialog** by hand, and other browsers' print engines: the PDF
+  was made by Chrome's `printToPDF`, as its print dialog does.
+- **A long piece** (dozens of pages, many charts): Paged.js was run on seven pages.
+- **On a phone**: the preview shows real-size pages, which a phone scrolls sideways.
+
+## Lot 27: the boundary
+
+In: `^[…]` notes of the author's own in a capsule's text, numbered with the citation notes
+in the order of the piece, whatever the citation style; `##` as a heading 2 and `###` as a
+heading 3; Write mode, Word (real footnotes, heading styles 2 and 3), the Markdown export
+(`[^n]`), the print view and published pages; a **Note** button in the block editor; the
+AI's writing prompt, the connector's instructions and `change_board`'s guide, and the
+outline's note count.
+
+## Follow-ups (out of lot 27)
+
+- **Notes at the foot of their page** in print: lot 28's paged preview; until then the
+  print view lists them at the end, as before.
+- **Underlined words inside a text**: underlining is a style of a whole text type (lot 26);
+  Markdown has no inline underline, and none was asked for words.
+- **Pieces published before lot 27** keep their headings as `<h3>`: their snapshot has no
+  heading levels.
+
+## Lot 27: what was verified
+
+- `npm run check` passes (342 tests). One run in two of the full check had lot 12's flaky
+  AI test fail; it passed on the next.
+- `core/test/notes.test.ts`: `^[…]` read with emphasis and links inside, never a note in a
+  note, empty, unclosed and escaped ones left as text; a note's words not counted; `#`,
+  `##` as heading 2 and `###`, `####` as heading 3; two notes and a citation numbered 1, 2,
+  3 and the next block's note 4; the text written back as `### Later` and `Then[^4].`; the
+  author's notes kept in the author-and-year style; the outline counting 2 notes.
+- `api/test/publishing.test.ts`: a published page calls the author's note 1 and the
+  citation 2, lists "Over *ten* years." with its emphasis, and styles the heading 2.
+- In a headless Chrome on the dev server: the Note button, with "the air of the past"
+  selected, makes `Ice cores keep ^[the air of the past].`, leaves the cursor in the note
+  and the focus in the text; once saved, the note is the piece's first.
+
+## Lot 27: what was not verified
+
+- **Word's footnotes and headings opened in Word**: the export uses the same footnote runs
+  as the citations' since lot 4, not opened here.
+
+## Lot 26: the boundary
+
+Asked by the owner on 2026-12-03, with lots 27 and 28; built on branch
+`lots-26-28-document-layout`, one commit per lot, one pull request: an exception to "one lot
+per branch", asked by the owner ("do all the lots, then review, then the PR"), the three
+lots touching the same files in turn. In:
+
+- **A style sheet per project** in the writing settings: twelve text types (title,
+  headings 1 to 3, body, quote, list, caption, note, references, header, footer), each with
+  a font, size, bold, italic, underline, colour, capitals, alignment, line height, spacing
+  and indent; the page (A4 or Letter, margins, a title page, page numbers from a chosen page
+  and number, where, arabic or roman, a header and a footer line, a table of contents and
+  its depth). Each preset brings its sheet; a board keeps only what it changed.
+- **Changed by `updateWriting`**, merged rather than replaced, so it is in the history,
+  undone, live and replayed the same everywhere.
+- **A Layout panel** in Write mode, saved as it is set.
+- **Twelve free font families**, served by paperclip, fetched only when used.
+- **Write mode, the print view and published pages** show the styles; **Word** gets them as
+  Word styles, with the page, the contents, the numbers, the header and footer, and the
+  fonts embedded.
+- **AI apps**: `read_layout` and `set_layout`.
+
+## Follow-ups (out of lot 26)
+
+- **The print view's paper size and margins**: the print view is replaced by lot 28's
+  paged preview, which sets the page; until then the browser's print settings decide.
+- **Word's page numbers when they start several pages into the text**: Word lays its pages
+  out itself, so they start on the text's second page there; the preview (lot 28) is exact.
+- **Glyphs outside Latin and Latin Extended in Word**: the embedded faces are the Latin
+  subsets; a Greek or Cyrillic letter falls back to another font in Word.
+- **A style library shared between projects**: a sheet is one object to copy, later.
+
+## Lot 26: what was verified
+
+- `npm run check` passes: type-check, lint, 337 tests, the build, and the OpenAPI file and
+  web types current.
+- `core/test/layout.test.ts`: every text type has a full style; the thesis sheet (title
+  page, contents, numbers from 2, justified body); a change checked (unknown keys, ranges,
+  rounding, colours) and refused with its reason; stored as only what differs, `null`
+  putting a setting back; `updateWriting` merging two changes and keeping them across a
+  change of preset; its line in the history; a style as CSS; roman page numbers.
+- `web/test/woff.test.ts`: each of the twelve fonts' WOFF files back into TrueType with
+  its tables (`cmap`, `glyf`, `head`, `name`) at their lengths.
+- `api/test/mcp.test.ts`: `read_layout` and `set_layout` through the connector (a change
+  credited to the app, merged into what the board stores, a wrong font and a page 0
+  refused with the reason); `api/test/publishing.test.ts`: the published page's title and
+  notes carry their styles inline, and no colour when none is set.
+- In a headless Chrome on the dev server (scratchpad scripts): the Layout panel opens from
+  Write mode's toolbar; choosing EB Garamond for heading 1 restyles the section headings at
+  once and the font loads. A Word export of a piece with a title page, contents, numbers
+  from page 3 in roman, a header with the title, Letter paper and a coloured heading 1:
+  the file has the 16 faces of its 4 fonts embedded, Letter pages, the contents field (1
+  to 2 levels, linked), the header with the title, `lowerRoman` numbers starting at 1 on
+  the text's section, Word asked to update fields, Heading 1 in EB Garamond 18 pt #1f3a5f
+  and the body in Source Serif 4.
+
+## Lot 26: what was not verified
+
+- **The Word file opened in Word**: its parts were read, not shown by Word or LibreOffice.
+- **A real browser's look of every font and style**: one font change was looked at; the
+  others are set the same way.
+- **Published pages in a browser**: their HTML was tested, not looked at.
 
 ## Lot 25: the boundary
 

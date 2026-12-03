@@ -15,7 +15,7 @@ board has its own sync engine. The board's rules come from [core](../core/README
 | [`board/`](src/board) | The board, its other views (`Views.tsx`, lot 6: list, table, timeline), moving a capsule with the keyboard (`moves.ts`, lot 13), the capsule panel, the share dialog, the trash, and lot 5's comments (`Comments.tsx`), activity dialog and the marks on a card (`marks.ts`: comment counts and who has it open). |
 | [`library/`](src/library) | The source library's pieces (lot 2): the source form and panel, the add-source dialog, the source picker of the capsule form, the import dialog with its preview, and `documents.ts`, which turns files and links brought to a board into sources and capsules. |
 | [`charts/`](src/charts) | Charts (lot 8): the graph maker and its steps editor, the chart in the capsule panel (`ChartView`), the small picture on a card (`ChartThumb`), ECharts loaded on demand (`echarts.ts`), the chart theme read from the tokens, and `dataset.ts`, which fetches a source's document and reads it. |
-| [`write/`](src/write) | Redact mode (lot 4): the piece beside its outline (`WriteView`), one block per capsule with its text editor and suggestions (`Block`), moving blocks (`moves.ts`), the prompts and writing settings dialogs, the exports (`export.ts`) and the print view (`PrintPiece`), `Markdown.tsx`, which renders core's Markdown tree, and publishing (lot 9): the dialog (`PublishDialog`) and the charts it sends (`publish.ts`). |
+| [`write/`](src/write) | Redact mode (lot 4): the piece beside its outline (`WriteView`), one block per capsule with its text editor and suggestions (`Block`), moving blocks (`moves.ts`), the prompts and writing settings dialogs, the exports (`export.ts`) and the paged preview the PDF is printed from (`PreviewPiece`, `paged.ts`, lot 28), `Markdown.tsx`, which renders core's Markdown tree, and publishing (lot 9): the dialog (`PublishDialog`) and the charts it sends (`publish.ts`). |
 | [`reader/`](src/reader) | The script and stylesheet of published pieces (lot 9), a second Vite entry built to `/reader/reader.js` and `/reader/reader.css`: it turns each chart's still picture into the interactive chart. No React. |
 | [`ai/`](src/ai) | AI (lot 3): the chat panel of a board, the AI cards of the settings page (connections, connected apps), and **Fill in with AI** / **Fix with AI** in the source form. |
 | [`components/`](src/components) | Small building blocks (`ui.tsx`), the header, the kind and status icons, and `TermsGate` (lot 7), which asks a signed-in person to accept the server's terms before any page that needs an account. |
@@ -186,8 +186,8 @@ second copy of the text exists.
   blocks that have text or a figure, in the formats the preset offers:
   **Word** (`docx`, loaded on demand) with real footnotes, pictures, lists and quotes;
   **Markdown** with `[^n]` notes, as a `.zip` with a `figures/` folder when there are
-  figures (each chart's picture and the table it draws, as CSV); **PDF** through the print view (`PrintPiece`), which the browser prints in the
-  light theme, notes at the end. Charts are drawn again in the light theme as PNG; uploaded
+  figures (each chart's picture and the table it draws, as CSV); **PDF** printed from the paged preview (lot 28), so it is the preview's pages, notes
+  at the foot of their page. Charts are drawn again in the light theme as PNG; uploaded
   pictures are fetched (WebP and AVIF redrawn as PNG for Word); a picture on another site
   is linked, not embedded. A preset's export mode adds numbered sections, a list of
   references, an annex of sources (investigation) or a script with timings, quotes to read
@@ -307,6 +307,57 @@ code to use rather than redo:
   TypeScript parser and fails on a button or link whose only content is an icon and has no
   name, on `hide-sm` inside a control, and on a radio marked with `aria-pressed`.
 
+## Document styles
+
+Lot 26 gives each project a style sheet (core's `layout.ts`), set in Write mode's **Layout**
+panel ([`write/LayoutPanel.tsx`](src/write/LayoutPanel.tsx)) and by AI apps.
+
+- **On screen**, [`write/doc-style.tsx`](src/write/doc-style.tsx) puts the layout in a
+  context; each kind of text takes its style inline (`docProps`), since the CSP allows style
+  attributes and not style sheets built at run time. `MarkdownBlocks` styles paragraphs,
+  headings, quotes and lists; Write mode and the paged preview style the title, the section
+  headings, captions, notes and references. `.piece--styled` makes the stylesheets' own
+  typography step back. A colour set in a style shows on paper and on a light screen; on a
+  dark one the text keeps the theme's ink (`data-colored`).
+- **Fonts**: twelve OFL families in `src/public/doc-fonts/` (fetched by
+  `scripts/doc-fonts.mjs` from Fontsource), declared in `styles/doc-fonts.css` (Newsreader and
+  Instrument Sans are the app's own, in `tokens.css`). A face is fetched when some text uses
+  it, kept by the service worker afterwards, and not precached.
+- **Word**: the export turns the sheet into Word styles (Title, Heading 1 to 3, Quote, List
+  Paragraph, Caption, footnote text, References, header, footer), sets the paper, margins,
+  a title page, the table of contents (a field Word fills on opening) and the page numbers
+  by section, and embeds each font's four faces, turned from WOFF into TrueType in the
+  browser ([`write/woff.ts`](src/write/woff.ts)). Word lays its pages out itself: numbers
+  that start several pages into the text start on its second page there.
+
+## Notes and headings
+
+Lot 27: a capsule's text takes `^[…]` notes and `##`, `###` headings (core's Markdown). The
+piece numbers the notes with the citations (`assemblePiece`), so `MarkdownBlocks` shows a
+`ref` as its number; a note in a text read alone (a suggestion) shows in brackets. The
+block editor's **Note** button wraps the selection in `^[…]` (or leaves an empty one at the
+cursor), keeping the focus in the text. Word gets real footnotes and heading styles 2 and 3;
+the Markdown export writes the text back from the tree (`blocksMarkdown`), notes as `[^n]`.
+
+## The paged preview
+
+Lot 28: **Preview** in Write mode's toolbar shows the piece cut into real pages, and the PDF
+is those pages printed (**Export › PDF** opens the preview and its print dialog).
+[`write/PreviewPiece.tsx`](src/write/PreviewPiece.tsx) draws the piece once, hidden: a title
+page, the contents with an empty cell per heading, the sections, and each note in place
+(`NotesInlineContext` turns a note's number into the note). Paged.js
+([`write/paged.ts`](src/write/paged.ts), loaded on demand) cuts it into pages of the
+paper and margins chosen (`pageCss`) and floats each note to the foot of its page, numbered
+in the same order as the piece. Then `decoratePages` adds what Paged.js leaves to the app:
+the header, footer and page numbers (`pageMarks`: from the chosen page, at the chosen
+number, none on the title page) and the contents' page numbers, read from where each
+heading landed. The theme is light while it is open, as paper is.
+
+**The CSP is unchanged.** Paged.js puts its CSS in `<style>` elements, which the app's policy
+(`style-src 'self'`) refuses; `loadPaged` patches its `Polisher` to adopt constructed style
+sheets instead, which the policy does not govern, and keeps its empty `<style>` out of the
+page. Checked with the production build under nginx's policy: no violation.
+
 ## Generated types
 
 `npm run openapi:export` writes `api/openapi.json` from the API, then
@@ -342,6 +393,14 @@ check", six colours for people).
   `StatusSwatch`, `Mark` (AI, to check, unsure, hidden), `Menu`, `Dialog` and `SidePanel`.
 
 ## Lot notes
+
+- Lot 28 added the paged preview above, which replaced lot 4's print view (`PrintPiece`).
+
+- Lot 27 added notes of one's own and headings 2 and 3, above, and the Note button.
+
+- Lot 26 added the document styles above: the **Layout** panel and its button in Write
+  mode's toolbar, the styles on Write mode's page, the print view and published pages, and
+  the Word export's styles, page, contents, numbers and embedded fonts.
 
 - Lot 13 is the accessibility pass above. The interface now opens in English, and the
   terms screen lets someone who will not accept export their projects and delete their

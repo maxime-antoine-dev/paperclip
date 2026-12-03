@@ -2,6 +2,8 @@
 // and how the changes an AI proposes are told in plain words. Shared by the API, which
 // talks to the AI, and the web app, which shows the proposals. Deterministic, like ops.ts.
 
+import { layoutChangeParts, type LayoutPatch } from './layout.ts';
+import { notesIn, parseMarkdown } from './markdown.ts';
 import { INBOX, KINDS, STATUSES, type Actor, type Board, type Capsule } from './model.ts';
 import type { Op } from './ops.ts';
 
@@ -106,6 +108,9 @@ function outline(board: Board, cites: ReadonlyMap<string, string>, detail: numbe
       if (c.chart) marks.push(`${c.chart.kind} chart${c.chart.y.length ? ` of ${c.chart.y.join(', ')}` : ''}`);
       // Lot 25: a picture on the capsule, or one an imported board names but nobody uploaded.
       if (c.image) marks.push(c.image.startsWith('file:') || c.image.startsWith('https://') ? 'picture' : 'picture not uploaded');
+      // Lot 27: the notes written in the text.
+      const notes = c.text ? notesIn(parseMarkdown(c.text)).length : 0;
+      if (notes) marks.push(notes === 1 ? '1 note' : `${notes} notes`);
       let line = `- ${c.id} [${marks.join(' · ')}] ${oneLine(c.title)}`;
       if (detail && c.detail) line += `: ${cut(oneLine(c.detail), detail)}`;
       // The written text (lot 4): its start while the budget allows, else how long it is.
@@ -165,8 +170,11 @@ export function describeOps(board: Board, ops: readonly Op[]): string[] {
         return `Move ${capName(op.id)} to the trash`;
       case 'restoreCapsule':
         return `Restore ${capName(op.id)} from the trash`;
-      case 'updateWriting':
-        return `Change the writing settings: ${Object.keys(op.patch).join(', ')}`;
+      case 'updateWriting': {
+        const { layout, ...rest } = op.patch as { layout?: LayoutPatch } & Record<string, unknown>;
+        const parts = [...Object.keys(rest), ...(layout ? layoutChangeParts(layout).map((p) => `layout (${p})`) : [])];
+        return `Change the writing settings: ${parts.join(', ')}`;
+      }
       default:
         return 'A change';
     }

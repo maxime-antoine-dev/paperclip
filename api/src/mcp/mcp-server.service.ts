@@ -2,6 +2,7 @@ import { Injectable, Logger, type OnApplicationShutdown } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { createMcpHandler, McpServer, type CallToolResult, type McpHttpHandler, type McpRequestContext } from '@modelcontextprotocol/server';
 import { z } from 'zod';
+import { LAYOUT_GUIDE } from '@paperclip/core/layout';
 import { PRESETS } from '@paperclip/core/writing';
 import { SOURCE_KINDS, type Source } from '@paperclip/core/sources';
 import { CHART_FORMAT, OPS_GUIDE } from '../ai/prompts';
@@ -19,6 +20,7 @@ import type { ChangeBoardResult } from './commands/change-board/change-board.han
 import { MakeChartCommand } from './commands/make-chart/make-chart.command';
 import type { FileRef } from './file-ref';
 import { ReadDatasetQuery } from './queries/read-dataset/read-dataset.query';
+import { ReadLayoutQuery } from './queries/read-layout/read-layout.query';
 import type { AppUser } from './queries/get-app-user/get-app-user.handler';
 import { ReadBoardQuery } from './queries/read-board/read-board.query';
 import { SearchLibraryQuery } from './queries/search-library/search-library.query';
@@ -27,6 +29,8 @@ const VERSION = '1';
 
 const INSTRUCTIONS = `paperclip is a research board for writing: each project is a piece of writing, its topics are the sections, and each capsule is one piece of material (a quote, an event, a study, a figure, an idea, a text to write) with a status. The person also keeps a library of sources that capsules cite.
 Start with list_projects, then read_board. Before changing a board, tell the person what you will change. To cite a source, find it with search_library first, or add it with add_source.
+A capsule's written text (its "text") is Markdown: "## " and "### " make headings inside a section, and ^[the note's text] makes a numbered note at the foot of the page.
+The piece's look (fonts, sizes, colours of each type of text, the page, its numbers, header, footer and table of contents) is read with read_layout and changed with set_layout.
 A picture for a capsule goes in with add_image, a table (CSV, TSV or JSON) into the library with add_dataset: both take a file the person gave you in the conversation, or an https link. make_chart draws a chart on a capsule from a table of the library; read_dataset shows a table's columns first.`;
 
 const text = (t: string): CallToolResult => ({ content: [{ type: 'text', text: t }] });
@@ -243,6 +247,25 @@ export class McpServerService implements OnApplicationShutdown {
       }),
       annotations: { readOnlyHint: true, openWorldHint: false },
     }, ({ sourceId, projectId }) => run(async () => text(await this.queries.execute<ReadDatasetQuery, string>(new ReadDatasetQuery(user, sourceId, projectId)))));
+
+    // Lot 26: the document's styles and page.
+    server.registerTool('read_layout', {
+      title: 'Read the layout',
+      description: `Reads how a project's piece looks: the style of each type of text and the page, as they apply now (the preset's sheet with the project's changes), with the text types and the fonts there are.\n${LAYOUT_GUIDE}`,
+      inputSchema: z.object({ projectId: z.string().describe('The project id, from list_projects.') }),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    }, ({ projectId }) => run(async () => text(await this.queries.execute<ReadLayoutQuery, string>(new ReadLayoutQuery(user, projectId)))));
+
+    server.registerTool('set_layout', {
+      title: 'Change the layout',
+      description: `Changes how a project's piece looks, in Write mode, its print view, Word and its published page (editors and owners). Give only what changes. It shows in the board's history as made by this app, and the person can undo it.\n${LAYOUT_GUIDE}\nExample: {"styles": {"h1": {"font": "source-serif-4", "size": 20, "color": "#1f3a5f"}}, "page": {"numbers": {"place": "bottom-right"}, "contents": {"show": true}}}.`,
+      inputSchema: z.object({
+        projectId: z.string().describe('The project id, from list_projects.'),
+        layout: z.record(z.string(), z.unknown()).describe('What changes: styles by text type, and the page.'),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    }, ({ projectId, layout }) => run(async () =>
+      changed(await this.commands.execute<ChangeBoardCommand, ChangeBoardResult>(new ChangeBoardCommand(user, app, projectId, [{ op: 'updateWriting', patch: { layout } }])))));
 
     server.registerTool('make_chart', {
       title: 'Draw a chart',

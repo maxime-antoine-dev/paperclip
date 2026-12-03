@@ -6,13 +6,16 @@
 import { drawChart } from '@paperclip/core/chart-option';
 import { sourceCaption, sourceLabel } from '@paperclip/core/charts';
 import { tableToCsv } from '@paperclip/core/data';
-import { escapeMarkdown, parseInline, type Inline, type MdBlock } from '@paperclip/core/markdown';
+import { blocksMarkdown, escapeMarkdown, parseInline, type Inline, type MdBlock } from '@paperclip/core/markdown';
+import { fontFile, fontOf, type FontId } from '@paperclip/core/fonts';
+import { layoutFonts, layoutOf, pageLine, PAGE_SIZES, PAPER_INK, type TextKind } from '@paperclip/core/layout';
 import type { Board } from '@paperclip/core/model';
 import { annexOf, assemblePiece, pieceTerms, sectionHeading, type CiteSource, type Piece, type PieceBlock } from '@paperclip/core/writing';
 import { isDataSource, loadDocumentBytes, prepare, type Via } from '../charts/dataset.ts';
 import { download, pngOf, svgOf } from '../charts/echarts.ts';
 import { lightChartTheme } from '../charts/theme.ts';
 import { imageUrl } from '../lib/sync.ts';
+import { woffToSfnt } from './woff.ts';
 import { client, shareHeaders, unwrap } from '../server/client.ts';
 import type { AnySource } from '../server/library.ts';
 
@@ -177,8 +180,9 @@ export function toMarkdown(piece: Piece, title: string, figures: ReadonlyMap<str
         else if (f.kind === 'number') out.push([f.title ? `**${mdHeading(f.title)}**` : '', `**${f.value}** ${escapeMarkdown(f.label)}`, f.caption].filter(Boolean).join('\n\n'));
         else out.push(`*[${escapeMarkdown(f.alt)}: ${escapeMarkdown(f.reason)}]*`);
       }
-      const text = b.capsule.text?.trim();
-      if (!text || !b.blocks.length) continue;
+      if (!b.blocks.length) continue;
+      // Written back from the assembled text: notes as [^n], numbered with the citations' (lot 27).
+      const text = blocksMarkdown(b.blocks, 1);
       const cite = !b.cite ? '' : 'note' in b.cite ? `[^${b.cite.note}]` : ` ${b.cite.mark}`;
       // The marker is a paragraph of its own, so a quote written as "> …" stays a quote.
       if (piece.mode.script && b.readOut) out.push(`**[${pieceTerms(piece.writing.language).readOut}]**`);
@@ -199,10 +203,57 @@ export function toMarkdown(piece: Piece, title: string, figures: ReadonlyMap<str
 type Docx = typeof import('docx');
 type Style = { bold?: boolean; italics?: boolean; style?: string };
 
+/** A font's four faces, as TrueType, for Word to embed (lot 26). Faces that cannot be fetched are left out. */
+async function embeddedFont(id: FontId): Promise<{ name: string; data: Uint8Array; bold?: Uint8Array; italic?: Uint8Array; boldItalic?: Uint8Array } | null> {
+  const face = async (bold: boolean, italic: boolean) => {
+    try {
+      const res = await fetch(fontFile(id, bold, italic, 'woff'));
+      return res.ok ? await woffToSfnt(new Uint8Array(await res.arrayBuffer())) : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  const [data, bold, italic, boldItalic] = await Promise.all([face(false, false), face(true, false), face(false, true), face(true, true)]);
+  return data ? { name: fontOf(id).family, data, bold, italic, boldItalic } : null;
+}
+
+const TWIPS_PER_PT = 20;
+const TWIPS_PER_MM = 1440 / 25.4;
+
 async function toDocx(piece: Piece, title: string, figures: ReadonlyMap<string, Figure>): Promise<Blob> {
   const d: Docx = await import('docx');
   type Child = InstanceType<Docx['TextRun']> | InstanceType<Docx['ExternalHyperlink']> | InstanceType<Docx['FootnoteReferenceRun']> | InstanceType<Docx['ImageRun']>;
-  type Part = InstanceType<Docx['Paragraph']> | InstanceType<Docx['Table']>;
+  type Part = InstanceType<Docx['Paragraph']> | InstanceType<Docx['Table']> | InstanceType<Docx['TableOfContents']>;
+  const layout = layoutOf(piece.writing);
+  const terms = pieceTerms(piece.writing.language);
+
+  // ---- The style sheet, as Word styles (lot 26) ----
+  const ALIGN = { left: d.AlignmentType.LEFT, center: d.AlignmentType.CENTER, right: d.AlignmentType.RIGHT, justify: d.AlignmentType.JUSTIFIED };
+  const run = (k: TextKind) => {
+    const st = layout.styles[k];
+    return {
+      font: fontOf(st.font).family, size: Math.round(st.size * 2), bold: st.bold, italics: st.italic,
+      ...(st.underline ? { underline: {} } : {}), color: (st.color || PAPER_INK).slice(1), allCaps: st.caps === 'all', smallCaps: st.caps === 'small',
+    };
+  };
+  const paragraph = (k: TextKind) => {
+    const st = layout.styles[k];
+    const indent = Math.round(st.indent * TWIPS_PER_PT);
+    return {
+      alignment: ALIGN[st.align],
+      spacing: { before: Math.round(st.spaceBefore * TWIPS_PER_PT), after: Math.round(st.spaceAfter * TWIPS_PER_PT), line: Math.round(st.lineHeight * 240), lineRule: d.LineRuleType.AUTO },
+      ...(k === 'references' ? { indent: { left: indent, hanging: indent } } : indent && k !== 'list' ? { indent: { left: indent } } : {}),
+    };
+  };
+  const named = (id: string, name: string, k: TextKind) => ({ id, name, basedOn: 'Normal', next: 'Normal', quickFormat: true, run: run(k), paragraph: paragraph(k) });
+  const paragraphStyles = [
+    named('Title', 'Title', 'title'), named('Heading1', 'Heading 1', 'h1'), named('Heading2', 'Heading 2', 'h2'), named('Heading3', 'Heading 3', 'h3'),
+    named('Quote', 'Quote', 'quote'), named('ListParagraph', 'List Paragraph', 'list'), named('Caption', 'Caption', 'caption'),
+    named('FootnoteText', 'footnote text', 'note'), named('References', 'References', 'references'),
+    named('Header', 'header', 'header'), named('Footer', 'footer', 'footer'),
+    // The contents' own title: a heading's look, without being listed in the contents.
+    named('ContentsTitle', 'Contents Title', 'h1'),
+  ];
 
   const runs = (nodes: readonly Inline[], f: Style = {}): Child[] => nodes.flatMap((n): Child[] => {
     switch (n.t) {
@@ -211,6 +262,9 @@ async function toDocx(piece: Piece, title: string, figures: ReadonlyMap<string, 
       case 'em': return runs(n.c, { ...f, italics: true });
       case 'strong': return runs(n.c, { ...f, bold: true });
       case 'link': return [new d.ExternalHyperlink({ link: n.href, children: runs(n.c, { ...f, style: 'Hyperlink' }) as InstanceType<Docx['TextRun']>[] })];
+      // Lot 27: a note of the author's, numbered with the others, as a real Word footnote.
+      case 'ref': return [new d.FootnoteReferenceRun(n.n)];
+      case 'note': return [];
     }
   });
   const line = (md: string, f: Style = {}) => runs(parseInline(md), f);
@@ -221,11 +275,13 @@ async function toDocx(piece: Piece, title: string, figures: ReadonlyMap<string, 
     const start = i === 0 ? lead : [];
     switch (b.t) {
       case 'p': return [new d.Paragraph({ children: [...start, ...runs(b.c), ...end] })];
-      case 'h': return [new d.Paragraph({ heading: d.HeadingLevel.HEADING_3, children: [...start, ...runs(b.c), ...end] })];
-      case 'quote': return [new d.Paragraph({ indent: { left: 720, right: 720 }, children: [...start, ...runs(b.c, { italics: true }), ...end] })];
+      case 'h': return [new d.Paragraph({ heading: b.level === 2 ? d.HeadingLevel.HEADING_2 : d.HeadingLevel.HEADING_3, children: [...start, ...runs(b.c), ...end] })];
+      case 'quote': return [new d.Paragraph({ style: 'Quote', children: [...start, ...runs(b.c), ...end] })];
       case 'list': {
         const instance = ++lists;
         return b.items.map((it, j) => new d.Paragraph({
+          // docx gives a bullet the List Paragraph style itself: naming it too would write it twice.
+          ...(b.ordered ? { style: 'ListParagraph' } : {}),
           children: [...(j === 0 ? start : []), ...runs(it), ...(j === b.items.length - 1 ? end : [])],
           ...(b.ordered ? { numbering: { reference: 'ordered', level: 0, instance } } : { bullet: { level: 0 } }),
         }));
@@ -233,7 +289,7 @@ async function toDocx(piece: Piece, title: string, figures: ReadonlyMap<string, 
     }
   });
 
-  const caption = (text: string) => new d.Paragraph({ alignment: d.AlignmentType.CENTER, children: line(text, { italics: true }) });
+  const caption = (text: string) => new d.Paragraph({ style: 'Caption', children: line(text) });
   const figure = (f: Figure): Part[] => {
     switch (f.kind) {
       case 'picture': {
@@ -270,7 +326,8 @@ async function toDocx(piece: Piece, title: string, figures: ReadonlyMap<string, 
     }
   };
 
-  const body: Part[] = [new d.Paragraph({ heading: d.HeadingLevel.TITLE, children: [new d.TextRun(title)] })];
+  const titlePara = new d.Paragraph({ heading: d.HeadingLevel.TITLE, children: [new d.TextRun(title)] });
+  const body: Part[] = [];
   for (const s of piece.sections) {
     if (!s.blocks.length) continue;
     body.push(new d.Paragraph({ heading: d.HeadingLevel.HEADING_1, children: [new d.TextRun(sectionHeading(piece, s))] }));
@@ -279,27 +336,94 @@ async function toDocx(piece: Piece, title: string, figures: ReadonlyMap<string, 
       if (f) body.push(...figure(f));
       if (!b.blocks.length) continue;
       const tail: Child[] = !b.cite ? [] : 'note' in b.cite ? [new d.FootnoteReferenceRun(b.cite.note)] : [new d.TextRun(' '), ...line(b.cite.mark)];
-      const lead: Child[] = piece.mode.script && b.readOut ? [new d.TextRun({ text: `${pieceTerms(piece.writing.language).readOut.toUpperCase()}: `, bold: true })] : [];
+      const lead: Child[] = piece.mode.script && b.readOut ? [new d.TextRun({ text: `${terms.readOut.toUpperCase()}: `, bold: true })] : [];
       body.push(...blocksOf(b.blocks, tail, lead));
     }
   }
   if (piece.references.length) {
-    body.push(new d.Paragraph({ heading: d.HeadingLevel.HEADING_1, children: [new d.TextRun(pieceTerms(piece.writing.language).references)] }));
-    for (const r of piece.references) body.push(new d.Paragraph({ indent: { left: 360, hanging: 360 }, children: line(r) }));
+    body.push(new d.Paragraph({ heading: d.HeadingLevel.HEADING_1, children: [new d.TextRun(terms.references)] }));
+    for (const r of piece.references) body.push(new d.Paragraph({ style: 'References', children: line(r) }));
   }
   if (piece.annex.length) {
     const a = annexOf(piece);
     body.push(new d.Paragraph({ heading: d.HeadingLevel.HEADING_1, children: [new d.TextRun(a.title)] }));
-    for (const e of a.entries) body.push(new d.Paragraph({ indent: { left: 360, hanging: 360 }, children: [...line(e.entry), new d.TextRun(` ${e.where}`)] }));
+    for (const e of a.entries) body.push(new d.Paragraph({ style: 'References', children: [...line(e.entry), new d.TextRun(` ${e.where}`)] }));
   }
 
+  // ---- The page: size, margins, the title page, the contents, headers, footers and numbers ----
+  const pg = layout.page;
+  const size = PAGE_SIZES.find((x) => x.id === pg.size) ?? PAGE_SIZES[0];
+  const margin = (mm: number) => Math.round(mm * TWIPS_PER_MM);
+  const pageProps = {
+    size: { width: Math.round(size.width * TWIPS_PER_MM), height: Math.round(size.height * TWIPS_PER_MM) },
+    margin: { top: margin(pg.margins.top), right: margin(pg.margins.right), bottom: margin(pg.margins.bottom), left: margin(pg.margins.left), header: margin(Math.min(12, pg.margins.top / 2)), footer: margin(Math.min(12, pg.margins.bottom / 2)) },
+  };
+  const placeAlign = (place: string) => (place.endsWith('left') ? d.AlignmentType.LEFT : place.endsWith('right') ? d.AlignmentType.RIGHT : d.AlignmentType.CENTER);
+  const numbered = pg.numbers.show;
+  const numberPara = (style: 'Header' | 'Footer') => new d.Paragraph({ style, alignment: placeAlign(pg.numbers.place), children: [new d.TextRun({ children: [d.PageNumber.CURRENT] })] });
+  const textPara = (style: 'Header' | 'Footer', text: string) => new d.Paragraph({ style, children: [new d.TextRun(pageLine(text, title))] });
+  const headers = (withNumber: boolean) => {
+    const top = withNumber && numbered && pg.numbers.place.startsWith('top');
+    const bottom = withNumber && numbered && pg.numbers.place.startsWith('bottom');
+    const head = [...(pg.header ? [textPara('Header', pg.header)] : []), ...(top ? [numberPara('Header')] : [])];
+    const foot = [...(pg.footer ? [textPara('Footer', pg.footer)] : []), ...(bottom ? [numberPara('Footer')] : [])];
+    return {
+      ...(head.length ? { headers: { default: new d.Header({ children: head }) } } : {}),
+      ...(foot.length ? { footers: { default: new d.Footer({ children: foot }) } } : {}),
+    };
+  };
+  const formatType = pg.numbers.style === 'roman' ? d.NumberFormat.LOWER_ROMAN : d.NumberFormat.DECIMAL;
+  // Word lays its pages out itself, so pages are counted by section: the title page, the
+  // contents, then the text, each taken to start on a page of its own (lot 28's preview counts
+  // real pages). A page shows its number from `from` on, starting at `start`.
+  const sections: { properties: object; headers?: object; footers?: object; children: Part[] }[] = [];
+  let pageNo = 1;
+  const numberFor = (first: number) => pg.numbers.start + (first - pg.numbers.from);
+  if (pg.titlePage) {
+    sections.push({ properties: { page: pageProps }, children: [titlePara] });
+    pageNo += 1;
+  }
+  if (pg.contents.show) {
+    const shows = numbered && pageNo >= pg.numbers.from;
+    sections.push({
+      properties: { page: { ...pageProps, ...(shows ? { pageNumbers: { start: numberFor(pageNo), formatType } } : {}) } },
+      ...headers(shows),
+      children: [
+        ...(pg.titlePage ? [] : [titlePara]),
+        new d.Paragraph({ style: 'ContentsTitle', children: [new d.TextRun(pg.contents.title || terms.contents)] }),
+        new d.TableOfContents(pg.contents.title || terms.contents, { hyperlink: true, headingStyleRange: `1-${pg.contents.depth}` }),
+      ],
+    });
+    pageNo += 1;
+  }
+  const textFirst = pageNo;
+  // The text's first page shows a number when `from` is reached by then; later, Word's
+  // "different first page" leaves that one page bare, and numbers follow from the next. Word
+  // cannot leave more pages bare, not knowing where its pages break (the preview can).
+  const shows = numbered;
+  const bareFirst = numbered && pg.numbers.from > textFirst;
+  const startAt = Math.max(0, numberFor(textFirst));
+  const textHeaders = headers(shows);
+  sections.push({
+    properties: { page: { ...pageProps, ...(shows ? { pageNumbers: { start: startAt, formatType } } : {}) }, ...(bareFirst ? { titlePage: true } : {}) },
+    ...textHeaders,
+    children: [...(pg.titlePage || pg.contents.show ? [] : [titlePara]), ...body],
+  });
+
+  const fonts = (await Promise.all(layoutFonts(layout).map(embeddedFont))).filter((f): f is NonNullable<typeof f> => f != null);
   const doc = new d.Document({
     title,
-    footnotes: Object.fromEntries(piece.notes.map((note, i) => [i + 1, { children: [new d.Paragraph({ children: line(note) })] }])),
-    numbering: {
-      config: [{ reference: 'ordered', levels: [{ level: 0, format: d.LevelFormat.DECIMAL, text: '%1.', alignment: d.AlignmentType.START, style: { paragraph: { indent: { left: 720, hanging: 360 } } } }] }],
+    styles: {
+      default: { document: { run: run('body'), paragraph: paragraph('body') } },
+      paragraphStyles,
     },
-    sections: [{ children: body }],
+    features: { updateFields: pg.contents.show },
+    fonts: fonts as unknown as ConstructorParameters<Docx['Document']>[0]['fonts'],
+    footnotes: Object.fromEntries(piece.notes.map((note, i) => [i + 1, { children: [new d.Paragraph({ style: 'FootnoteText', children: line(note) })] }])),
+    numbering: {
+      config: [{ reference: 'ordered', levels: [{ level: 0, format: d.LevelFormat.DECIMAL, text: '%1.', alignment: d.AlignmentType.START, style: { paragraph: { indent: { left: Math.max(360, Math.round(layout.styles.list.indent * TWIPS_PER_PT)), hanging: 360 } } } }] }],
+    },
+    sections: sections as unknown as ConstructorParameters<Docx['Document']>[0]['sections'],
   });
   return d.Packer.toBlob(doc);
 }
