@@ -111,6 +111,8 @@ function outline(board: Board, cites: ReadonlyMap<string, string>, detail: numbe
       // Lot 27: the notes written in the text.
       const notes = c.text ? notesIn(parseMarkdown(c.text)).length : 0;
       if (notes) marks.push(notes === 1 ? '1 note' : `${notes} notes`);
+      // Lot 30: what looks inconsistent, for the AI to put right.
+      for (const issue of capsuleIssues(c)) if (issue !== 'not-uploaded') marks.push(`warning: ${ISSUE_MARK[issue]}`);
       let line = `- ${c.id} [${marks.join(' · ')}] ${oneLine(c.title)}`;
       if (detail && c.detail) line += `: ${cut(oneLine(c.detail), detail)}`;
       // The written text (lot 4): its start while the budget allows, else how long it is.
@@ -123,6 +125,69 @@ function outline(board: Board, cites: ReadonlyMap<string, string>, detail: numbe
   }
   if (!lines.length) lines.push('(the board is empty)');
   return lines.join('\n');
+}
+
+/**
+ * What looks inconsistent on a capsule (lot 30): never refused, but said to AI apps after
+ * their changes and marked in the outline they read, so they put it right.
+ */
+export type CapsuleIssue = 'written-empty' | 'no-source' | 'no-picture' | 'no-figure' | 'not-uploaded' | 'chart-no-data' | 'locator-alone';
+
+const SHOWN = /^(file:|https:\/\/)/;
+
+export function capsuleIssues(c: Capsule): CapsuleIssue[] {
+  const out: CapsuleIssue[] = [];
+  const figure = SHOWN.test(c.image) || Boolean(c.chart && c.sourceId);
+  if (c.status === 'written' && !c.text?.trim() && !figure) out.push('written-empty');
+  if ((c.type === 'quote' || c.type === 'study' || c.type === 'external') && !c.sourceId && !c.source.trim() && !c.link.trim()) out.push('no-source');
+  if (c.type === 'picture' && !c.image) out.push('no-picture');
+  if (c.type === 'figure' && !c.chart && !c.image) out.push('no-figure');
+  if (c.image && !SHOWN.test(c.image)) out.push('not-uploaded');
+  if (c.chart && !c.sourceId) out.push('chart-no-data');
+  if (c.locator && !c.sourceId && !c.source.trim()) out.push('locator-alone');
+  return out;
+}
+
+/** An issue in a few words, for the outline. */
+const ISSUE_MARK: Record<CapsuleIssue, string> = {
+  'written-empty': 'marked written, no text', 'no-source': 'no source', 'no-picture': 'no picture yet', 'no-figure': 'no chart or picture yet',
+  'not-uploaded': 'picture not uploaded', 'chart-no-data': 'chart without its table', 'locator-alone': 'a page with no source',
+};
+
+/** An issue with what puts it right, for an AI app that just made the change. */
+const ISSUE_TEXT: Record<CapsuleIssue, string> = {
+  'written-empty': 'is marked written but has no text: give it its text, or another status',
+  'no-source': 'cites no source: find it with search_library or add it with add_source, then set sourceId',
+  'no-picture': 'has no picture yet: add_image puts one on',
+  'no-figure': 'has no chart or picture yet: make_chart or add_image',
+  'not-uploaded': 'names a picture that was never uploaded: add_image puts it on',
+  'chart-no-data': 'has a chart but cites no table: make_chart draws it from one',
+  'locator-alone': 'gives a page or place but no source',
+};
+
+/**
+ * What the changes leave inconsistent on the capsules they touched (lot 30), in words for
+ * the AI app that made them, with the capsule's title and id. A capsule left in the inbox
+ * is said too: the inbox is not part of the piece.
+ */
+export function changeWarnings(board: Board, ops: readonly Op[]): string[] {
+  const touched = new Set<string>();
+  const placed = new Set<string>();
+  for (const op of ops) {
+    if (op.op === 'addCapsule') { touched.add(op.capsule.id); placed.add(op.capsule.id); }
+    else if (op.op === 'updateCapsule' || op.op === 'restoreCapsule') touched.add(op.id);
+    else if (op.op === 'moveCapsule') { touched.add(op.id); placed.add(op.id); }
+  }
+  const out: string[] = [];
+  const others = board.topics.some((t) => t.id !== INBOX);
+  for (const id of touched) {
+    const c = board.capsules.find((x) => x.id === id);
+    if (!c) continue;
+    const issues = capsuleIssues(c).map((i) => ISSUE_TEXT[i]);
+    if (others && placed.has(id) && c.topic === INBOX) issues.push('is in the inbox, which is not part of the piece: move it to a topic');
+    for (const issue of issues) out.push(`${quoted(c.title)} (${c.id}) ${issue}.`);
+  }
+  return out;
 }
 
 const quoted = (s: string) => `“${cut(oneLine(s), 70)}”`;

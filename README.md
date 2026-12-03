@@ -61,8 +61,12 @@ version or run your own.
   each app. The app signs in to your account, asks your consent, and can then read your
   boards, search your library, add sources, create and rename projects, change boards, put
   a picture on a capsule, add a table of data and draw a chart from it (from a file you
-  give it in the conversation, or a link), and set the layout, credited by name. Settings
-  lists the connected apps and disconnects them. Needs the server on HTTPS.
+  give it in the conversation, or a link), and set the layout, credited by name. Each
+  answer links back to the project or capsule in paperclip, and says what a change leaves
+  to put right (a capsule marked written with no text, a quote with no source...). The
+  board shows the app while it works, and the project's activity undoes what it changed,
+  keeping what you changed since. Settings lists the connected apps and disconnects them.
+  Needs the server on HTTPS.
 - **AI inside paperclip, on your own key** (optional): connect Claude, ChatGPT (an OpenAI
   key), OpenRouter, or the server's Ollama in Settings. **Ask your AI** on a board opens a
   chat that reads the board and your library; the changes it suggests (new capsules,

@@ -7,6 +7,7 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ApiError } from '../src/common/api-error';
 import { PublicFetch, type FetchedFile } from '../src/common/fetch/public-fetch';
+import { LiveEventsService } from '../src/live-events/live-events.service';
 import { APP, setup } from './harness';
 
 const REDIRECT = 'https://ai.example/api/mcp/auth_callback';
@@ -165,7 +166,7 @@ describe('MCP connector', () => {
     expect(tools.find((x) => x.name === 'make_chart')?.description).toContain('"kind": "line"');
 
     const pid = /id (\S+)\./.exec(await ok('create_project', { title: 'Chess' }))![1];
-    expect(await ok('rename_project', { projectId: pid, title: '  The gender gap in chess ' })).toBe('Renamed to “The gender gap in chess”.');
+    expect(await ok('rename_project', { projectId: pid, title: '  The gender gap in chess ' })).toBe(`Renamed to “The gender gap in chess”. See it in paperclip: ${APP}/p/${pid}`);
     expect((await t.call('GET', '/api/projects', { cookie: ann })).json.projects.find((p: any) => p.id === pid).title).toBe('The gender gap in chess');
     await ok('change_board', { projectId: pid, changes: [{ op: 'addCapsule', capsule: { id: 'c-share', title: 'Share of women', type: 'figure' } }] });
 
@@ -226,7 +227,10 @@ describe('MCP connector', () => {
     expect(charted.history.at(-1).by.name).toBe('Test AI');
     // The app can check its work: the outline marks the picture and the chart, a full read gives both.
     expect(await ok('read_board', { projectId: pid })).toContain('- c-share [Own graph or table · Not started · line chart of Women, Men · picture] Share of women');
-    const full = JSON.parse(await ok('read_board', { projectId: pid, capsuleIds: ['c-share'] }))[0];
+    // The capsules are the first block, JSON; the link to them the second (lot 30).
+    const inFull = (await mcp.callTool({ name: 'read_board', arguments: { projectId: pid, capsuleIds: ['c-share'] } })) as { content: { text: string }[] };
+    expect(inFull.content[1].text).toBe(`See it in paperclip: ${APP}/p/${pid}?capsule=c-share`);
+    const full = JSON.parse(inFull.content[0].text)[0];
     expect(full.picture).toBe(`uploaded (${charted.image})`);
     expect(full.chart).toMatchObject({ kind: 'line', x: 'Year', y: ['Women', 'Men'], title: 'Share of players by sex' });
     // Steps run before the check: a table sorted then cut is drawn.
@@ -253,6 +257,39 @@ describe('MCP connector', () => {
     expect(await refused('read_dataset', { sourceId: bobs })).toMatch(/not in your library/);
     const book = /id (\S+)\./.exec(await ok('add_source', { title: 'Birth of the Chess Queen', authors: ['Yalom, Marilyn'], year: 2004 }))![1];
     expect(await refused('read_dataset', { sourceId: book })).toMatch(/holds no table/);
+  });
+
+  it('says where to see a change and what it leaves to put right, shows the app on the board, and the person undoes it (lot 30)', async () => {
+    const pid = /id (\S+)\./.exec(text(await mcp.callTool({ name: 'create_project', arguments: { title: 'Trust', template: 'article' } })))![1];
+    const added = text(await mcp.callTool({ name: 'change_board', arguments: { projectId: pid, changes: [
+      { op: 'addCapsule', capsule: { id: 'c-done', title: 'Done already?', topic: 'hook', status: 'written' } },
+      { op: 'addCapsule', capsule: { id: 'c-keep', title: 'The app’s title', topic: 'context', detail: 'From the app.' } },
+      { op: 'updateTopic', id: 'hook', patch: { blurb: 'Rewritten by the app.' } },
+    ] } }));
+    expect(added).toContain('To put right (nothing was refused for it; tell the person if you leave it):\n- “Done already?” (c-done) is marked written but has no text');
+    expect(added).toContain(`See it in paperclip: ${APP}/p/${pid}`);
+    expect(t.get(LiveEventsService).people(pid)).toEqual([{ id: `app:${clientId}`, name: 'Test AI', capsuleId: null, view: 'board', app: true }]);
+    expect(text(await mcp.callTool({ name: 'read_board', arguments: { projectId: pid } }))).toContain('warning: marked written, no text');
+    expect(text(await mcp.callTool({ name: 'read_board', arguments: { projectId: pid, capsuleIds: ['c-keep'] } }))).toContain(`${APP}/p/${pid}?capsule=c-keep`);
+
+    // Ann changes what the app wrote on one capsule: that stays when she undoes the app's call.
+    const start = (await t.call('GET', `/api/projects/${pid}`, { cookie: ann })).json.version;
+    expect((await t.call('POST', `/api/projects/${pid}/ops`, { cookie: ann, body: { since: start, ops: [{ id: 'ann-1', op: { op: 'updateCapsule', id: 'c-keep', patch: { title: 'Ann’s title' } } }] } })).status).toBe(200);
+    const items = (await t.call('GET', `/api/projects/${pid}/activity`, { cookie: ann })).json.items;
+    const line = items.find((it: any) => it.who.ai && it.undo.length);
+    expect(line.undo).toHaveLength(1);
+    expect(items.find((it: any) => !it.who.ai).undo).toEqual([]);
+
+    expect((await t.call('POST', `/api/projects/${pid}/app-runs/undo`, { cookie: bob, body: { runs: line.undo } })).status).toBe(404);
+    const undone = await t.call('POST', `/api/projects/${pid}/app-runs/undo`, { cookie: ann, body: { runs: line.undo } });
+    expect(undone.json).toEqual({ undone: 2, kept: 1 });
+    const board = (await t.call('GET', `/api/projects/${pid}`, { cookie: ann })).json.board;
+    expect(board.capsules.some((c: any) => c.id === 'c-done')).toBe(false);
+    expect(board.capsules.find((c: any) => c.id === 'c-keep').title).toBe('Ann’s title');
+    expect(board.topics.find((x: any) => x.id === 'hook').blurb).toBe('The opening: a scene, a quote, a number.');
+    // Once only; and the line no longer offers it.
+    expect((await t.call('POST', `/api/projects/${pid}/app-runs/undo`, { cookie: ann, body: { runs: line.undo } })).json.code).toBe('NOT_FOUND');
+    expect((await t.call('GET', `/api/projects/${pid}/activity`, { cookie: ann })).json.items.every((it: any) => !it.undo.length)).toBe(true);
   });
 
   it('lists the app in settings, and cuts it off at once when disconnected', async () => {

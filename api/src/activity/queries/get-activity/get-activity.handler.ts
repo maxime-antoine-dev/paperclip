@@ -12,8 +12,8 @@ const GAP_MS = 15 * 60 * 1000;
 /** Lines answered. */
 const ITEMS = 150;
 
-type OpRow = { op: string; actor: string; at: string };
-type Group = { who: Actor; first: string; last: string; added: Set<string>; edited: Set<string>; removed: Set<string>; moved: Set<string>; other: number; order: string[] };
+type OpRow = { op: string; op_id: string; actor: string; at: string };
+type Group = { who: Actor; first: string; last: string; added: Set<string>; edited: Set<string>; removed: Set<string>; moved: Set<string>; other: number; order: string[]; runs: Set<string> };
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -36,7 +36,7 @@ export class GetActivityHandler implements IQueryHandler<GetActivityQuery, { ite
     const titleOf = (id: string) => titles.get(id) || 'Untitled';
 
     const ops = await this.dataSource.query<OpRow[]>(
-      'select op, actor, at from op_log where project_id = ? order by version desc limit ?',
+      'select op, op_id, actor, at from op_log where project_id = ? order by version desc limit ?',
       [project.id, OPS],
     );
     const groups: Group[] = [];
@@ -46,10 +46,12 @@ export class GetActivityHandler implements IQueryHandler<GetActivityQuery, { ite
       let g = groups[groups.length - 1];
       // Newest first: a change joins the group if it is the same person, close enough before it.
       if (!g || g.who.id !== who.id || g.who.kind !== who.kind || Date.parse(g.first) - Date.parse(row.at) > GAP_MS) {
-        g = { who, first: row.at, last: row.at, added: new Set(), edited: new Set(), removed: new Set(), moved: new Set(), other: 0, order: [] };
+        g = { who, first: row.at, last: row.at, added: new Set(), edited: new Set(), removed: new Set(), moved: new Set(), other: 0, order: [], runs: new Set() };
         groups.push(g);
       }
       g.first = row.at;
+      // Lot 30: an AI app's changes are logged as `mcp_<call>:<n>`, one call a run to undo.
+      if (who.kind === 'ai' && row.op_id.startsWith('mcp_')) g.runs.add(row.op_id.split(':')[0]);
       const id = op.op === 'addCapsule' ? op.capsule?.id : op.id;
       if (op.op === 'addCapsule' && id) {
         if (op.capsule?.title && !titles.has(id)) titles.set(id, op.capsule.title);
@@ -59,6 +61,16 @@ export class GetActivityHandler implements IQueryHandler<GetActivityQuery, { ite
       else if (op.op === 'moveCapsule' && id) g.moved.add(id);
       else g.other += 1;
       if (id && op.op.endsWith('Capsule') && !g.order.includes(id)) g.order.push(id);
+    }
+
+    // The runs still there to undo: not undone yet, and not forgotten (npm run purge).
+    const asked = [...new Set(groups.flatMap((g) => [...g.runs]))];
+    const open = new Set<string>();
+    for (let i = 0; i < asked.length; i += 500) {
+      const part = asked.slice(i, i + 500);
+      const rows = await this.dataSource.query<{ id: string }[]>(
+        `select id from app_run where project_id = ? and undone_at is null and id in (${part.map(() => '?').join(', ')})`, [project.id, ...part]);
+      for (const r of rows) open.add(r.id);
     }
 
     const items: ActivityItem[] = groups.map((g) => {
@@ -77,6 +89,7 @@ export class GetActivityHandler implements IQueryHandler<GetActivityQuery, { ite
       return {
         kind: 'board', at: g.last, since: g.first, who: { id: g.who.id, name: g.who.name, ai: g.who.kind === 'ai' },
         text: parts.join(', '), capsules: ids.slice(0, 3).map((id) => ({ id, title: titleOf(id) })), more: Math.max(0, ids.length - 3),
+        undo: [...g.runs].filter((r) => open.has(r)),
       };
     });
 
@@ -89,7 +102,7 @@ export class GetActivityHandler implements IQueryHandler<GetActivityQuery, { ite
       const text = c.body.replace(/\s+/g, ' ');
       items.push({
         kind: 'comment', at: c.created_at, since: c.created_at, who: { id: c.author_id, name: c.name ?? 'Someone', ai: false },
-        text: `commented: “${text.length > 140 ? `${text.slice(0, 139)}…` : text}”`, capsules: [{ id: c.capsule_id, title: titleOf(c.capsule_id) }], more: 0,
+        text: `commented: “${text.length > 140 ? `${text.slice(0, 139)}…` : text}”`, capsules: [{ id: c.capsule_id, title: titleOf(c.capsule_id) }], more: 0, undo: [],
       });
     }
 
@@ -103,7 +116,7 @@ export class GetActivityHandler implements IQueryHandler<GetActivityQuery, { ite
     const creator = members[0] && Date.parse(members[0].created_at) - Date.parse(project.createdAt) < 1000 ? members[0] : null;
     for (const m of members.filter((x) => x !== creator).reverse().slice(0, ITEMS)) {
       const text = m.role === 'owner' ? 'joined, and owns the project now' : `joined as ${m.role}`;
-      items.push({ kind: 'joined', at: m.created_at, since: m.created_at, who: { id: m.user_id, name: m.name, ai: false }, text, capsules: [], more: 0 });
+      items.push({ kind: 'joined', at: m.created_at, since: m.created_at, who: { id: m.user_id, name: m.name, ai: false }, text, capsules: [], more: 0, undo: [] });
     }
 
     const pub = (await this.dataSource.query<{ owner_id: string; name: string | null; audience: string; snapshot: string | null; published_at: string; updated_at: string; unpublished_at: string | null }[]>(
@@ -114,9 +127,9 @@ export class GetActivityHandler implements IQueryHandler<GetActivityQuery, { ite
     if (pub) {
       const who = { id: pub.owner_id, name: pub.name ?? 'Someone', ai: false };
       const forWhom = pub.audience === 'friends' ? 'for friends' : pub.audience === 'public' ? 'publicly' : 'at a link';
-      items.push({ kind: 'published', at: pub.published_at, since: pub.published_at, who, text: `published the piece ${forWhom}`, capsules: [], more: 0 });
-      if (pub.updated_at !== pub.published_at) items.push({ kind: 'published', at: pub.updated_at, since: pub.updated_at, who, text: `published the piece again ${forWhom}`, capsules: [], more: 0 });
-      if (pub.unpublished_at && pub.snapshot === null) items.push({ kind: 'published', at: pub.unpublished_at, since: pub.unpublished_at, who, text: 'unpublished the piece', capsules: [], more: 0 });
+      items.push({ kind: 'published', at: pub.published_at, since: pub.published_at, who, text: `published the piece ${forWhom}`, capsules: [], more: 0, undo: [] });
+      if (pub.updated_at !== pub.published_at) items.push({ kind: 'published', at: pub.updated_at, since: pub.updated_at, who, text: `published the piece again ${forWhom}`, capsules: [], more: 0, undo: [] });
+      if (pub.unpublished_at && pub.snapshot === null) items.push({ kind: 'published', at: pub.unpublished_at, since: pub.unpublished_at, who, text: 'unpublished the piece', capsules: [], more: 0, undo: [] });
     }
 
     // ISO times in UTC sort as text.

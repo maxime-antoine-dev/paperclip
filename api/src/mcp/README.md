@@ -12,6 +12,7 @@ serves `/api/mcp`, its tools, and the list of connected apps.
 | `POST` | `/api/mcp` | an app's bearer token | the tools below ([`mcp.route.ts`](mcp.route.ts), outside Nest, like `/api/auth`) |
 | `GET` | `/api/apps` | signed in | `ListAppsQuery` |
 | `DELETE` | `/api/apps/:clientId` | signed in | `DisconnectAppCommand` |
+| `POST` | `/api/projects/:id/app-runs/undo` | editor | `UndoAppRunsCommand` (lot 30) |
 
 The discovery and OAuth routes are listed in [docs/API.md](../../../docs/API.md#the-mcp-connector-lot-3).
 
@@ -62,12 +63,27 @@ fetches the link with common's `PublicFetch`
   library, or one the project cites when the person can open it. `MakeChartCommand` reads
   it with the chart's settings, runs its steps, checks it with core's `chartProblems`, and
   sets the chart and the citation through `ChangeBoardCommand`.
+- `ChangeBoardCommand` (lot 30) also keeps each call that changed something as an
+  `app_run` (its batch id, the changes in words, and core's `runShot`: what it touched,
+  before and after), outside the transaction of the changes; a row that cannot be written
+  is logged and only loses its undo. And it answers `warnings`: core's `changeWarnings` on
+  the capsules the call touched.
+- `UndoAppRunsCommand` (lot 30): claims the runs (undone, in one guarded `UPDATE`, so two
+  undos at once do not both apply), then, newest first, core's `undoRun` against the board
+  as it is: what each run changed and is still as it left it goes back, the rest is kept and
+  counted. Applied as the person (`undo_<run>:<n>`); if that fails, the runs are released.
+- `ForgetAppRunsCommand` (lot 30): `npm run purge` deletes runs older than
+  `PURGE_AFTER_DAYS`, which then can no longer be undone.
 - `ListAppsQuery`: the apps a person connected, and the address to give a new one.
 - `DisconnectAppCommand`: removes the app's consent and its tokens, in one transaction.
 
 ## Tables
 
-None of its own. Better Auth's `mcp()`, `jwt()` and `cimd()` plugins add `oauthClient`,
+| Entity | Table | Notes |
+|---|---|---|
+| `AppRunEntity` | `app_run` (lot 30) | One call of an app that changed a board: `id` is its batch id, `lines` the changes in words (JSON), `shot` core's `RunShot` (JSON), `undone_at` and `undone_by` once undone. Cascades from `project` and from the person the app acted as. Indexed by project and time, and by time for the purge. Not counted in the quota: it is undo data, kept 30 days. |
+
+Better Auth's `mcp()`, `jwt()` and `cimd()` plugins add `oauthClient`,
 `oauthConsent`, `oauthAccessToken`, `oauthRefreshToken`, `oauthResource`,
 `oauthClientResource`, `oauthClientAssertion` and `jwks`; `npm run db:migrate` creates them
 whether MCP is on or off. This module reads and deletes rows of `oauthConsent`,
@@ -101,6 +117,21 @@ whether MCP is on or off. This module reads and deletes rows of `oauthConsent`,
   full is refused before the download. A picture's type is read from its bytes, never
   taken from the sender, and a picture the capsule could not take (deleted meanwhile) is
   removed at once.
+- **Where to see it** (lot 30): an answer about a project ends with its address in
+  paperclip (`<APP_URL>/p/<id>`), the capsule's (`?capsule=<id>`) when it is about one;
+  `read_board` gives it as a second block, so capsules read in full stay JSON.
+- **Warnings, never refusals** (lot 30): `change_board`, `add_image`, `make_chart` and
+  `set_layout` say what the changes leave inconsistent on the capsules they touched (core's
+  `changeWarnings`: written with no text, a quote or study citing nothing, a picture or
+  figure with nothing to show, a picture never uploaded, a chart without its table, a page
+  without a source, left in the inbox); `read_board`'s outline marks the same as
+  `warning: …`. The person asked for this rather than refusing "written" with no text: an
+  import does not stop halfway.
+- **The app on the board** (lot 30): every call about a project that works publishes
+  `AppAtWorkEvent`, and its board shows the app for two minutes
+  ([live-events](../live-events/README.md)).
+- **Undo from the activity** (lot 30): what an app changed is put back from the project's
+  activity, except what someone changed again since, for `PURGE_AFTER_DAYS`.
 - **The app asks its person, not paperclip.** `change_board` applies at once, unlike a chat
   proposal: AI apps confirm a tool marked destructive with their person before calling it.
 
@@ -109,6 +140,7 @@ whether MCP is on or off. This module reads and deletes rows of `oauthConsent`,
 - The whole module is lot 3. Not verified against Claude's or ChatGPT's own connectors: the
   tests run the OAuth flow and the MCP client SDK end to end.
 - Left for later: read-only connections (scopes), browser-based MCP clients (CORS).
+- Lot 30 added the links, the warnings, the app on the board and the undo of its calls.
 - Lot 27: the connector's instructions and `change_board`'s guide say how a text writes a
   note (`^[…]`) and headings (`##`, `###`); `read_board`'s outline counts a capsule's notes.
 - Lot 25 added renaming, pictures, tables and charts. Other documents from the conversation

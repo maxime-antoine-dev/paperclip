@@ -7,7 +7,7 @@ const by = { kind: 'user' as const, id: 'u1', name: 'Ann' };
 
 function capsule(id: string, topic: string, order: number, extra: Partial<Capsule> = {}): Capsule {
   return {
-    id, topic, order, title: `Capsule ${id}`, type: 'quote', status: 'new', detail: '', source: '', link: '', ref: '', next: '',
+    id, topic, order, title: `Capsule ${id}`, type: 'quote', status: 'new', detail: '', source: 'Arendt 1958', link: '', ref: '', next: '',
     check: '', optional: false, image: null, aiRequest: null, sourceId: null, locator: '', origin: by, history: [], createdAt: at,
     updatedAt: at, ...extra,
   } as Capsule;

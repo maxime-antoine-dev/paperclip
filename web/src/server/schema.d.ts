@@ -641,6 +641,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/app-runs/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo changes made by AI apps, keeping what was changed again since (editor) */
+        post: operations["AppRunsController_undo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{id}/chat": {
         parameters: {
             query?: never;
@@ -1298,6 +1315,8 @@ export interface components {
             since: string;
             /** @description What they did, as a sentence to show after their name. */
             text: string;
+            /** @description On an AI app's line, its changes that can still be undone (lot 30); empty otherwise. */
+            undo: string[];
             who: components["schemas"]["ActivityWhoDto"];
         };
         ActivityWhoDto: {
@@ -2322,6 +2341,16 @@ export interface components {
             /** @description A member of the project: they become the owner, and you an editor. */
             userId: string;
         };
+        UndoAppRunsDto: {
+            /** @description The runs to undo (an activity line's `undo`), at most 50. */
+            runs: string[];
+        };
+        UndoAppRunsResultDto: {
+            /** @description Changes of the apps kept: someone changed the same thing since, or it is gone. */
+            kept: number;
+            /** @description Changes made to undo them. */
+            undone: number;
+        };
         UpdateConnectionDto: {
             /** @description true makes it the default. */
             isDefault?: boolean;
@@ -3300,6 +3329,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityDto"];
+                };
+            };
+        };
+    };
+    AppRunsController_undo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UndoAppRunsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UndoAppRunsResultDto"];
                 };
             };
         };

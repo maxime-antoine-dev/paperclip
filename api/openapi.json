@@ -87,6 +87,13 @@
             "description": "What they did, as a sentence to show after their name.",
             "type": "string"
           },
+          "undo": {
+            "description": "On an AI app's line, its changes that can still be undone (lot 30); empty otherwise.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "who": {
             "$ref": "#/components/schemas/ActivityWhoDto"
           }
@@ -98,7 +105,8 @@
           "who",
           "text",
           "capsules",
-          "more"
+          "more",
+          "undo"
         ],
         "type": "object"
       },
@@ -3840,6 +3848,38 @@
         ],
         "type": "object"
       },
+      "UndoAppRunsDto": {
+        "properties": {
+          "runs": {
+            "description": "The runs to undo (an activity line's `undo`), at most 50.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "runs"
+        ],
+        "type": "object"
+      },
+      "UndoAppRunsResultDto": {
+        "properties": {
+          "kept": {
+            "description": "Changes of the apps kept: someone changed the same thing since, or it is gone.",
+            "type": "number"
+          },
+          "undone": {
+            "description": "Changes made to undo them.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "undone",
+          "kept"
+        ],
+        "type": "object"
+      },
       "UpdateConnectionDto": {
         "properties": {
           "isDefault": {
@@ -5314,6 +5354,47 @@
         "summary": "Recent activity, newest first: board changes grouped by person and time, comments, members joining, publishing (viewer)",
         "tags": [
           "Activity"
+        ]
+      }
+    },
+    "/api/projects/{id}/app-runs/undo": {
+      "post": {
+        "operationId": "AppRunsController_undo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UndoAppRunsDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UndoAppRunsResultDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Undo changes made by AI apps, keeping what was changed again since (editor)",
+        "tags": [
+          "AI apps"
         ]
       }
     },

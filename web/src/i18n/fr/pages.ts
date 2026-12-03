@@ -463,4 +463,7 @@ export const pages: Readonly<Record<string, string>> = {
   // pages/LandingPage.tsx (lot 29)
   'Work on it from ChatGPT or Claude: they read your boards and sources, add material, pictures and charts, and write and lay out the piece with you.': 'Travaillez-y depuis ChatGPT ou Claude : ils lisent vos tableaux et vos sources, ajoutent de la matière, des images et des graphiques, et rédigent et mettent en page le texte avec vous.',
   'Write the piece beside the board, laid out as you like, and export it to Word, PDF or Markdown.': 'Rédigez le texte à côté du tableau, mis en page comme vous le voulez, et exportez-le en Word, PDF ou Markdown.',
+
+  // pages/ProjectPage.tsx (lot 30)
+  '{name}: at work on this project (AI app)': '{name} : au travail sur ce projet (application d’IA)',
 };

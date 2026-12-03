@@ -35,6 +35,11 @@ and leaves when it closes; board `SetPresence` (`PUT /api/projects/:id/presence`
 link visitors receive it but are never in it. Nothing is stored: a restart forgets
 everyone, and the streams reconnecting rebuild it.
 
+Lot 30: an AI app that read or changed the project is in it too, after the people, as
+`{ id: "app:<client id>", name, app: true }`, for `APP_PRESENCE_MS` (two minutes) after its
+last call that worked. mcp's `AppAtWorkEvent` brings it (`appAt`); a timer takes it out and
+sends `presence` again.
+
 ## Rules
 
 - A live event carries no board content: a type, plus the version number for `version`.

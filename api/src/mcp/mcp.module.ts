@@ -3,12 +3,15 @@ import { AiModule } from '../ai/ai.module';
 import { PublicFetch } from '../common/fetch/public-fetch';
 import { ProjectsModule } from '../projects/projects.module';
 import { SourcesModule } from '../sources/sources.module';
+import { AppRunsController } from './app-runs.controller';
 import { AppsController } from './apps.controller';
 import { AddDatasetHandler } from './commands/add-dataset/add-dataset.handler';
 import { AddImageHandler } from './commands/add-image/add-image.handler';
 import { ChangeBoardHandler } from './commands/change-board/change-board.handler';
 import { DisconnectAppHandler } from './commands/disconnect-app/disconnect-app.handler';
+import { ForgetAppRunsHandler } from './commands/forget-app-runs/forget-app-runs.handler';
 import { MakeChartHandler } from './commands/make-chart/make-chart.handler';
+import { UndoAppRunsHandler } from './commands/undo-app-runs/undo-app-runs.handler';
 import { DatasetReader } from './dataset-reader.service';
 import { McpServerService } from './mcp-server.service';
 import { GetAppUserHandler } from './queries/get-app-user/get-app-user.handler';
@@ -21,10 +24,10 @@ import { SearchLibraryHandler } from './queries/search-library/search-library.ha
 /** AI apps connected over MCP (lot 3): the tools they get, and the apps you connected. */
 @Module({
   imports: [ProjectsModule, AiModule, SourcesModule],
-  controllers: [AppsController],
+  controllers: [AppsController, AppRunsController],
   providers: [
     McpServerService, PublicFetch, DatasetReader,
-    AddDatasetHandler, AddImageHandler, ChangeBoardHandler, DisconnectAppHandler, MakeChartHandler,
+    AddDatasetHandler, AddImageHandler, ChangeBoardHandler, DisconnectAppHandler, ForgetAppRunsHandler, MakeChartHandler, UndoAppRunsHandler,
     GetAppUserHandler, ListAppsHandler, ReadBoardHandler, ReadDatasetHandler, ReadLayoutHandler, SearchLibraryHandler,
   ],
   exports: [McpServerService],

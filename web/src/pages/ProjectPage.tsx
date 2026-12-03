@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import {
-  CalendarDays, ChevronDown, Cloud, CloudOff, Columns3, Download, FilePlus, FolderInput, History, LayoutGrid, List, ListFilter, LogOut, MessageSquareQuote,
+  Bot, CalendarDays, ChevronDown, Cloud, CloudOff, Columns3, Download, FilePlus, FolderInput, History, LayoutGrid, List, ListFilter, LogOut, MessageSquareQuote,
   PenLine, Pencil, Plus, Redo2, Search, Share2, Sparkles, Table2, Trash2, TriangleAlert, Undo2,
 } from 'lucide-react';
 import { AppHeader } from '../components/AppHeader.tsx';
@@ -377,6 +377,8 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
               <span className="avatars presence" role="img" aria-label={t('Also here: {names}', { names: others.map((p) => p.name).join(', ') })}>
                 {others.slice(0, 5).map((p) => {
                   const open = p.capsuleId ? board.capsules.find((c) => c.id === p.capsuleId)?.title : null;
+                  // Lot 30: an AI app that read or changed the project in the last two minutes.
+                  if (p.app) return <span key={p.id} className="activity__ai" title={t('{name}: at work on this project (AI app)', { name: p.name })}><Bot size={15} /></span>;
                   const doing = open ? t('{name}: has “{title}” open', { name: p.name, title: open })
                     : p.view === 'write' ? t('{name}: writing', { name: p.name }) : t('{name}: on the board', { name: p.name });
                   return <span key={p.id} title={doing}><Avatar name={p.name} size={26} /></span>;
@@ -522,7 +524,7 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
         sources={sources} library={library.data ?? []} signedIn={Boolean(me)} meId={me?.id ?? null} owner={project.role === 'owner'} />
       </div>
       </div>
-      <ActivityDialog open={dialog === 'activity'} onClose={() => setDialog(null)} projectId={projectId} share={share}
+      <ActivityDialog open={dialog === 'activity'} onClose={() => setDialog(null)} projectId={projectId} share={share} canEdit={canEdit && !share}
         onOpenCapsule={(id) => setPanel({ mode: 'view', id })} exists={(id) => board.capsules.some((c) => c.id === id)} />
       {canBring && !share && (
         <ImportDialog open={dialog === 'import'} onClose={() => setDialog(null)} board={board}

@@ -1,5 +1,5 @@
-import { Injectable, Logger, type OnApplicationShutdown } from '@nestjs/common';
-import { CommandBus, QueryBus } from '@nestjs/cqrs';
+import { Inject, Injectable, Logger, type OnApplicationShutdown } from '@nestjs/common';
+import { CommandBus, EventBus, QueryBus } from '@nestjs/cqrs';
 import { createMcpHandler, McpServer, type CallToolResult, type McpHttpHandler, type McpRequestContext } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { LAYOUT_GUIDE } from '@paperclip/core/layout';
@@ -7,6 +7,7 @@ import { PRESETS } from '@paperclip/core/writing';
 import { SOURCE_KINDS, type Source } from '@paperclip/core/sources';
 import { CHART_FORMAT, OPS_GUIDE } from '../ai/prompts';
 import { ApiError } from '../common/api-error';
+import { CONFIG, type Config } from '../config/config';
 import { CreateProjectCommand } from '../projects/commands/create-project/create-project.command';
 import type { ProjectCreatedDto, ProjectListDto } from '../projects/dto/project.dto';
 import { RenameProjectCommand } from '../projects/commands/rename-project/rename-project.command';
@@ -18,6 +19,7 @@ import { AddImageCommand } from './commands/add-image/add-image.command';
 import { ChangeBoardCommand } from './commands/change-board/change-board.command';
 import type { ChangeBoardResult } from './commands/change-board/change-board.handler';
 import { MakeChartCommand } from './commands/make-chart/make-chart.command';
+import { AppAtWorkEvent } from './events/app-at-work.event';
 import type { FileRef } from './file-ref';
 import { ReadDatasetQuery } from './queries/read-dataset/read-dataset.query';
 import { ReadLayoutQuery } from './queries/read-layout/read-layout.query';
@@ -36,11 +38,19 @@ A picture for a capsule goes in with add_image, a table (CSV, TSV or JSON) into 
 const text = (t: string): CallToolResult => ({ content: [{ type: 'text', text: t }] });
 const failure = (t: string): CallToolResult => ({ content: [{ type: 'text', text: t }], isError: true });
 
-/** What a checked change of the board did, as change_board answers it. */
-const changed = (r: ChangeBoardResult): CallToolResult => {
+const list = (lines: readonly string[]) => lines.map((l) => `- ${l}`).join('\n');
+
+/**
+ * What a checked change of the board did, as change_board answers it: what changed, what
+ * was refused, what the changes leave to put right (lot 30), and where to see it.
+ */
+const changed = (r: ChangeBoardResult, link: string): CallToolResult => {
   if (!r.applied.length) return failure(`Nothing was changed:\n${r.problems.join('\n')}`);
-  const done = `Changed:\n${r.applied.map((l) => `- ${l}`).join('\n')}`;
-  return text(r.problems.length ? `${done}\nNot changed:\n${r.problems.map((l) => `- ${l}`).join('\n')}` : done);
+  const parts = [`Changed:\n${list(r.applied)}`];
+  if (r.problems.length) parts.push(`Not changed:\n${list(r.problems)}`);
+  if (r.warnings.length) parts.push(`To put right (nothing was refused for it; tell the person if you leave it):\n${list(r.warnings)}`);
+  parts.push(`See it in paperclip: ${link}`);
+  return text(parts.join('\n'));
 };
 
 /**
@@ -76,6 +86,8 @@ export class McpServerService implements OnApplicationShutdown {
   constructor(
     private readonly commands: CommandBus,
     private readonly queries: QueryBus,
+    private readonly events: EventBus,
+    @Inject(CONFIG) private readonly config: Config,
   ) {
     // 'stateless' also serves clients on the 2025 protocol, which most apps still speak.
     this.handler = createMcpHandler((ctx) => this.server(ctx), {
@@ -94,16 +106,25 @@ export class McpServerService implements OnApplicationShutdown {
     if (!who) return server;
     const { user, app } = who;
 
-    /** Runs a tool, turning the errors a person would see into a tool error the AI can read. */
-    const run = async (work: () => Promise<CallToolResult>): Promise<CallToolResult> => {
+    /**
+     * Runs a tool, turning the errors a person would see into a tool error the AI can read.
+     * With a project, an answer that worked shows the app on its board for a while (lot 30).
+     */
+    const run = async (work: () => Promise<CallToolResult>, projectId?: string): Promise<CallToolResult> => {
       try {
-        return await work();
+        const r = await work();
+        if (projectId && !r.isError) this.events.publish(new AppAtWorkEvent(projectId, app.clientId, app.name));
+        return r;
       } catch (e) {
         if (e instanceof ApiError) return failure(e.message);
         this.logger.error(e instanceof Error ? (e.stack ?? e.message) : String(e));
         return failure('Something went wrong on the paperclip server.');
       }
     };
+
+    /** Lot 30: where the person sees a project, or a capsule of it, in paperclip. */
+    const linkTo = (projectId: string, capsuleId?: string) =>
+      `${this.config.appUrl}/p/${encodeURIComponent(projectId)}${capsuleId ? `?capsule=${encodeURIComponent(capsuleId)}` : ''}`;
 
     server.registerTool('list_projects', {
       title: 'List projects',
@@ -123,7 +144,11 @@ export class McpServerService implements OnApplicationShutdown {
         capsuleIds: z.array(z.string()).max(50).optional().describe('Capsules to read in full, at most 50.'),
       }),
       annotations: { readOnlyHint: true, openWorldHint: false },
-    }, ({ projectId, capsuleIds }) => run(async () => text(await this.queries.execute<ReadBoardQuery, string>(new ReadBoardQuery(user, projectId, capsuleIds)))));
+    }, ({ projectId, capsuleIds }) => run(async () => {
+      const board = await this.queries.execute<ReadBoardQuery, string>(new ReadBoardQuery(user, projectId, capsuleIds));
+      // The link apart: capsules read in full are JSON, which stays JSON.
+      return { content: [{ type: 'text', text: board }, { type: 'text', text: `See it in paperclip: ${linkTo(projectId, capsuleIds?.length === 1 ? capsuleIds[0] : undefined)}` }] };
+    }, projectId));
 
     server.registerTool('search_library', {
       title: 'Search the library',
@@ -142,8 +167,8 @@ export class McpServerService implements OnApplicationShutdown {
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
     }, ({ projectId, changes }) => run(async () => {
       const r = await this.commands.execute<ChangeBoardCommand, ChangeBoardResult>(new ChangeBoardCommand(user, app, projectId, changes));
-      return changed(r);
-    }));
+      return changed(r, linkTo(projectId));
+    }, projectId));
 
     server.registerTool('add_source', {
       title: 'Add a source',
@@ -179,7 +204,7 @@ export class McpServerService implements OnApplicationShutdown {
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     }, ({ title, template }) => run(async () => {
       const r = await this.commands.execute<CreateProjectCommand, ProjectCreatedDto>(new CreateProjectCommand(user, title, template ?? 'blank'));
-      return text(`Created “${r.project.title}”, id ${r.project.id}.`);
+      return text(`Created “${r.project.title}”, id ${r.project.id}. See it in paperclip: ${linkTo(r.project.id)}`);
     }));
 
     // Lot 25: renaming, pictures, tables and charts.
@@ -193,8 +218,8 @@ export class McpServerService implements OnApplicationShutdown {
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     }, ({ projectId, title }) => run(async () => {
       await this.commands.execute(new RenameProjectCommand(projectId, { user, shareToken: null }, title));
-      return text(`Renamed to “${title.trim()}”.`);
-    }));
+      return text(`Renamed to “${title.trim()}”. See it in paperclip: ${linkTo(projectId)}`);
+    }, projectId));
 
     server.registerTool('add_image', {
       title: 'Put a picture on a capsule',
@@ -210,8 +235,8 @@ export class McpServerService implements OnApplicationShutdown {
     }, ({ projectId, capsuleId, file, fileUrl }) => run(async () => {
       const ref = fileRefOf(file, fileUrl);
       if (!ref) return failure('Give the image: file, from the conversation, or fileUrl, an https link.');
-      return changed(await this.commands.execute<AddImageCommand, ChangeBoardResult>(new AddImageCommand(user, app, projectId, capsuleId, ref)));
-    }));
+      return changed(await this.commands.execute<AddImageCommand, ChangeBoardResult>(new AddImageCommand(user, app, projectId, capsuleId, ref)), linkTo(projectId, capsuleId));
+    }, projectId));
 
     server.registerTool('add_dataset', {
       title: 'Add a table to the library',
@@ -254,7 +279,7 @@ export class McpServerService implements OnApplicationShutdown {
       description: `Reads how a project's piece looks: the style of each type of text and the page, as they apply now (the preset's sheet with the project's changes), with the text types and the fonts there are.\n${LAYOUT_GUIDE}`,
       inputSchema: z.object({ projectId: z.string().describe('The project id, from list_projects.') }),
       annotations: { readOnlyHint: true, openWorldHint: false },
-    }, ({ projectId }) => run(async () => text(await this.queries.execute<ReadLayoutQuery, string>(new ReadLayoutQuery(user, projectId)))));
+    }, ({ projectId }) => run(async () => text(await this.queries.execute<ReadLayoutQuery, string>(new ReadLayoutQuery(user, projectId))), projectId));
 
     server.registerTool('set_layout', {
       title: 'Change the layout',
@@ -265,7 +290,7 @@ export class McpServerService implements OnApplicationShutdown {
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     }, ({ projectId, layout }) => run(async () =>
-      changed(await this.commands.execute<ChangeBoardCommand, ChangeBoardResult>(new ChangeBoardCommand(user, app, projectId, [{ op: 'updateWriting', patch: { layout } }])))));
+      changed(await this.commands.execute<ChangeBoardCommand, ChangeBoardResult>(new ChangeBoardCommand(user, app, projectId, [{ op: 'updateWriting', patch: { layout } }])), linkTo(projectId)), projectId));
 
     server.registerTool('make_chart', {
       title: 'Draw a chart',
@@ -278,7 +303,7 @@ export class McpServerService implements OnApplicationShutdown {
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     }, ({ projectId, capsuleId, sourceId, chart }) => run(async () =>
-      changed(await this.commands.execute<MakeChartCommand, ChangeBoardResult>(new MakeChartCommand(user, app, projectId, capsuleId, sourceId, chart)))));
+      changed(await this.commands.execute<MakeChartCommand, ChangeBoardResult>(new MakeChartCommand(user, app, projectId, capsuleId, sourceId, chart)), linkTo(projectId, capsuleId)), projectId));
 
     return server;
   }

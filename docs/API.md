@@ -249,3 +249,10 @@ Better Auth is the OAuth server:
 Each MCP request is checked for the token (signature, issuer, audience, expiry) and for the
 person still having the app connected: `DELETE /api/apps/:clientId` cuts an app off at once,
 and removes its refresh tokens. The tools are described in `api/src/mcp/README.md`.
+
+Lot 30: what each call of an app changed on a board can be undone from the project's
+activity: `GET /api/projects/:id/activity` gives, on an app's line, `undo` (the calls it can
+still undo), and `POST /api/projects/:id/app-runs/undo` (editor) with `{ "runs": [...] }`
+(1 to 50) puts back what they changed and is still as they left it, answering
+`{ "undone", "kept" }`. Calls undone already, or forgotten by `npm run purge` after
+`PURGE_AFTER_DAYS`, answer `NOT_FOUND`.

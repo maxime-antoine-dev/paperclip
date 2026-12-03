@@ -112,6 +112,9 @@ The mutation calls `run` later, so read what you need from the event (`e.target.
   **Reject**, `done` or `error` ends it. Stopping aborts the request, which stops the AI.
   The board's own sync brings applied changes in. The chat hides while a capsule or the
   trash is open, and comes back after.
+- **Undoing an app's changes** (lot 30): the Activity dialog offers editors **Undo these
+  changes** on an AI app's line that has `undo`; `undoAppRuns` posts them and says how many
+  changes were kept because they were changed again since.
 - **Settings**: `ConnectedAppsCard` (`#apps`) first, the main way since lot 29: the address
   to give an AI app, how to connect ChatGPT and Claude, the connected apps (disconnect),
   and a first thing to ask once one is. `AiConnectionsCard` (`#ai`) after it, marked
@@ -233,7 +236,8 @@ second copy of the text exists.
   view)` sends which capsule and view are open (`PUT /presence`, sent again after each
   reconnection; a failure is ignored). `presence` puts the people in the snapshot, and the
   project page leaves you out of it for the avatars in its header and the initials on
-  cards.
+  cards. Lot 30: an AI app at work on the project comes with `app` set, shown as a bot
+  among the avatars ("at work on this project").
 - Offline, it retries with a backoff from 2 to 60 seconds. A 403 or 404 on sending drops
   the queue and reloads. A 503 `DATABASE_BUSY` (lot 7) keeps the batch and tries again
   the same way: nothing was written. Lot 12: a 429 `WRITE_LIMIT`, a 413 `QUOTA_EXCEEDED`

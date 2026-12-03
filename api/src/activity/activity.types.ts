@@ -15,4 +15,9 @@ export type ActivityItem = {
   capsules: { id: string; title: string }[];
   /** How many more capsules it concerns. */
   more: number;
+  /**
+   * Lot 30: on an AI app's line, the calls it made that can still be undone (their ids for
+   * `POST /api/projects/:id/app-runs/undo`); empty otherwise.
+   */
+  undo: string[];
 };

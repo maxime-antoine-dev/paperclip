@@ -19,6 +19,7 @@ export class ActivityItemDto {
   @ApiProperty({ description: 'What they did, as a sentence to show after their name.' }) text!: string;
   @ApiProperty({ type: [ActivityCapsuleDto], description: 'At most three.' }) capsules!: ActivityCapsuleDto[];
   @ApiProperty({ description: 'How many more capsules it concerns.' }) more!: number;
+  @ApiProperty({ type: [String], description: 'On an AI app\'s line, its changes that can still be undone (lot 30); empty otherwise.' }) undo!: string[];
 }
 
 export class ActivityDto {

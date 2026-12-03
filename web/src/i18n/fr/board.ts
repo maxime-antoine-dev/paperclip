@@ -206,4 +206,12 @@ export const board: Readonly<Record<string, string>> = {
   'More': 'Plus d’actions',
   'Added by': 'Ajoutée par',
   '{name}, {when}': '{name}, {when}',
+
+  // board/ActivityDialog.tsx (lot 30)
+  'Undone. One change was kept: it was changed again since.': 'Annulé. Un changement a été gardé : il a été modifié depuis.',
+  'Undone. {n} changes were kept: they were changed again since.': 'Annulé. {n} changements ont été gardés : ils ont été modifiés depuis.',
+  'Undone.': 'Annulé.',
+  'Puts back what {name} changed here, except what was changed again since.': 'Remet ce que {name} a changé ici, sauf ce qui a été modifié depuis.',
+  'Undoing': 'Annulation',
+  'Undo these changes': 'Annuler ces changements',
 };

@@ -25,5 +25,8 @@ names the person or the AI behind every change), comments, members and the publi
   it too. A member's line gives the role they have now; the creator's own row (written
   with the project) is not a line, whoever owns the project since.
 - Changes made by the AI (an accepted proposal, lot 3) are its own lines, marked as the AI's.
+- **Undo** (lot 30): an AI app's line lists in `undo` the calls in it that can still be
+  undone: its op ids are `mcp_<call>:<n>`, and a call is there while its `app_run` row is
+  (not undone, not forgotten by `npm run purge`). Every other line has `undo: []`.
 - Viewers see the activity, including anonymous visitors through a link: it shows names,
   never addresses.

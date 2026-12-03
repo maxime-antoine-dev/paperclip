@@ -11,7 +11,8 @@ function citeOf(s: Pick<ProjectSource, 'authors' | 'year' | 'title' | 'url'>): s
   return `${who ? `${who}, ` : ''}“${sourceTitle(s).slice(0, 90)}”`;
 }
 
-export type CheckedChanges = { ops: Op[]; lines: string[] };
+/** Lot 30: `after` is the board as the changes leave it, for their warnings and their undo. */
+export type CheckedChanges = { ops: Op[]; lines: string[]; after: Board };
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -130,6 +131,6 @@ export class AiBoardService {
       }
     });
     if (problems.length) return { problems };
-    return { ops, lines: describeOps(board, ops) };
+    return { ops, lines: describeOps(board, ops), after: work };
   }
 }

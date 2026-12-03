@@ -23,7 +23,8 @@ type Cached = { board: Board; version: number; pending: Pending[]; project: Proj
 const entriesOf = (r: Schemas['OpsSinceDto']) => r.entries as LoggedOp[] | undefined;
 
 /** Someone signed in with the board open, and the capsule they have open (lot 5). */
-export type PresencePerson = { id: string; name: string; capsuleId: string | null; view: 'board' | 'write' };
+/** Who has the board open (lot 5); lot 30: an AI app at work on it too, with `app` set. */
+export type PresencePerson = { id: string; name: string; capsuleId: string | null; view: 'board' | 'write'; app?: true };
 
 export type SyncSnapshot = {
   phase: 'loading' | 'ready' | 'error' | 'gone';

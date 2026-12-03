@@ -1,5 +1,8 @@
-/** Who has the board open, and which capsule each has open (lot 5). */
-export type PresencePerson = { id: string; name: string; capsuleId: string | null; view: 'board' | 'write' };
+/**
+ * Who has the board open, and which capsule each has open (lot 5). Lot 30: an AI app that
+ * worked on the project in the last two minutes too, with `app` set (its id is `app:<client>`).
+ */
+export type PresencePerson = { id: string; name: string; capsuleId: string | null; view: 'board' | 'write'; app?: true };
 
 /** What an open board hears about its project, over Server-Sent Events. */
 export type ProjectEvent =
