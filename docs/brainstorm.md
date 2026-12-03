@@ -15,7 +15,7 @@ from the product owner, the others from the first brainstorm.
 ## How the lots depend on each other
 
 Build order: 10 in the middle of 2, then the rest of 2, then 3, then 8, then 4, then 9, then 5, then 6,
-then 7, then 11, then 12, then 13, then 25, then 26, 27 and 28 (all done). "Leaves room for"
+then 7, then 11, then 12, then 13, then 25, then 26, 27 and 28 (all done), then 29 to 34. "Leaves room for"
 means the lot must not close the door on a later one. It does not mean building it.
 
 | Lot | Needs | Leaves room for |
@@ -33,6 +33,12 @@ means the lot must not close the door on a later one. It does not mean building 
 | 26 Document styles | 4 (writing settings, exports), 11 (fonts and tokens) | Lot 28: the style sheet the preview paginates. More fonts: one entry each in the list. A style library shared between projects: a sheet is one object to copy. |
 | 27 Footnotes and headings | 4 (the Markdown tree and its outputs) | Lot 28: notes placed at the foot of their page. |
 | 28 Paged preview and PDF | 26 and 27 | A PDF made on the server, should one ever be needed without a browser. |
+| 29 AI where it can be used | 3 (connections), 25 (AI apps as the main way) | Hiding the in-app AI entirely on a server that offers none: one hook decides. |
+| 30 Trust in AI apps | 3 (the connector), 6 (undo), 5 (presence, activity) | Undoing an accepted chat proposal: the same table of what undoes a run. |
+| 31 Requests and comments for AI apps | 3, 5 (comments) | Requests on a section; the in-app AI answering requests too. |
+| 32 The writing brief for AI apps | 4 (prompts, the piece), 6 (search) | MCP prompts for apps that show them (Claude): the briefs are the same text. |
+| 33 Sources' text | 2 (documents), 7 (limits) | OCR for scans; quotes checked against their page. |
+| 34 Figure and paragraph display | 26, 28 | Wrapping text around a figure; a table's own style. |
 | 12 Abuse limits | 7 | A shared limiter with more than one server: the budget and the cached usages are one service each. Paid storage, should it ever come: the quota reads one number per account. Lot 22's per-account fetch limits: `WriteBudget` is the shape of one. |
 
 ## Lot 1: Foundation (done)
@@ -321,6 +327,24 @@ unchanged: Paged.js's CSS goes into constructed style sheets. What was verified 
 
 Left out, with reasons: finer breaks around long figures, a PDF made on the server, and
 Word's own pagination (decided).
+
+### Lots 29 to 34: paperclip for AI apps first (in progress)
+
+Asked on 2026-12-03, once ChatGPT was connected and used through the connector, which is
+to be the main way to use AI with paperclip. Their boundaries are in
+[STATUS.md](../STATUS.md).
+
+- **29, AI where it can be used**: the in-app AI only for people who connected one; AI
+  apps first in Settings.
+- **30, Trust in AI apps**: links back, warnings on inconsistent capsules, undoing an
+  app's changes, the app shown on the board.
+- **31, Requests and comments**: a request written on a capsule, answered by AI apps;
+  comments for AI apps.
+- **32, The writing brief**: the piece's settings, the prompts as briefs, the piece as
+  Markdown, search across projects.
+- **33, Sources' text**: documents read when stored, searched, and read by AI apps.
+- **34, Figure and paragraph display**: figures' size, place, captions and numbering;
+  indents and section breaks.
 
 ### Lot 14: Lighter builds
 

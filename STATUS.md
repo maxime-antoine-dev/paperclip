@@ -18,9 +18,15 @@
 | 14 | Lighter builds: routes loaded on demand, a smaller precache and API image | Proposed |
 | 15 | TypeORM 1 and an `npm audit` pass | Proposed |
 | 25 | AI apps bring files: a picture or a table from the conversation or a link, a chart made from a table, and projects renamed, through the connector | **Done**, deployed on the owner's server (asked after deploying, built before 14) |
-| 26 | Document styles: a style sheet per project (each text type's font, size, weight, italic, underline, colour, spacing; the page, page numbers, header and footer, table of contents), for Write mode, Word, the print view and published pages, set by AI apps too | **Done**, not yet deployed |
-| 27 | Footnotes and headings in the text: numbered notes of one's own, headings 2 and 3, for every output and for AI apps | **Done**, not yet deployed |
-| 28 | A paged preview, and the PDF it prints: real pages, page numbers, notes at the foot of the page, the table of contents with its page numbers | **Done**, not yet deployed |
+| 26 | Document styles: a style sheet per project (each text type's font, size, weight, italic, underline, colour, spacing; the page, page numbers, header and footer, table of contents), for Write mode, Word, the print view and published pages, set by AI apps too | **Done**, deployed on the owner's server |
+| 27 | Footnotes and headings in the text: numbered notes of one's own, headings 2 and 3, for every output and for AI apps | **Done**, deployed on the owner's server |
+| 28 | A paged preview, and the PDF it prints: real pages, page numbers, notes at the foot of the page, the table of contents with its page numbers | **Done**, deployed on the owner's server |
+| 29 | AI where it can be used: the in-app AI shown only to people who connected one, AI apps first in Settings with how to connect ChatGPT and Claude, MCP-first words on the landing page | In progress |
+| 30 | Trust in AI apps: links back to paperclip in every answer, warnings on what a change leaves inconsistent, undoing an app's changes from the activity, an app shown on the board while it works | In progress |
+| 31 | Requests for the AI and comments for AI apps: a request written on a capsule, listed and answered by AI apps; comments read and written by them, credited to the app | In progress |
+| 32 | The writing brief for AI apps: the piece's settings in `read_board`, the writing prompts as briefs, the whole piece as Markdown, search across projects | In progress |
+| 33 | Sources' text: the text of PDF, Word, OpenDocument, EPUB and text documents read when stored, searched in the library, and read by AI apps page by page | In progress |
+| 34 | Figure and paragraph display: figures' width, alignment, caption above or below, numbering and border; a first-line indent; sections from a new page; per-figure width, alignment and a page break, for every output and AI apps | In progress |
 
 Lots 1 to 13 are done, and paperclip runs on the owner's server (below), with sign-ups
 closed until its operator, terms and email are set. Lots 14 and 15 do not block opening
@@ -28,6 +34,126 @@ it, and lots 16 to 24 come after it (all in [docs/brainstorm.md](docs/brainstorm
 [docs/brainstorm.md](docs/brainstorm.md#decided).
 
 The scope of each proposed lot is in [docs/brainstorm.md](docs/brainstorm.md).
+
+## Lot 34: the boundary
+
+Asked by the owner on 2026-12-03, after lots 29 to 33 were planned: "additional display
+options handling graphs, images, paragraph and so on, available for mcp". In:
+
+- **Figures in the layout** (a third part beside styles and page): their width (a share of
+  the text width), alignment, the caption above or below, numbered captions ("Figure 1."
+  in the piece's language, or a label of one's own) and a thin border around pictures.
+- **Paragraphs**: a first-line indent in every text style; each section from a new page.
+- **One figure's own display**, on its capsule: its width, its alignment, and a page break
+  before it. An `updateCapsule` field, so it is in the history, undone and live.
+- Write mode, the paged preview and its PDF, Word and published pages show them; the
+  Layout panel and the block's menu set them; AI apps set them (`set_layout`'s guide and
+  `change_board`'s).
+
+## Follow-ups (out of lot 34)
+
+## Lot 33: the boundary
+
+In:
+
+- **The text of a source's document** read when it is stored or replaced: PDF (unpdf, MIT,
+  page by page), Word (.docx), OpenDocument text, EPUB (chapter by chapter), plain text and
+  Markdown. Kept in a table of its own beside the source, with a full-text index (SQLite
+  FTS5); removed with the document. Read outside any transaction, one at a time, in the
+  background; documents stored before lot 33 are read by a command (`sources:text`) or when
+  an app asks for one.
+- **The library's search** finds words inside documents, with the page and the passage.
+- **The source's panel** says whether its text could be read (and why not: a scan, a
+  format not read).
+- **AI apps**: `read_source` gives a source's fields and its text by pages, or the
+  passages where some words are; `search_library` finds words in documents too. The same
+  access as the document itself: your sources, and those a project you are in cites.
+
+## Follow-ups (out of lot 33)
+
+- **Scans** (a PDF of pictures): OCR is a lot of its own; the panel says the text could not
+  be read.
+- **Old Word (.doc), RTF, spreadsheets and audio**: not read; each needs its own reader.
+
+## Lot 32: the boundary
+
+In:
+
+- **`read_board` names the piece's settings**: its preset, language, citation style, style
+  notes, the length aimed at and the words written.
+- **The writing prompts as briefs**: `list_prompts` gives the built-in prompts, yours and
+  those shared with the project; `writing_brief` fills one for a block or a section (the
+  same variables as in Write mode) and says how to give the answer back (`change_board`).
+  Your own prompts work from ChatGPT or Claude without a key here.
+- **`read_piece`**: the piece as Markdown, as the Markdown export writes it (sections in
+  order, numbered notes, references), figures named in words, by section when it is long.
+  The export and the tool share core's writer.
+- **`search_boards`**: the search across projects (lot 6's), for AI apps.
+
+## Follow-ups (out of lot 32)
+
+## Lot 31: the boundary
+
+In:
+
+- **A request on a capsule**: what you ask the AI ("find a source for this", "write it
+  up"), up to 1,000 characters, set with the existing "waiting for AI" mark. An
+  `updateCapsule` field (`ask`), so it is in the history, undone and live. Set and withdrawn
+  in the capsule's panel, which shows the answer once there is one.
+- **AI apps answer them**: `list_requests` gives the requests waiting in the projects you
+  can edit; `read_board` marks them; `finish_request` marks one done and leaves the app's
+  answer as a comment on the capsule.
+- **Comments for AI apps**: `read_comments` and `add_comment`, a comment credited to the
+  app ("via ChatGPT"), shown so in the app.
+
+## Follow-ups (out of lot 31)
+
+## Lot 30: the boundary
+
+In:
+
+- **Links back**: what a tool answers about a project ends with its address in paperclip,
+  and the capsule's when it is about one.
+- **Warnings**: `change_board` (and the tools built on it) also says what the changes leave
+  inconsistent on the capsules they touched, without refusing them: marked written with no
+  text, a quote or a study citing nothing, a picture or a figure with nothing to show, a
+  page with no source, left in the inbox. `read_board` marks the first of them. This is
+  the answer to "a capsule should not be written with no text" (asked on 2026-12-03): a
+  signal the AI acts on in the same turn, not a refusal that stops an import halfway.
+- **Undoing an app's changes**: each call that changes a board keeps what undoes it; the
+  activity offers **Undo** on an app's lines, which puts back what the app changed, except
+  what someone changed again since. Credited to the person who undoes.
+- **An app on the board while it works**: the board's presence shows the app for two
+  minutes after it last read or changed the project.
+
+## Follow-ups (out of lot 30)
+
+- **Undoing an accepted chat proposal** the same way: the in-app AI's changes go through a
+  proposal the person reviewed; the same table would hold them.
+
+## Lot 29: the boundary
+
+Built with lots 30 to 34 on branch `lots-29-34-mcp-first`, one commit per lot, one pull
+request: the same exception to "one lot per branch" as lots 26 to 28, asked by the owner
+("go for everything 29 to 33, review when you're done"), the lots touching the connector in
+turn. In:
+
+- **The in-app AI shows only to someone who connected one** (their own key, or this
+  server's Ollama): the board's **Ask your AI** and its chat, Write mode's AI menus and its
+  prompts, **Fill in with AI** in the library, the graph maker's AI help. Hidden until
+  that is known, so nothing flashes. A connected AI app does not count: those buttons
+  cannot reach it.
+- **"Waiting for AI"** (the capsule mark, its filter, its panel) shows when some AI can
+  answer it: one inside paperclip, or an AI app (lot 31 makes apps answer it).
+- **Settings**: **AI apps** first, as the main way, with how to connect ChatGPT and Claude
+  and a first thing to ask; the own-key card after it, folded and marked optional when
+  nothing is connected.
+- **Words**: the landing page and the writing settings' hints say AI apps, not only "your
+  AI".
+
+Nothing changes on the server: its AI routes answer without a connection as before.
+
+## Follow-ups (out of lot 29)
 
 ## Lot 28: the boundary
 
