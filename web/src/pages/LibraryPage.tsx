@@ -19,6 +19,7 @@ import { AddSourceDialog } from '../library/AddSourceDialog.tsx';
 import { ImportDialog } from '../library/ImportDialog.tsx';
 import { SourceKindTag, SourceLine } from '../library/SourceBits.tsx';
 import { SourcePanel } from '../library/SourcePanel.tsx';
+import { TextHits } from '../library/SourceText.tsx';
 
 type Filters = { kind: SourceKindId | null; q: string; year: string; project: string; tag: string; toCheck: boolean };
 const NO_FILTERS: Filters = { kind: null, q: '', year: '', project: '', tag: '', toCheck: false };
@@ -246,6 +247,8 @@ export function LibraryPage() {
                 </table>
               </div>
             )}
+            {/* Lot 33: the words searched, inside your documents too. */}
+            {whose === 'mine' && <TextHits q={f.q} titleOf={(id) => sources.find((x) => x.id === id)?.title ?? null} onOpen={(id) => setOpen(id)} />}
           </>
         )}
       </main>

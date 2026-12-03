@@ -15,16 +15,21 @@ import { ListFriendSourcesHandler } from './queries/list-friend-sources/list-fri
 import { ListSourcesHandler } from './queries/list-sources/list-sources.handler';
 import { SourceDocumentsService } from './source-documents.service';
 import { SourceLibraryService } from './source-library.service';
+import { SourceTextService } from './text/source-text.service';
+import { ReadSourceTextHandler } from './commands/read-source-text/read-source-text.handler';
+import { ReadAllSourceTextsHandler } from './commands/read-all-source-texts/read-all-source-texts.handler';
+import { GetSourceTextHandler } from './queries/get-source-text/get-source-text.handler';
+import { SearchSourceTextHandler } from './queries/search-source-text/search-source-text.handler';
 import { SourcesController } from './sources.controller';
 
 @Module({
   imports: [ProjectsModule, FriendsModule],
   controllers: [SourcesController, ProjectSourcesController],
   providers: [
-    SourceLibraryService, SourceDocumentsService,
+    SourceLibraryService, SourceDocumentsService, SourceTextService, ReadSourceTextHandler, ReadAllSourceTextsHandler, GetSourceTextHandler, SearchSourceTextHandler,
     AddSourceHandler, UpdateSourceHandler, DeleteSourceHandler, SetSourceFileHandler, RemoveSourceFileHandler, CopyFriendSourceHandler,
     ListSourcesHandler, ListFriendSourcesHandler, GetSourceDocumentHandler, ListProjectSourcesHandler, GetProjectSourceDocumentHandler,
   ],
-  exports: [SourceLibraryService, SourceDocumentsService],
+  exports: [SourceLibraryService, SourceDocumentsService, SourceTextService],
 })
 export class SourcesModule {}

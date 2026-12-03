@@ -36,6 +36,8 @@ import { ReadLayoutQuery } from './queries/read-layout/read-layout.query';
 import type { AppUser } from './queries/get-app-user/get-app-user.handler';
 import { ListRequestsQuery } from './queries/list-requests/list-requests.query';
 import { ReadPieceQuery } from './queries/read-piece/read-piece.query';
+import { ReadSourceQuery } from './queries/read-source/read-source.query';
+import { ReadSourceTextCommand } from '../sources/commands/read-source-text/read-source-text.command';
 import { WritingBriefQuery } from './queries/writing-brief/writing-brief.query';
 import { ReadBoardQuery } from './queries/read-board/read-board.query';
 import { SearchLibraryQuery } from './queries/search-library/search-library.query';
@@ -43,7 +45,7 @@ import { SearchLibraryQuery } from './queries/search-library/search-library.quer
 const VERSION = '1';
 
 const INSTRUCTIONS = `paperclip is a research board for writing: each project is a piece of writing, its topics are the sections, and each capsule is one piece of material (a quote, an event, a study, a figure, an idea, a text to write) with a status. The person also keeps a library of sources that capsules cite.
-Start with list_projects, then read_board. Before changing a board, tell the person what you will change. To cite a source, find it with search_library first, or add it with add_source.
+Start with list_projects, then read_board. Before changing a board, tell the person what you will change. To cite a source, find it with search_library first, or add it with add_source. read_source reads a source's document (a PDF, a book, a text): check a quote or a figure against its page before writing it.
 A capsule's written text (its "text") is Markdown: "## " and "### " make headings inside a section, and ^[the note's text] makes a numbered note at the foot of the page.
 The piece's look (fonts, sizes, colours of each type of text, the page, its numbers, header, footer and table of contents) is read with read_layout and changed with set_layout.
 A picture for a capsule goes in with add_image, a table (CSV, TSV or JSON) into the library with add_dataset: both take a file the person gave you in the conversation, or an https link. make_chart draws a chart on a capsule from a table of the library; read_dataset shows a table's columns first.
@@ -167,10 +169,27 @@ export class McpServerService implements OnApplicationShutdown {
 
     server.registerTool('search_library', {
       title: 'Search the library',
-      description: "Searches the person's source library. Every word must appear in the source (title, authors, year, journal, identifiers, tags, note). Gives each source's id, to cite it on a capsule.",
+      description: "Searches the person's source library. Every word must appear in the source (title, authors, year, journal, identifiers, tags, note). Gives each source's id, to cite it on a capsule. Also the passages of their documents (PDF, Word, EPUB, text) holding every word, with the page: read_source reads them.",
       inputSchema: z.object({ query: z.string().describe('A few words; empty lists the newest sources.') }),
       annotations: { readOnlyHint: true, openWorldHint: false },
     }, ({ query }) => run(async () => text(await this.queries.execute<SearchLibraryQuery, string>(new SearchLibraryQuery(user.id, query)))));
+
+    // Lot 33: a source's document, read.
+    server.registerTool('read_source', {
+      title: 'Read a source',
+      description: 'Reads a source of the library: its citation fields, and the text of its document (PDF page by page, Word and text in parts, EPUB by chapter): the first pages, the pages asked for, or the passages holding some words (find), with their page. Check a quote or a figure against its page before you write it; cite the page with the capsule\'s locator. With projectId, also a source another member of that project added.',
+      inputSchema: z.object({
+        sourceId: z.string().describe('The source id, from search_library or read_board.'),
+        projectId: z.string().optional().describe('A project that cites the source, from list_projects.'),
+        pages: z.string().max(100).optional().describe('Which pages: "12", "12-14" or "3, 7-8" (30 at most).'),
+        find: z.string().max(200).optional().describe('Words to find in the document: the passages holding them all, with their page.'),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    }, ({ sourceId, projectId, pages, find }) => run(async () => {
+      // A document stored before lot 33, or not read yet, is read first.
+      await this.commands.execute(new ReadSourceTextCommand(user, sourceId, projectId));
+      return text(await this.queries.execute<ReadSourceQuery, string>(new ReadSourceQuery(user, sourceId, projectId, pages, find)));
+    }));
 
     server.registerTool('change_board', {
       title: 'Change a board',

@@ -56,6 +56,12 @@ there, not inline.
 
 ## The library
 
+- **The text of documents** (lot 33, `library/SourceText.tsx`): the source panel says
+  whether its document's text is read (and how many pages), not yet (**Read it now**), or
+  why not; `useSourceText` asks again every 3 seconds while it is being read. Searching the
+  library also lists, below the table, the passages of your documents that hold the words
+  (`useTextSearch`, 3 characters at least, after a pause in the typing), the words marked.
+
 [`src/server/library.ts`](src/server/library.ts) holds the library's queries and changes:
 
 - `useLibrary()`: your sources, keyed by account, kept on the device under

@@ -231,3 +231,10 @@
 .admin__title { font-weight: 600; display: inline-flex; align-items: center; gap: var(--space-1); }
 .admin__details { margin: 0; padding: var(--space-2) var(--space-3); border-left: 3px solid var(--color-line-strong); background: var(--color-surface-sunken); font-size: var(--text-sm); white-space: pre-wrap; overflow-wrap: anywhere; }
 .app-header .icon-btn[aria-current="page"] { background: var(--color-surface-sunken); color: var(--color-ink); }
+
+/* Lot 33: the words searched, inside your documents. */
+.lib__text-hits { margin-top: var(--space-5); }
+.lib__text-hits h2 { font-size: var(--text-md); margin: 0 0 var(--space-2); }
+.lib__text-hits ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.lib__text-hits p { margin: var(--space-1) 0 0; font-size: var(--text-sm); color: var(--color-ink-muted); overflow-wrap: anywhere; }
+.lib__text-hits mark { background: var(--color-highlight); color: var(--color-ink); border-radius: 2px; }

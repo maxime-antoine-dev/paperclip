@@ -292,4 +292,20 @@ export const library: Readonly<Record<string, string>> = {
   'When paperclip gains tools, refresh the connector in the app (or connect it again) so the app sees them.': 'Quand paperclip gagne des outils, actualisez le connecteur dans l’application (ou reconnectez-le) pour qu’elle les voie.',
   'A first thing to ask it:': 'Une première chose à lui demander :',
   'Copied.': 'Copié.',
+
+  // library/SourceText.tsx (lot 33)
+  'chapter {n}': 'chapitre {n}',
+  'part {n}': 'partie {n}',
+  'p. {n}': 'p. {n}',
+  '{n} chapter': '{n} chapitre',
+  '{n} chapters': '{n} chapitres',
+  '{n} part': '{n} partie',
+  '{n} parts': '{n} parties',
+  '{n} page': '{n} page',
+  '{n} pages': '{n} pages',
+  'Its text is read ({n}): the library’s search finds words in it, and AI apps can read it.': 'Son texte est lu ({n}) : la recherche de la bibliothèque y trouve des mots, et les applications d’IA peuvent le lire.',
+  'Its text is not read yet.': 'Son texte n’est pas encore lu.',
+  'Reading': 'Lecture',
+  'Read it now': 'Le lire maintenant',
+  'Inside your documents': 'Dans vos documents',
 };

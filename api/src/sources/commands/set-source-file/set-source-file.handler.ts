@@ -6,6 +6,7 @@ import { QuotaService } from '../../../quota/quota.service';
 import { CitedSourcesChangedEvent } from '../../events/cited-sources-changed.event';
 import { ownSource } from '../../own-source';
 import { SourceDocumentsService } from '../../source-documents.service';
+import { SourceTextService } from '../../text/source-text.service';
 import { SourceLibraryService } from '../../source-library.service';
 import { SetSourceFileCommand } from './set-source-file.command';
 
@@ -17,6 +18,7 @@ export class SetSourceFileHandler implements ICommandHandler<SetSourceFileComman
     private readonly documents: SourceDocumentsService,
     private readonly events: EventBus,
     private readonly quota: QuotaService,
+    private readonly texts: SourceTextService,
   ) {}
 
   async execute({ user, sourceId, file }: SetSourceFileCommand): Promise<{ source: Source }> {
@@ -31,6 +33,8 @@ export class SetSourceFileHandler implements ICommandHandler<SetSourceFileComman
         await this.quota.check(m, counted, up.size - (row.fileSize ?? 0), 'yours');
         return this.library.setFile(m, row.id, up);
       }));
+    // Lot 33: the new document's text is read in the background, in place of the old one's.
+    void this.texts.schedule(row.id);
     this.events.publish(new CitedSourcesChangedEvent(await this.library.projectsCiting(row.id)));
     return { source };
   }

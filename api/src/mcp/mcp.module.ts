@@ -22,6 +22,7 @@ import { ListRequestsHandler } from './queries/list-requests/list-requests.handl
 import { ReadDatasetHandler } from './queries/read-dataset/read-dataset.handler';
 import { ReadLayoutHandler } from './queries/read-layout/read-layout.handler';
 import { ReadPieceHandler } from './queries/read-piece/read-piece.handler';
+import { ReadSourceHandler } from './queries/read-source/read-source.handler';
 import { WritingBriefHandler } from './queries/writing-brief/writing-brief.handler';
 import { ReadBoardHandler } from './queries/read-board/read-board.handler';
 import { SearchLibraryHandler } from './queries/search-library/search-library.handler';
@@ -33,7 +34,7 @@ import { SearchLibraryHandler } from './queries/search-library/search-library.ha
   providers: [
     McpServerService, PublicFetch, DatasetReader,
     AddDatasetHandler, AddImageHandler, ChangeBoardHandler, DisconnectAppHandler, FinishRequestHandler, ForgetAppRunsHandler, MakeChartHandler, UndoAppRunsHandler,
-    GetAppUserHandler, ListAppsHandler, ListRequestsHandler, ReadBoardHandler, ReadDatasetHandler, ReadLayoutHandler, ReadPieceHandler, SearchLibraryHandler, WritingBriefHandler,
+    GetAppUserHandler, ListAppsHandler, ListRequestsHandler, ReadBoardHandler, ReadDatasetHandler, ReadLayoutHandler, ReadPieceHandler, ReadSourceHandler, SearchLibraryHandler, WritingBriefHandler,
   ],
   exports: [McpServerService],
 })

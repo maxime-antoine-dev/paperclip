@@ -13,6 +13,7 @@ import { ago } from '../lib/format.ts';
 import { t, tn } from '../lib/i18n.ts';
 import { documentProblem } from './documents.ts';
 import { DocumentLink, SourceKindTag, isImageFile } from './SourceBits.tsx';
+import { SourceTextState } from './SourceText.tsx';
 import { SourceForm } from './SourceForm.tsx';
 
 export function SourcePanel({ source, onClose }: { source: LibrarySource; onClose: () => void }) {
@@ -148,6 +149,7 @@ function SourceView({ s, onEdit, onClose }: { s: LibrarySource; onEdit: () => vo
           <>
             {isImageFile(s.file) && <figure className="figure"><a href={doc} target="_blank" rel="noopener noreferrer"><img src={doc} alt={sourceTitle(s)} loading="lazy" /></a></figure>}
             <DocumentLink file={s.file} url={doc} />
+            <SourceTextState s={s} />
           </>
         ) : <p className="panel__meta">{t('No document stored.')}</p>}
         <div className="row">

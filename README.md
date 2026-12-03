@@ -49,6 +49,10 @@ version or run your own.
   link or file, with search and filters by kind, year, project, tag and "to check". A capsule cites a source with a
   locator, such as a page; people in the project see the citation and can open the
   document, never your notes.
+- **Search inside your documents**: the text of PDFs, Word and OpenDocument files, EPUB
+  books and text files is read when you store them; the library's search finds words in
+  them, with the page, and AI apps read a source page by page to check a quote or a figure
+  before writing it.
 - **Bring material in fast**: drop files or links on the board or on a topic (or use
   **Add documents**): each becomes a source and a capsule citing it. A source you already
   have, by DOI, ISBN, link or identical file, is reused.

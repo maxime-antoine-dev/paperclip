@@ -16,6 +16,7 @@
     "backup": "node api/dist/backup.js",
     "restore": "node api/dist/restore.js",
     "purge": "node api/dist/purge.js",
+    "sources:text": "node api/dist/source-text.js",
     "test": "vitest run",
     "typecheck": "npm run build -w core && npm run typecheck -w core && npm run typecheck -w api && npm run typecheck -w web",
     "lint": "npm run lint -w api",

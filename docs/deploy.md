@@ -156,6 +156,11 @@ machine's crontab (or as two systemd timers, on a machine without cron):
 45 3 * * *  cd /srv/paperclip && docker compose exec -T api node api/dist/purge.js
 ```
 
+**The text of documents** (lot 33): `scripts/deploy.sh` runs
+`docker compose exec -T api node api/dist/source-text.js` after each deploy, which reads
+the library documents not read yet (those stored before lot 33; none afterwards). By hand:
+the same command, or `npm run sources:text` outside Docker. Safe while the API runs.
+
 **Copy them off the machine**: a backup on the same disk does not survive the disk. Any
 tool that copies a folder works. With restic (deduplicated, encrypted):
 

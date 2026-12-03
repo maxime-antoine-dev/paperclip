@@ -157,3 +157,23 @@ export class UpdateSourceDto extends SourceFieldsDto {
 export class DocumentFormDto {
   @ApiProperty({ type: 'string', format: 'binary' }) file!: unknown;
 }
+
+/** Lot 33: where the text of a source's document stands. */
+export class SourceTextDto {
+  @ApiProperty({ enum: ['ok', 'empty', 'unsupported', 'failed', 'reading', 'none'], description: '`reading`: not read yet; `none`: no document.' }) status!: string;
+  @ApiProperty({ description: 'Why there is no text, when there is none.' }) reason!: string;
+  @ApiProperty({ enum: ['page', 'part', 'chapter'], description: 'What its pages are: PDF pages, parts of a text, EPUB chapters.' }) unit!: string;
+  @ApiProperty() pages!: number;
+  @ApiProperty() chars!: number;
+}
+
+export class TextHitDto {
+  @ApiProperty() sourceId!: string;
+  @ApiProperty({ description: 'From 1.' }) page!: number;
+  @ApiProperty({ enum: ['page', 'part', 'chapter'] }) unit!: string;
+  @ApiProperty({ description: 'The words around, the ones found between \u0002 and \u0003.' }) passage!: string;
+}
+
+export class TextSearchDto {
+  @ApiProperty({ type: [TextHitDto], description: 'One per source, best first, at most 30.' }) hits!: TextHitDto[];
+}

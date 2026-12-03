@@ -8,7 +8,9 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { ApiError } from '../src/common/api-error';
 import { PublicFetch, type FetchedFile } from '../src/common/fetch/public-fetch';
 import { LiveEventsService } from '../src/live-events/live-events.service';
+import { SourceTextService } from '../src/sources/text/source-text.service';
 import { APP, setup } from './harness';
+import { pdfOf } from './pdf';
 
 const REDIRECT = 'https://ai.example/api/mcp/auth_callback';
 const RESOURCE = `${APP}/api/mcp`;
@@ -93,7 +95,7 @@ describe('MCP connector', () => {
   it('lets the app work as the person, credited to the app', async () => {
     mcp = await connect(token);
     expect((await mcp.listTools()).tools.map((x) => x.name)).toEqual([
-      'list_projects', 'read_board', 'search_library', 'change_board', 'add_source', 'create_project',
+      'list_projects', 'read_board', 'search_library', 'read_source', 'change_board', 'add_source', 'create_project',
       'read_piece', 'list_prompts', 'writing_brief', 'search_boards', 'list_requests', 'finish_request', 'read_comments', 'add_comment', 'resolve_comment', 'rename_project', 'add_image', 'add_dataset', 'read_dataset', 'read_layout', 'set_layout', 'make_chart',
     ]);
     const created = text(await mcp.callTool({ name: 'create_project', arguments: { title: 'Attention', template: 'article' } }));
@@ -358,6 +360,40 @@ describe('MCP connector', () => {
     // Once only; and the line no longer offers it.
     expect((await t.call('POST', `/api/projects/${pid}/app-runs/undo`, { cookie: ann, body: { runs: line.undo } })).json.code).toBe('NOT_FOUND');
     expect((await t.call('GET', `/api/projects/${pid}/activity`, { cookie: ann })).json.items.every((it: any) => !it.undo.length)).toBe(true);
+  });
+
+  it('reads a source\'s document page by page, finds words in it, and searches inside documents (lot 33)', async () => {
+    const upload = async (cookie: string, pages: string[], note: string) => {
+      const body = new FormData();
+      body.append('file', new File([new Uint8Array(pdfOf(pages))], 'report.pdf', { type: 'application/pdf' }));
+      body.append('source', JSON.stringify({ title: 'FFE yearly report', note }));
+      const res = await t.request('/api/sources', { method: 'POST', headers: { origin: APP, cookie }, body });
+      return ((await res.json()) as { source: { id: string } }).source.id;
+    };
+    const sid = await upload(ann, ['Chess clubs in France', 'Women were 17 percent of licensed players'], 'Ann reads it closely.');
+    await t.get(SourceTextService).idle();
+
+    const found = text(await mcp.callTool({ name: 'search_library', arguments: { query: 'licensed women' } }));
+    expect(found).toContain(`Inside the documents (the words found between « and »; read_source reads more):\n- FFE yearly report (source ${sid}), p. 2: «Women» were 17 percent of «licensed» players`);
+    const first = text(await mcp.callTool({ name: 'read_source', arguments: { sourceId: sid } }));
+    expect(first).toContain('Its document has 2 pages of text. To cite one on a capsule, give the capsule the locator "p. N".');
+    expect(first).toContain('The person\'s note: Ann reads it closely.');
+    expect(first).toContain('--- p. 1 ---\nChess clubs in France\n\n--- p. 2 ---\nWomen were 17 percent');
+    const two = text(await mcp.callTool({ name: 'read_source', arguments: { sourceId: sid, pages: '2' } }));
+    expect(two).toContain('--- p. 2 ---');
+    expect(two).not.toContain('--- p. 1 ---');
+    expect(text(await mcp.callTool({ name: 'read_source', arguments: { sourceId: sid, find: 'percent' } }))).toContain('- p. 2: Women were 17 «percent» of licensed players');
+
+    // Bob's source: not Ann's, unless a project she is in cites it, and then without his note.
+    const bobs = await upload(bob, ['Bob only'], 'Bob’s private note.');
+    expect((await mcp.callTool({ name: 'read_source', arguments: { sourceId: bobs } })).isError).toBe(true);
+    const pid = (await t.call('POST', '/api/projects', { cookie: bob, body: { title: 'Shared', template: 'article' } })).json.project.id;
+    const link = await t.call('PUT', `/api/projects/${pid}/link`, { cookie: bob, body: { role: 'viewer' } });
+    await t.call('POST', `/api/share/${link.json.link.token}/join`, { cookie: ann });
+    await t.call('POST', `/api/projects/${pid}/ops`, { cookie: bob, body: { since: 0, ops: [{ id: 's-1', op: { op: 'addCapsule', capsule: { id: 'c-bob', title: 'Bob cites', topic: 'context', sourceId: bobs } } }] } });
+    const shared = text(await mcp.callTool({ name: 'read_source', arguments: { sourceId: bobs, projectId: pid } }));
+    expect(shared).toContain('Bob only');
+    expect(shared).not.toContain('private note');
   });
 
   it('lists the app in settings, and cuts it off at once when disconnected', async () => {

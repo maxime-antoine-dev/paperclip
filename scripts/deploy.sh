@@ -67,6 +67,11 @@ if [ "$ok" = 0 ]; then
   exit 1
 fi
 
+# Lot 33: the text of library documents not read yet (those stored before lot 33; none on
+# later deploys). Safe while the API runs; a failure leaves the deploy done.
+docker compose exec -T api node api/dist/source-text.js \
+  || echo "Reading documents' text failed: run it again (docs/deploy.md, npm run sources:text)."
+
 docker image prune -f > /dev/null
 echo "Deployed in $(( $(date +%s) - started ))s."
 docker compose ps --format '{{.Service}}: {{.Status}}'

@@ -4,7 +4,7 @@
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { LibrarySource, ProjectSource, Source, SourceFields } from '@paperclip/core/sources';
-import { client, unwrap, formBody, shareHeaders } from './client.ts';
+import { client, unwrap, formBody, shareHeaders, type Schemas } from './client.ts';
 import { keys, queryClient } from './query-client.ts';
 import { load, save } from '../lib/storage.ts';
 import { useSession } from '../lib/session.tsx';
@@ -141,3 +141,41 @@ export const exportLibraryUrl = (ids?: string[]) => `/api/sources/export${ids?.l
 
 /** A source as a board shows it: either yours (from the library) or one its project cites. */
 export type AnySource = LibrarySource | ProjectSource;
+
+// ---- Lot 33: the text of documents -----------------------------------------------------------
+
+export type SourceText = Schemas['SourceTextDto'];
+export type TextHit = Schemas['TextHitDto'];
+
+/**
+ * Where the text of one of your sources' document stands. While it is being read (just
+ * stored), asked again every few seconds; `stamp` (the document's name and size) asks again
+ * when the document changes.
+ */
+export function useSourceText(sourceId: string, stamp: string) {
+  return useQuery({
+    queryKey: [...keys.sourceText(sourceId), stamp],
+    queryFn: () => unwrap(client.GET('/api/sources/{sid}/text', { params: { path: { sid: sourceId } } })),
+    refetchInterval: (q) => (q.state.data?.status === 'reading' && q.state.dataUpdateCount < 40 ? 3000 : false),
+  });
+}
+
+/** Reads a document's text now (one stored before lot 33). */
+export async function readSourceText(sourceId: string) {
+  const r = await unwrap(client.POST('/api/sources/{sid}/text', { params: { path: { sid: sourceId } } }));
+  await queryClient.invalidateQueries({ queryKey: keys.sourceText(sourceId) });
+  return r;
+}
+
+/** Passages of your documents holding every word of `q` (3 characters at least), one per source. */
+export function useTextSearch(q: string) {
+  const { me } = useSession();
+  const query = q.trim();
+  return useQuery({
+    queryKey: keys.textSearch(me?.id ?? '', query),
+    enabled: Boolean(me) && query.length >= 3,
+    staleTime: 30_000,
+    placeholderData: keepPreviousData,
+    queryFn: async () => (await unwrap(client.GET('/api/sources/text-search', { params: { query: { q: query } } }))).hits,
+  });
+}

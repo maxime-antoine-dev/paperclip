@@ -20,6 +20,7 @@ import { ProjectInviteEntity } from '../sharing/entities/project-invite.entity';
 import { ShareLinkEntity } from '../sharing/entities/share-link.entity';
 import { ProjectSourceEntity } from '../sources/entities/project-source.entity';
 import { SourceEntity } from '../sources/entities/source.entity';
+import { SourceTextEntity } from '../sources/entities/source-text.entity';
 import { UploadEntity } from '../uploads/entities/upload.entity';
 import { WritingPromptEntity } from '../writing/entities/writing-prompt.entity';
 import { Baseline1796169600000 } from '../migrations/1796169600000-Baseline';
@@ -30,13 +31,14 @@ import { Together1796515200000 } from '../migrations/1796515200000-Together';
 import { PublicServer1796601600000 } from '../migrations/1796601600000-PublicServer';
 import { AppRuns1796688000000 } from '../migrations/1796688000000-AppRuns';
 import { AppComments1796774400000 } from '../migrations/1796774400000-AppComments';
+import { SourceText1796860800000 } from '../migrations/1796860800000-SourceText';
 
 export const ENTITIES = [
   UserEntity, ProjectEntity, ProjectMemberEntity, ShareLinkEntity, ProjectInviteEntity, OpLogEntryEntity,
   UploadEntity, SourceEntity, ProjectSourceEntity, AiConnectionEntity, AiMessageEntity, AiProposalEntity,
   WritingPromptEntity, PublicationEntity, FriendRequestEntity, FriendshipEntity, CommentEntity,
-  AbuseReportEntity, AccountSuspensionEntity, TermsAcceptanceEntity, AppRunEntity,
+  AbuseReportEntity, AccountSuspensionEntity, TermsAcceptanceEntity, AppRunEntity, SourceTextEntity,
 ];
 
 export const MIGRATIONS = [Baseline1796169600000, AiChat1796256000000, WritingPrompts1796342400000, Publications1796428800000, Together1796515200000,
-  PublicServer1796601600000, AppRuns1796688000000, AppComments1796774400000];
+  PublicServer1796601600000, AppRuns1796688000000, AppComments1796774400000, SourceText1796860800000];

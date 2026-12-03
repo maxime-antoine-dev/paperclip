@@ -1230,6 +1230,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sources/text-search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Words inside your documents: a passage per source, best first (lot 33) */
+        get: operations["SourcesController_textSearch"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sources/{sid}": {
         parameters: {
             query?: never;
@@ -1279,6 +1296,24 @@ export interface paths {
         post?: never;
         /** Remove the document of a source, keeping the source */
         delete: operations["SourcesController_removeFile"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sources/{sid}/text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where the text of your source's document stands: read, why not, or not yet (lot 33) */
+        get: operations["SourcesController_text"];
+        put?: never;
+        /** Read the text of your source's document now, if it was not yet (lot 33) */
+        post: operations["SourcesController_readText"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2278,6 +2313,22 @@ export interface components {
         SourceResultDto: {
             source: components["schemas"]["SourceDto"];
         };
+        SourceTextDto: {
+            chars: number;
+            pages: number;
+            /** @description Why there is no text, when there is none. */
+            reason: string;
+            /**
+             * @description `reading`: not read yet; `none`: no document.
+             * @enum {string}
+             */
+            status: "ok" | "empty" | "unsupported" | "failed" | "reading" | "none";
+            /**
+             * @description What its pages are: PDF pages, parts of a text, EPUB chapters.
+             * @enum {string}
+             */
+            unit: "page" | "part" | "chapter";
+        };
         StatusCountsDto: {
             new: number;
             progress: number;
@@ -2338,6 +2389,19 @@ export interface components {
             termsUrl: string | null;
             /** @description Changes when the terms do: everyone accepts again (TERMS_VERSION). */
             version: string;
+        };
+        TextHitDto: {
+            /** @description From 1. */
+            page: number;
+            /** @description The words around, the ones found between  and . */
+            passage: string;
+            sourceId: string;
+            /** @enum {string} */
+            unit: "page" | "part" | "chapter";
+        };
+        TextSearchDto: {
+            /** @description One per source, best first, at most 30. */
+            hits: components["schemas"]["TextHitDto"][];
         };
         TransferDto: {
             /** @description A member of the project: they become the owner, and you an editor. */
@@ -4371,6 +4435,27 @@ export interface operations {
             };
         };
     };
+    SourcesController_textSearch: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TextSearchDto"];
+                };
+            };
+        };
+    };
     SourcesController_remove: {
         parameters: {
             query?: never;
@@ -4509,6 +4594,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SourceResultDto"];
+                };
+            };
+        };
+    };
+    SourcesController_text: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceTextDto"];
+                };
+            };
+        };
+    };
+    SourcesController_readText: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceTextDto"];
                 };
             };
         };

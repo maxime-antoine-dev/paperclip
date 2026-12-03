@@ -4,6 +4,7 @@ import { completeSource, duplicateIndex, findDuplicate, titleFromFileName, type 
 import { ApiError } from '../../../common/api-error';
 import { QuotaService } from '../../../quota/quota.service';
 import { SourceDocumentsService, type DocumentUpload } from '../../source-documents.service';
+import { SourceTextService } from '../../text/source-text.service';
 import { SourceLibraryService, sourceOf } from '../../source-library.service';
 import { AddSourceCommand } from './add-source.command';
 
@@ -16,6 +17,7 @@ export class AddSourceHandler implements ICommandHandler<AddSourceCommand, { sou
     private readonly library: SourceLibraryService,
     private readonly documents: SourceDocumentsService,
     private readonly quota: QuotaService,
+    private readonly texts: SourceTextService,
   ) {}
 
   async execute({ user, body, form, file }: AddSourceCommand): Promise<{ source: Source; reused: boolean }> {
@@ -52,6 +54,8 @@ export class AddSourceHandler implements ICommandHandler<AddSourceCommand, { sou
           if (up && counted) await this.quota.check(m, counted, up.size, 'yours');
           return this.library.create(m, user.id, fields, up, sid);
         });
+        // Lot 33: its text is read in the background.
+        if (up) void this.texts.schedule(sid);
         return { source, reused: false };
       } catch (e) {
         if (up) await this.documents.remove(user.id, sid);

@@ -21,6 +21,9 @@ kind guessing, duplicates, document types) to [`core/src/sources.ts`](../../../c
 | `PUT` | `/api/sources/:sid/file` | the source's owner (`SignedInGuard` first) | `SetSourceFileCommand` |
 | `DELETE` | `/api/sources/:sid/file` | the source's owner | `RemoveSourceFileCommand` |
 | `GET` | `/api/sources/:sid/file` | the source's owner | `GetSourceDocumentQuery` |
+| `GET` | `/api/sources/:sid/text` | the source's owner | `GetSourceTextQuery` (lot 33) |
+| `POST` | `/api/sources/:sid/text` | the source's owner | `ReadSourceTextCommand` (lot 33) |
+| `GET` | `/api/sources/text-search?q=` | signed in | `SearchSourceTextQuery` (lot 33) |
 | `GET` | `/api/projects/:id/sources` | viewer | `ListProjectSourcesQuery` |
 | `GET` | `/api/projects/:id/sources/:sid/file` | viewer | `GetProjectSourceDocumentQuery` |
 
@@ -29,6 +32,15 @@ fields as JSON text) and `reuse` (`"true"`). It answers 201 with a new source, o
 `reuse` returned one you already had. `GET /api/sources/export` belongs to exchange.
 
 ## Commands
+
+- Lot 33: `AddSourceCommand` (with a document), `SetSourceFileCommand` and
+  `RemoveSourceFileCommand` schedule the reading of the document's text once the row is
+  written ([text](#the-text-of-documents-lot-33)).
+- `ReadSourceTextCommand` (lot 33): reads a document's text now when it is not read yet
+  (stored before lot 33): yours, or one a project you are in cites (`projectId`, for mcp's
+  `read_source`), like its document. `ReadAllSourceTextsCommand`: every document not read
+  yet, for `npm run sources:text` (run by `scripts/deploy.sh` after each deploy; it reads
+  nothing once all are read).
 
 - `AddSourceCommand`: a source from fields, a document, or both. The kind is guessed when
   it is not given, and a document's title defaults to its file name.
@@ -62,9 +74,25 @@ fields as JSON text) and `reuse` (`"true"`). It answers 201 with a new source, o
 | Entity | Table | Notes |
 |---|---|---|
 | `SourceEntity` | `source` | Cascades from its owner in `user`. `authors` and `tags` are JSON arrays. `visibility` is `friends` (the default) or `private`, by a check constraint. `copied_from` (lot 5) is the name of the friend a source was copied from, null otherwise. `file_name`, `file_mime`, `file_size` and `file_hash` describe the document. Indexed by owner, and by owner and file hash. |
+| `SourceTextEntity` | `source_text` (lot 33) | The text of a source's document: `status` (`ok`, `empty`, `unsupported`, `failed`, by a check constraint), `reason`, `unit` (`page`, `part`, `chapter`), `pages` (JSON), `chars`, and `file_hash`, the document it was read from. Cascades from `source`. Each page is also a row of `source_text_index`, an FTS5 table with no entity (`unicode61`, accents removed), emptied by the trigger `source_text_gone` when the text row goes. Not counted in the quota: it is read from documents that are. |
 | `ProjectSourceEntity` | `project_source` | Primary key `(project_id, source_id)`, cascading from both, so deleting a source or a project removes its rows. Written by projects' `syncProjectSources`. |
 
 A document is stored on disk at `DATA_DIR/sources/<owner id>/<source id>`.
+
+## The text of documents (lot 33)
+
+[`text/read-text.ts`](text/read-text.ts) reads a document's text: PDF page by page (unpdf,
+MIT, pdf.js inside, 60 s at most), Word (`.docx`) and OpenDocument text in parts of about
+4,000 characters, EPUB chapter by chapter (its spine), plain text and Markdown in parts. At
+most 2 million characters and 5,000 pages are kept; a zip that unpacks past 64 MB is
+refused. Pictures, tables (read_dataset reads those), audio, old Word, RTF and spreadsheets
+are not read, and say why; a PDF with no text layer (a scan) says so.
+
+[`text/source-text.service.ts`](text/source-text.service.ts) reads one document at a time,
+in the background, outside any transaction, then writes the text and its index rows in one
+transaction, unless the document changed meanwhile (its replacement's read does it). A
+search (`search`) wants every word, or the start of one, in one page, ranked by FTS5's
+`bm25`, a passage per source with the words found between `\u0002` and `\u0003`.
 
 ## Rules
 

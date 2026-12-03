@@ -25,7 +25,8 @@ Built per request for the person and the app the token names
 |---|---|---|
 | `list_projects` | `ListProjectsQuery` | The projects the person can open, with their role. |
 | `read_board` | `ReadBoardQuery` | A board's outline, or some capsules in full (with their picture and chart, since lot 25). Members only. |
-| `search_library` | `SearchLibraryQuery` | The person's sources whose fields hold every word. |
+| `search_library` | `SearchLibraryQuery` | The person's sources whose fields hold every word, and (lot 33) the passages of their documents that do, with the page. |
+| `read_source` | sources' `ReadSourceTextCommand`, then `ReadSourceQuery` | A source's fields and its document's text: the first pages, the pages asked for, or the passages holding some words (lot 33). Yours, or one a project you are in cites. |
 | `change_board` | `ChangeBoardCommand` | Applies changes at once, checked as a chat proposal is. Editors only. |
 | `add_source` | `AddSourceCommand` (with reuse) | Adds a source, or finds the one already there. |
 | `create_project` | `CreateProjectCommand` | A new project, blank or from a template. |
@@ -83,6 +84,13 @@ fetches the link with common's `PublicFetch`
   counted. Applied as the person (`undo_<run>:<n>`); if that fails, the runs are released.
 - `ForgetAppRunsCommand` (lot 30): `npm run purge` deletes runs older than
   `PURGE_AFTER_DAYS`, which then can no longer be undone.
+- `ReadSourceQuery` (lot 33): the access of `DatasetReader` (yours, or cited by a project
+  you can open, given its id); the owner's note only to the owner. Then the pages asked for
+  (`"12"`, `"12-14"`, `"3, 7-8"`, 30 at most), else the first ones, up to 40,000
+  characters, saying where it stopped; or, with `find`, the passages holding every word
+  (sources' FTS5 index), by page. The tool first runs `ReadSourceTextCommand`, so a
+  document stored before lot 33 is read when an app first asks for it.
+- `SearchLibraryQuery` (lot 33) adds up to ten passages of the person's documents.
 - `ReadBoardQuery` (lot 32) starts the outline with the piece's preset, language, citation
   style, words written and aimed at, and style notes.
 - `ReadPieceQuery` (lot 32): core's `pieceMarkdown` with each block after
@@ -169,6 +177,7 @@ whether MCP is on or off. This module reads and deletes rows of `oauthConsent`,
 - Left for later: read-only connections (scopes), browser-based MCP clients (CORS).
 - Lot 30 added the links, the warnings, the app on the board and the undo of its calls.
 - Lot 31 added requests (`list_requests`, `finish_request`) and comments for apps.
+- Lot 33 added `read_source` and the search inside documents.
 - Lot 32 added the piece's settings in `read_board`, `read_piece`, the prompts as briefs
   and the search across projects. Claude shows MCP prompts to its people; the briefs are
   tools because ChatGPT does not, and the text would be the same.

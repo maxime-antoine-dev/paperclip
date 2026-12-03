@@ -3657,6 +3657,49 @@
         ],
         "type": "object"
       },
+      "SourceTextDto": {
+        "properties": {
+          "chars": {
+            "type": "number"
+          },
+          "pages": {
+            "type": "number"
+          },
+          "reason": {
+            "description": "Why there is no text, when there is none.",
+            "type": "string"
+          },
+          "status": {
+            "description": "`reading`: not read yet; `none`: no document.",
+            "enum": [
+              "ok",
+              "empty",
+              "unsupported",
+              "failed",
+              "reading",
+              "none"
+            ],
+            "type": "string"
+          },
+          "unit": {
+            "description": "What its pages are: PDF pages, parts of a text, EPUB chapters.",
+            "enum": [
+              "page",
+              "part",
+              "chapter"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "reason",
+          "unit",
+          "pages",
+          "chars"
+        ],
+        "type": "object"
+      },
       "StatusCountsDto": {
         "properties": {
           "new": {
@@ -3839,6 +3882,51 @@
           "email",
           "termsUrl",
           "privacyUrl"
+        ],
+        "type": "object"
+      },
+      "TextHitDto": {
+        "properties": {
+          "page": {
+            "description": "From 1.",
+            "type": "number"
+          },
+          "passage": {
+            "description": "The words around, the ones found between \u0002 and \u0003.",
+            "type": "string"
+          },
+          "sourceId": {
+            "type": "string"
+          },
+          "unit": {
+            "enum": [
+              "page",
+              "part",
+              "chapter"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "sourceId",
+          "page",
+          "unit",
+          "passage"
+        ],
+        "type": "object"
+      },
+      "TextSearchDto": {
+        "properties": {
+          "hits": {
+            "description": "One per source, best first, at most 30.",
+            "items": {
+              "$ref": "#/components/schemas/TextHitDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "hits"
         ],
         "type": "object"
       },
@@ -6953,6 +7041,37 @@
         ]
       }
     },
+    "/api/sources/text-search": {
+      "get": {
+        "operationId": "SourcesController_textSearch",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TextSearchDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Words inside your documents: a passage per source, best first (lot 33)",
+        "tags": [
+          "Sources"
+        ]
+      }
+    },
     "/api/sources/{sid}": {
       "delete": {
         "operationId": "SourcesController_remove",
@@ -7151,6 +7270,66 @@
           }
         },
         "summary": "Attach or replace the document of a source",
+        "tags": [
+          "Sources"
+        ]
+      }
+    },
+    "/api/sources/{sid}/text": {
+      "get": {
+        "operationId": "SourcesController_text",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceTextDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Where the text of your source's document stands: read, why not, or not yet (lot 33)",
+        "tags": [
+          "Sources"
+        ]
+      },
+      "post": {
+        "operationId": "SourcesController_readText",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceTextDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Read the text of your source's document now, if it was not yet (lot 33)",
         "tags": [
           "Sources"
         ]

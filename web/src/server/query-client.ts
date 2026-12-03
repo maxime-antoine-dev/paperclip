@@ -26,6 +26,9 @@ export const keys = {
   invite: (token: string) => ['invite', token] as const,
   /** Your source library, per account, so one account never sees another's cached copy. */
   library: (owner: string) => ['library', owner] as const,
+  /** Lot 33: where a source's text stands, and words found inside your documents. */
+  sourceText: (sourceId: string) => ['source-text', sourceId] as const,
+  textSearch: (owner: string, q: string) => ['text-search', owner, q] as const,
   libraries: ['library'] as const,
   /** The sources a project cites. `cited` lists their ids, so a new citation refetches. */
   projectSources: (projectId: string, cited: string) => ['project-sources', projectId, cited] as const,

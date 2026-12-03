@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Headers, Param, Patch, Post, Put, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Put, Query, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import { ApiBody, ApiConsumes, ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiProduces, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
@@ -15,7 +15,12 @@ import { DeleteSourceCommand } from './commands/delete-source/delete-source.comm
 import { RemoveSourceFileCommand } from './commands/remove-source-file/remove-source-file.command';
 import { SetSourceFileCommand } from './commands/set-source-file/set-source-file.command';
 import { UpdateSourceCommand } from './commands/update-source/update-source.command';
-import { AddedSourceDto, AddSourceDto, DocumentFormDto, FriendSourcesDto, LibraryDto, SourceResultDto, UpdateSourceDto } from './dto/source.dto';
+import { AddedSourceDto, AddSourceDto, DocumentFormDto, FriendSourcesDto, LibraryDto, SourceResultDto, SourceTextDto, TextSearchDto, UpdateSourceDto } from './dto/source.dto';
+import { ReadSourceTextCommand } from './commands/read-source-text/read-source-text.command';
+import type { ReadSourceTextResult } from './commands/read-source-text/read-source-text.handler';
+import { GetSourceTextQuery } from './queries/get-source-text/get-source-text.query';
+import { SearchSourceTextQuery } from './queries/search-source-text/search-source-text.query';
+import type { SourceTextView, TextHit } from './text/source-text.types';
 import { GetSourceDocumentQuery } from './queries/get-source-document/get-source-document.query';
 import { ListFriendSourcesQuery } from './queries/list-friend-sources/list-friend-sources.query';
 import { ListSourcesQuery } from './queries/list-sources/list-sources.query';
@@ -36,6 +41,28 @@ export class SourcesController {
   @Get()
   list(@CurrentUser() user: SessionUser): Promise<{ sources: LibrarySource[] }> {
     return this.queries.execute(new ListSourcesQuery(user.id));
+  }
+
+  @ApiOperation({ summary: 'Words inside your documents: a passage per source, best first (lot 33)' })
+  @ApiOkResponse({ type: TextSearchDto })
+  @Get('text-search')
+  textSearch(@CurrentUser() user: SessionUser, @Query('q') q: string): Promise<{ hits: TextHit[] }> {
+    return this.queries.execute(new SearchSourceTextQuery(user, q));
+  }
+
+  @ApiOperation({ summary: 'Where the text of your source\'s document stands: read, why not, or not yet (lot 33)' })
+  @ApiOkResponse({ type: SourceTextDto })
+  @Get(':sid/text')
+  text(@CurrentUser() user: SessionUser, @Param('sid') sid: string): Promise<SourceTextView> {
+    return this.queries.execute(new GetSourceTextQuery(user, sid));
+  }
+
+  @ApiOperation({ summary: 'Read the text of your source\'s document now, if it was not yet (lot 33)' })
+  @ApiOkResponse({ type: SourceTextDto })
+  @HttpCode(200)
+  @Post(':sid/text')
+  async readText(@CurrentUser() user: SessionUser, @Param('sid') sid: string): Promise<SourceTextView> {
+    return (await this.commands.execute<ReadSourceTextCommand, ReadSourceTextResult>(new ReadSourceTextCommand(user, sid))).text;
   }
 
   @ApiOperation({ summary: "Your friends' sources, except the ones they hide from friends: citations only (lot 5)" })
