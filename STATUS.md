@@ -27,6 +27,7 @@
 | 32 | The writing brief for AI apps: the piece's settings in `read_board`, the writing prompts as briefs, the whole piece as Markdown, search across projects | In progress |
 | 33 | Sources' text: the text of PDF, Word, OpenDocument, EPUB and text documents read when stored, searched in the library, and read by AI apps page by page | In progress |
 | 34 | Figure and paragraph display: figures' width, alignment, caption above or below, numbering and border; a first-line indent; sections from a new page; per-figure width, alignment and a page break, for every output and AI apps | In progress |
+| 35 | More chart kinds: a chronology (events and periods on a time line, in lanes), and a treemap, a radar, a box plot, flows (Sankey) and a waterfall, in the graph maker, every output and for AI apps | In progress |
 
 Lots 1 to 13 are done, and paperclip runs on the owner's server (below), with sign-ups
 closed until its operator, terms and email are set. Lots 14 and 15 do not block opening
@@ -34,6 +35,23 @@ it, and lots 16 to 24 come after it (all in [docs/brainstorm.md](docs/brainstorm
 [docs/brainstorm.md](docs/brainstorm.md#decided).
 
 The scope of each proposed lot is in [docs/brainstorm.md](docs/brainstorm.md).
+
+## Lot 35: the boundary
+
+Asked by the owner on 2026-12-03, while lots 29 to 34 were being built ("we must also add
+more graph kinds such as chronology"); built after lot 34 on the same branch. In:
+
+- **A chronology**: events at a date, or periods from a start to an end date, each with
+  its label, on one time line or in lanes by a column (a group, a person, a place), from a
+  table like any chart.
+- **Other kinds research writing lacks**: a treemap (parts of a whole, many of them), a
+  radar (profiles across a few measures), a box plot (how values spread, by group), flows
+  (a Sankey: from, to, how much) and a waterfall (how steps add up to a total).
+- Each with its roles and what it is good for in the graph maker, its checks
+  (`chartProblems`), drawn the same in Write mode, the preview and PDF, Word and published
+  pages, and in `make_chart`'s format for AI apps and the in-app AI's chart help.
+
+## Follow-ups (out of lot 35)
 
 ## Lot 34: the boundary
 

@@ -15,7 +15,7 @@ from the product owner, the others from the first brainstorm.
 ## How the lots depend on each other
 
 Build order: 10 in the middle of 2, then the rest of 2, then 3, then 8, then 4, then 9, then 5, then 6,
-then 7, then 11, then 12, then 13, then 25, then 26, 27 and 28 (all done), then 29 to 34. "Leaves room for"
+then 7, then 11, then 12, then 13, then 25, then 26, 27 and 28 (all done), then 29 to 35. "Leaves room for"
 means the lot must not close the door on a later one. It does not mean building it.
 
 | Lot | Needs | Leaves room for |
@@ -38,6 +38,7 @@ means the lot must not close the door on a later one. It does not mean building 
 | 31 Requests and comments for AI apps | 3, 5 (comments) | Requests on a section; the in-app AI answering requests too. |
 | 32 The writing brief for AI apps | 4 (prompts, the piece), 6 (search) | MCP prompts for apps that show them (Claude): the briefs are the same text. |
 | 33 Sources' text | 2 (documents), 7 (limits) | OCR for scans; quotes checked against their page. |
+| 35 More chart kinds | 8 (charts), 34 (figures) | Maps: a kind that needs map data, a lot of its own. |
 | 34 Figure and paragraph display | 26, 28 | Wrapping text around a figure; a table's own style. |
 | 12 Abuse limits | 7 | A shared limiter with more than one server: the budget and the cached usages are one service each. Paid storage, should it ever come: the quota reads one number per account. Lot 22's per-account fetch limits: `WriteBudget` is the shape of one. |
 
@@ -328,7 +329,7 @@ unchanged: Paged.js's CSS goes into constructed style sheets. What was verified 
 Left out, with reasons: finer breaks around long figures, a PDF made on the server, and
 Word's own pagination (decided).
 
-### Lots 29 to 34: paperclip for AI apps first (in progress)
+### Lots 29 to 35: paperclip for AI apps first (in progress)
 
 Asked on 2026-12-03, once ChatGPT was connected and used through the connector, which is
 to be the main way to use AI with paperclip. Their boundaries are in
@@ -345,6 +346,8 @@ to be the main way to use AI with paperclip. Their boundaries are in
 - **33, Sources' text**: documents read when stored, searched, and read by AI apps.
 - **34, Figure and paragraph display**: figures' size, place, captions and numbering;
   indents and section breaks.
+- **35, More chart kinds** (asked while 29 to 34 were built): a chronology, a treemap, a
+  radar, a box plot, flows and a waterfall.
 
 ### Lot 14: Lighter builds
 
