@@ -21,17 +21,19 @@
 | 26 | Document styles: a style sheet per project (each text type's font, size, weight, italic, underline, colour, spacing; the page, page numbers, header and footer, table of contents), for Write mode, Word, the print view and published pages, set by AI apps too | **Done**, deployed on the owner's server |
 | 27 | Footnotes and headings in the text: numbered notes of one's own, headings 2 and 3, for every output and for AI apps | **Done**, deployed on the owner's server |
 | 28 | A paged preview, and the PDF it prints: real pages, page numbers, notes at the foot of the page, the table of contents with its page numbers | **Done**, deployed on the owner's server |
-| 29 | AI where it can be used: the in-app AI shown only to people who connected one, AI apps first in Settings with how to connect ChatGPT and Claude, MCP-first words on the landing page | In progress |
-| 30 | Trust in AI apps: links back to paperclip in every answer, warnings on what a change leaves inconsistent, undoing an app's changes from the activity, an app shown on the board while it works | In progress |
-| 31 | Requests for the AI and comments for AI apps: a request written on a capsule, listed and answered by AI apps; comments read and written by them, credited to the app | In progress |
-| 32 | The writing brief for AI apps: the piece's settings in `read_board`, the writing prompts as briefs, the whole piece as Markdown, search across projects | In progress |
-| 33 | Sources' text: the text of PDF, Word, OpenDocument, EPUB and text documents read when stored, searched in the library, and read by AI apps page by page | In progress |
-| 34 | Figure and paragraph display: figures' width, alignment, caption above or below, numbering and border; a first-line indent; sections from a new page; per-figure width, alignment and a page break, for every output and AI apps | In progress |
-| 35 | More chart kinds: a chronology (events and periods on a time line, in lanes), and a treemap, a radar, a box plot, flows (Sankey) and a waterfall, in the graph maker, every output and for AI apps | In progress |
+| 29 | AI where it can be used: the in-app AI shown only to people who connected one, AI apps first in Settings with how to connect ChatGPT and Claude, MCP-first words on the landing page | **Done**, not yet deployed |
+| 30 | Trust in AI apps: links back to paperclip in every answer, warnings on what a change leaves inconsistent, undoing an app's changes from the activity, an app shown on the board while it works | **Done**, not yet deployed |
+| 31 | Requests for the AI and comments for AI apps: a request written on a capsule, listed and answered by AI apps; comments read and written by them, credited to the app | **Done**, not yet deployed |
+| 32 | The writing brief for AI apps: the piece's settings in `read_board`, the writing prompts as briefs, the whole piece as Markdown, search across projects | **Done**, not yet deployed |
+| 33 | Sources' text: the text of PDF, Word, OpenDocument, EPUB and text documents read when stored, searched in the library, and read by AI apps page by page | **Done**, not yet deployed |
+| 34 | Figure and paragraph display: figures' width, alignment, caption above or below, numbering and border; a first-line indent; sections from a new page; per-figure width, alignment and a page break, for every output and AI apps | **Done**, not yet deployed |
+| 35 | More chart kinds: a chronology (events and periods on a time line, in lanes), and a treemap, a radar, a box plot, flows (Sankey) and a waterfall, in the graph maker, every output and for AI apps | **Done**, not yet deployed |
 
-Lots 1 to 13 are done, and paperclip runs on the owner's server (below), with sign-ups
-closed until its operator, terms and email are set. Lots 14 and 15 do not block opening
-it, and lots 16 to 24 come after it (all in [docs/brainstorm.md](docs/brainstorm.md)). Decisions so far are listed in
+Lots 1 to 13 and 25 to 28 are done and run on the owner's server (below), open to
+sign-ups since its operator, terms and email were set. Lots 29 to 35 (AI apps first, the
+sources' text, figure display, more chart kinds) are done on their branch, waiting for the
+owner's merge, which deploys them. Lots 14 and 15 are proposed, and lots 16 to 24 come
+after (all in [docs/brainstorm.md](docs/brainstorm.md)). Decisions so far are listed in
 [docs/brainstorm.md](docs/brainstorm.md#decided).
 
 The scope of each proposed lot is in [docs/brainstorm.md](docs/brainstorm.md).
@@ -53,6 +55,41 @@ more graph kinds such as chronology"); built after lot 34 on the same branch. In
 
 ## Follow-ups (out of lot 35)
 
+- **A chronology of the board's own dated capsules** (the timeline view's dates) as a chart:
+  this lot draws chronologies from tables, as every chart.
+- **Maps**: a kind that needs map data, a lot of its own.
+- **Colours of a waterfall's rises and falls**: drawn in the theme's diverging pair; not
+  settable yet.
+
+## Lot 35: what was verified
+
+- `npm run check` passes (384 tests). `core/test/chart-kinds.test.ts`: which tables allow
+  each kind and why not; the roles guessed (a chronology's date and name, flows' from and
+  to, a radar's measures); a radar under three measures, flows from and to one column, and
+  a chronology's end of another type refused with the reason; a renamed column followed in
+  `end`; a published chronology keeping its end column; a chronology in lanes with a period
+  that ends before it starts drawn as an event, and said; a treemap by groups, biggest
+  first, a negative part left out and said; a radar's round scales per measure; boxes from
+  quartiles with an outlier as a point, and a note under five values; flows adding up, a
+  flow to itself left out, and a loop drawn with its starts and ends apart; a waterfall's
+  steps from the running total, and the total from zero, in the chart's language.
+- In a headless Chrome on the dev server (the API on this branch, its three migrations run), with the test account: six charts made from six CSV tables (a chronology in lanes with periods and events,
+  a treemap, a radar, box plots, flows, a waterfall) drawn on their cards, in Write mode
+  and in the paged preview; looked at in screenshots of the preview's pages 3 to 5. Two
+  things were found there and fixed: an event's label ran into a period's on the same lane
+  (now above the mark), and the waterfall's total had the rising steps' colour (now grey).
+
+## Lot 35: what was not verified
+
+- **The graph maker driven by hand** with the new kinds: its role fields come from
+  core's `rolesOf`; the charts were set through changes, not clicked together.
+- **A published page's interactive charts** of the new kinds: the reader draws with the
+  same ECharts set-up; no page was published with one.
+- **The in-app AI's chart help and AI apps' `make_chart`** with the new kinds: their format
+  lists them; no AI was asked for one.
+- **Weight**: ECharts' chunk grows from 224 KB to 254 KB gzipped (custom series, treemap,
+  radar, box plot, Sankey); it still loads only when a chart is shown.
+
 ## Lot 34: the boundary
 
 Asked by the owner on 2026-12-03, after lots 29 to 33 were planned: "additional display
@@ -69,6 +106,41 @@ options handling graphs, images, paragraph and so on, available for mcp". In:
   `change_board`'s).
 
 ## Follow-ups (out of lot 34)
+
+- **Text wrapping around a figure** (beside it rather than above and below): each output
+  wraps differently (Word anchors, the paged preview floats); a lot of its own.
+- **A caption written for one figure**, other than its source and number.
+- **The Markdown export** keeps no width or side: Markdown has none.
+
+## Lot 34: what was verified
+
+- `npm run check` passes. `core/test/layout.test.ts`: the figures' defaults, a capsule's
+  display over the layout's, `figureCss`; the figures, `firstLine`, `sectionBreak` and a
+  capsule's display checked and rounded, wrong ones refused with the reason;
+  `core/test/ops.test.ts`: a display set, the same one changing nothing, an empty one being
+  none, a wrong side refused; `core/test/writing.test.ts`: figures numbered in the order of
+  the piece, "**Figure 1.** A photo of a club. Source: …" only when the layout numbers
+  them, and published so with a figure's own display; `api/test/publishing.test.ts`: a
+  published picture at 40% on the left with the layout's border and its numbered caption
+  above it, and a link to a picture elsewhere at the layout's 80%.
+- In a headless Chrome on the dev server (the API on this branch, its three migrations run), with the test account: figures numbered, captions above, a border and 80% in the layout, a picture at 50%
+  on the right with a page break before it, a first-line indent of 18 pt and each section
+  on a new page. Write mode: the frames' width and side, "Figure 1." to "Figure 7." above
+  them, the dashed "A new page starts here" before the picture, a **How this block is laid
+  out** menu on each block. The preview: the picture on page 2, Findings on page 3,
+  paragraphs indented 24 px (18 pt). The break before the picture was first ignored there
+  (an inline style, which Paged.js does not read); it is a class with a rule in the pages'
+  CSS now. Word (its XML read): `firstLine` 360 twips in the body style, a page break
+  before the picture, its paragraph on the right with a border and the picture 300 px wide
+  (50% of the text), captions before their figures, Findings with `pageBreakBefore`, the
+  charts 480 px wide.
+
+## Lot 34: what was not verified
+
+- **The Word file opened in Word**: its XML was read, not opened.
+- **The Layout panel's new fields set by hand**: the layout was set through changes in
+  the check; the panel itself was not screenshotted.
+- **A published page in a browser**: its HTML is checked by the API test.
 
 ## Lot 33: the boundary
 
@@ -92,6 +164,37 @@ In:
 - **Scans** (a PDF of pictures): OCR is a lot of its own; the panel says the text could not
   be read.
 - **Old Word (.doc), RTF, spreadsheets and audio**: not read; each needs its own reader.
+- **Searching the documents of friends' and shared sources** from the library: the search
+  covers your own documents; AI apps read a shared one through its project.
+- **Reading a document's text in the app** (a reader view): the text is for search and
+  AI apps for now.
+
+## Lot 33: what was verified
+
+- `npm run check` passes. `api/test/source-text.test.ts`: a PDF read page by page (a
+  real one, written by the test, read by pdf.js), Word, OpenDocument, an EPUB in reading
+  order, plain text, a picture and a table not read and why, a broken document "failed", a
+  PDF with no text "a scan"; the search's words; a PDF stored, read, found on its page with
+  the words marked, not by another account; replaced by a text file, found by its new
+  words only; its document removed, its text and index rows gone; documents stored before
+  lot 33 read on demand and by `ReadAllSourceTextsCommand`; a deleted source taking its
+  index rows. `api/test/mcp.test.ts`: `search_library` finding a passage inside a
+  document, `read_source` giving the first pages, one page, the passages holding a word,
+  the owner's note to the owner only, and a source of another member through a project
+  citing it.
+- The compiled API reads a PDF with unpdf (an ES module, loaded from the CommonJS build).
+- In a headless Chrome on the dev server (the API on this branch, its three migrations run), with the test account: a two-page PDF stored from the page; the library's search "grandmasters gender"
+  listed it under **Inside your documents**, p. 2, the two words marked; its panel said
+  "Its text is read (2 pages)…".
+
+## Lot 33: what was not verified
+
+- **Large documents**: a 300-page book's time and memory to read, and the 60-second limit,
+  were not tried; the tests read small documents.
+- **Documents from the wild**: Word and EPUB files made by Word, Pages or Calibre; the
+  tests build small ones by hand.
+- **The deploy step** reading the documents stored before lot 33: it runs on the next
+  deploy (`scripts/deploy.sh`).
 
 ## Lot 32: the boundary
 
@@ -110,6 +213,25 @@ In:
 
 ## Follow-ups (out of lot 32)
 
+- **MCP prompts** for apps that show them (Claude): the briefs would be the same text.
+
+## Lot 32: what was verified
+
+- `npm run check` passes. `core/test/piece-markdown.test.ts`: the whole piece (title,
+  sections, figures as the caller writes them, citations and notes), and one section with
+  only its notes and each block after its capsule. `api/test/mcp.test.ts`: `read_board`
+  naming the preset, language, citation style, words written and aimed at and the style
+  notes; `read_piece` whole and by section; `list_prompts` with the built-in prompts and
+  one of the person's; `writing_brief` filling Draft for a section with what the person
+  adds and how to save the answer, refusing a block's prompt for a section, filling the
+  person's prompt for a block; `search_boards` with a link to the capsule.
+
+## Lot 32: what was not verified
+
+- **A Markdown export downloaded** since its text comes from core's writer: the same code,
+  not downloaded.
+- **ChatGPT or Claude running a brief** end to end.
+
 ## Lot 31: the boundary
 
 In:
@@ -125,6 +247,30 @@ In:
   app ("via ChatGPT"), shown so in the app.
 
 ## Follow-ups (out of lot 31)
+
+- **Requests on a section**, not only a capsule.
+- **The in-app AI answering requests**: AI apps do; the chat could later.
+- **The import format** does not carry a request's words yet.
+
+## Lot 31: what was verified
+
+- `npm run check` passes. `core/test/ops.test.ts`: a request set with its words, said once
+  in the history, edited, done, cleared, too long refused, replayed the same;
+  `core/test/undo.test.ts`: undone like any field. `api/test/mcp.test.ts`: `list_requests`
+  giving the request with its project, topic and words; `read_board` marking it;
+  `finish_request` leaving the answer as a comment via the app and marking the request
+  done; a capsule with no request refused; `add_comment`, `read_comments` and
+  `resolve_comment`; the comments' `via` in the app's list.
+- In a headless Chrome on the dev server (the API on this branch, its three migrations run), with the test account and an AI app connected to it (a consent row put in the dev database for the check,
+  and removed after): **Ask an AI…** in the capsule's panel, the request written and
+  saved, "Waiting for an AI: Find the federation report and cite it.", and the card's AI
+  mark.
+
+## Lot 31: what was not verified
+
+- **A comment "via" an app** in the browser: in the API's list; its look in the panel was
+  not seen.
+- **ChatGPT doing a request** end to end.
 
 ## Lot 30: the boundary
 
@@ -148,12 +294,36 @@ In:
 
 - **Undoing an accepted chat proposal** the same way: the in-app AI's changes go through a
   proposal the person reviewed; the same table would hold them.
+- **An app undoing its own last call** (a tool): undoing is the person's, from the
+  activity.
+
+## Lot 30: what was verified
+
+- `npm run check` passes. `core/test/runs.test.ts`: a call's changes all undone when
+  nobody touched them; what someone changed again since kept and counted; the text put
+  back without marking the capsule written; a deleted capsule back at its place, unless it
+  left the trash since; a call undone twice changing nothing; the warnings on the capsules
+  touched (never others), and in the outline. `api/test/mcp.test.ts`: an answer with its
+  warnings and the link to the project, `read_board`'s link apart from its JSON, the app in
+  the board's presence, the activity's `undo`, the undo answering `{ undone: 2, kept: 1 }`,
+  refused to a stranger, and once only.
+- In a headless Chrome on the dev server (the API on this branch, its three migrations run), with the test account: a call of an app made through `ChangeBoardCommand` on the dev database (a capsule
+  marked written with no text, a topic's description changed), whose answer warned "is
+  marked written but has no text"; in the activity, "Check AI (AI) added 1 capsule,
+  changed a topic or a setting" with **Undo these changes**; clicked: "Undone.", the
+  capsule gone, the description back, the button gone.
+
+## Lot 30: what was not verified
+
+- **The app shown on the board in a browser**: the call came from another process than
+  the API, whose presence lives in memory; the API test checks the presence entry.
+- **How ChatGPT and Claude show the links and warnings**: they are text in the answers.
 
 ## Lot 29: the boundary
 
-Built with lots 30 to 34 on branch `lots-29-34-mcp-first`, one commit per lot, one pull
+Built with lots 30 to 35 on branch `lots-29-34-mcp-first`, one commit per lot, one pull
 request: the same exception to "one lot per branch" as lots 26 to 28, asked by the owner
-("go for everything 29 to 33, review when you're done"), the lots touching the connector in
+("go for everything 29 to 33, review when you're done"; 34 and 35 asked on the way), the lots touching the connector in
 turn. In:
 
 - **The in-app AI shows only to someone who connected one** (their own key, or this
@@ -172,6 +342,23 @@ turn. In:
 Nothing changes on the server: its AI routes answer without a connection as before.
 
 ## Follow-ups (out of lot 29)
+
+## Lot 29: what was verified
+
+- `npm run check` passes; every new sentence has its French.
+- In a headless Chrome on the dev server (the API on this branch, its three migrations run), with the test account (no AI connected inside paperclip) and an AI app connected: no **Ask your AI** on
+  the board, no AI menu in Write mode, **Ask an AI…** in the capsule panel; Settings lists
+  **AI apps** before **AI inside paperclip** (optional), the latter folded behind **Connect
+  an AI with a key**, with the steps for ChatGPT and Claude and a first thing to ask.
+
+## Lot 29: what was not verified
+
+- **The ChatGPT and Claude steps against those apps' menus today**: their labels change;
+  written from their settings as they were.
+- **With an AI connected inside paperclip** (a key): no key was used in the check; the
+  buttons show on the condition **Fill in with AI** has used since lot 3.
+- **With no AI app and no key**, in the browser: "waiting for AI" hidden is the same
+  condition, false; not driven.
 
 ## Lot 28: the boundary
 

@@ -329,11 +329,11 @@ unchanged: Paged.js's CSS goes into constructed style sheets. What was verified 
 Left out, with reasons: finer breaks around long figures, a PDF made on the server, and
 Word's own pagination (decided).
 
-### Lots 29 to 35: paperclip for AI apps first (in progress)
+### Lots 29 to 35: paperclip for AI apps first (done)
 
 Asked on 2026-12-03, once ChatGPT was connected and used through the connector, which is
-to be the main way to use AI with paperclip. Their boundaries are in
-[STATUS.md](../STATUS.md).
+to be the main way to use AI with paperclip. Their boundaries, and what was verified, are
+in [STATUS.md](../STATUS.md).
 
 - **29, AI where it can be used**: the in-app AI only for people who connected one; AI
   apps first in Settings.
@@ -666,6 +666,25 @@ server's messages in the interface's language.
     corrects itself rather than leaving a broken capsule.
   - **Pictures and tables only**: they have a place on a capsule; other documents wait for
     lot 21.
+- **2026-12-03, paperclip for AI apps first (lots 29 to 35)**:
+  - **AI apps are the main way**: the AI inside paperclip stays, on a person's own key,
+    but shows only to someone who connected one; Settings puts AI apps first.
+  - **A capsule written with no text is a warning, not a refusal** (asked of ChatGPT's
+    import): the app is told after its change and puts it right in the same turn, and an
+    import never stops halfway.
+  - **An app's changes apply at once and are undone afterwards**, from the activity, by
+    what each call touched before and after, rather than proposals to accept: AI apps
+    already ask their person before a change. What someone changed again since is kept.
+  - **The writing prompts reach apps as tools** (`writing_brief`), not MCP prompts:
+    ChatGPT shows no MCP prompts, and the text an app gets is the same.
+  - **Documents' text is read once, on the server, into SQLite's full-text index** (FTS5),
+    not counted in the quota (the documents are), read in the background so storing a
+    document stays as fast as before.
+  - **Figure numbering, borders, first-line indents and section breaks are off by
+    default**, in every preset, so no existing piece changes look when they arrive.
+  - **New chart kinds draw in the browser like the others** (core builds the option,
+    ECharts draws), so cards, exports, the preview and published pages need nothing of
+    their own; the chronology and the waterfall are ECharts custom series.
 
 ## Open decisions
 
