@@ -375,7 +375,11 @@ export function applyOp(board: Board, op: Op, ctx: { at: string; by: Actor }): B
       if (unchosen && !('language' in patch)) delete next.language;
       // Choosing English on such a board is a change, though it already read as English.
       const choosing = unchosen && 'language' in patch;
-      if (b.writing && !choosing && JSON.stringify({ ...next, language: next.language ?? now.language }) === JSON.stringify(now)) return board;
+      // Compared key by key: the language put back at the end must not make a change of nothing one.
+      const was = now as Record<string, unknown>;
+      const will = { ...next, language: next.language ?? now.language } as Record<string, unknown>;
+      const same = [...new Set([...Object.keys(was), ...Object.keys(will)])].every((k) => JSON.stringify(was[k]) === JSON.stringify(will[k]));
+      if (b.writing && !choosing && same) return board;
       b.writing = next as Writing;
       break;
     }

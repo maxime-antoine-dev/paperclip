@@ -7,7 +7,7 @@
 // instead, which the policy does not govern, so the preview works on the server as it does
 // in development without loosening the policy.
 
-import { PAPER_INK, pageLine, pageNumberText, PAGE_SIZES, type Layout } from '@paperclip/core/layout';
+import { pageLine, pageNumberText, PAGE_SIZES, type Layout } from '@paperclip/core/layout';
 
 type PagedModule = typeof import('pagedjs');
 type Handle = { remove(): void };
@@ -64,7 +64,7 @@ export function pageCss(layout: Layout): string {
   const m = p.margins;
   return `
 @page { size: ${size.width}mm ${size.height}mm; margin: ${m.top}mm ${m.right}mm ${m.bottom}mm ${m.left}mm;
-  @footnote { float: bottom; border-top: 0.5pt solid ${PAPER_INK}; padding-top: 4pt; margin-top: 8pt; } }
+  @footnote { float: bottom; border-top: 0.5pt solid var(--color-sheet-ink); padding-top: 4pt; margin-top: 8pt; } }
 .paged-note { float: footnote; }
 ::footnote-call { content: counter(footnote); vertical-align: super; font-size: 0.7em; line-height: 0; }
 ::footnote-marker { content: counter(footnote-marker) ". "; }

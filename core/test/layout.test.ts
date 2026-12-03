@@ -23,6 +23,8 @@ describe('a document’s layout (lot 26)', () => {
     expect(cleanLayoutPatch({ styles: { h1: { size: '20.3', color: '#ABC', font: 'lora', lineHeight: 1.234 } }, page: { margins: { top: 30 }, numbers: { from: 3 } } }))
       .toEqual({ styles: { h1: { size: 20.5, color: '#aabbcc', font: 'lora', lineHeight: 1.25 } }, page: { margins: { top: 30 }, numbers: { from: 3 } } });
     expect(cleanLayoutPatch({ styles: { h1: null, body: { color: '' } } })).toEqual({ styles: { h1: null, body: { color: '' } } });
+    // Rounded in decimal: 1.15 stays 1.15, not 1.1500000000000001.
+    expect(cleanLayoutPatch({ styles: { h1: { lineHeight: 1.15, size: 10.3 } } })).toEqual({ styles: { h1: { lineHeight: 1.15, size: 10.5 } } });
     const refused = (raw: unknown) => { try { cleanLayoutPatch(raw); return ''; } catch (e) { return e instanceof LayoutError ? e.message : 'other'; } };
     expect(refused({ styles: { h4: {} } })).toMatch(/no text type "h4"/);
     expect(refused({ styles: { body: { weight: 700 } } })).toMatch(/no "weight"/);
@@ -42,6 +44,11 @@ describe('a document’s layout (lot 26)', () => {
     expect(stored).toEqual({ styles: { h1: { color: '#123456' } }, page: { numbers: { place: 'top-right' } } });
     stored = storedLayout(stored, { styles: { h1: null }, page: null });
     expect(stored).toBeUndefined();
+    // Resetting what was never set leaves nothing behind, so the board does not change.
+    expect(storedLayout(undefined, { styles: { body: null } })).toBeUndefined();
+    expect(storedLayout({ page: { header: 'x' } }, { styles: { body: { size: null } } })).toEqual({ page: { header: 'x' } });
+    const b = emptyBoard([], defaultWriting('article'));
+    expect(applyOp(b, { op: 'updateWriting', patch: { layout: { styles: { body: null } } } }, { at, by }).writing).not.toHaveProperty('layout');
   });
 
   it('is changed by updateWriting, merged, in the history, the same on every replay', () => {

@@ -3,7 +3,7 @@
 // made, others see it live, and undo takes it back. Typed numbers and text are saved when
 // the field is left or Enter is pressed, not at each key.
 
-import { useEffect, useId, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, Italic, RotateCcw, Underline } from 'lucide-react';
 import { FONTS, type FontId } from '@paperclip/core/fonts';
 import {
@@ -33,6 +33,30 @@ function NumberField({ id, label, value, min, max, step, onCommit, hint }: {
         onChange={(e) => setDraft(e.target.value)} onBlur={commit}
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit(); } }} />
     </Field>
+  );
+}
+
+/**
+ * A colour, sent once chosen: the picker reports every step of a drag, which would each be a
+ * change in the history. It is sent when the picker is left, or a moment after it stops.
+ */
+function ColorField({ id, value, onCommit }: { id: string; value: string; onCommit: (c: string) => void }) {
+  const [draft, setDraft] = useState(value || PAPER_INK);
+  const timer = useRef<number | null>(null);
+  useEffect(() => setDraft(value || PAPER_INK), [value]);
+  useEffect(() => () => { if (timer.current != null) clearTimeout(timer.current); }, []);
+  const commit = (c: string) => {
+    if (timer.current != null) { clearTimeout(timer.current); timer.current = null; }
+    if (c !== (value || PAPER_INK)) onCommit(c);
+  };
+  return (
+    <input id={id} type="color" value={draft} onBlur={() => commit(draft)}
+      onChange={(e) => {
+        const c = e.target.value;
+        setDraft(c);
+        if (timer.current != null) clearTimeout(timer.current);
+        timer.current = window.setTimeout(() => commit(c), 600);
+      }} />
   );
 }
 
@@ -104,7 +128,7 @@ export function LayoutPanel({ open, onClose, layout, dispatch }: {
             <div className="field">
               <label className="field__label" htmlFor={`${id}-color`}>{t('Colour')}</label>
               <div className="layout__color">
-                <input id={`${id}-color`} type="color" value={s.color || PAPER_INK} onChange={(e) => setStyle({ color: e.target.value })} />
+                <ColorField id={`${id}-color`} value={s.color} onCommit={(c) => setStyle({ color: c })} />
                 <Button size="sm" variant="ghost" disabled={!s.color} onClick={() => setStyle({ color: '' })}>{t('Ink')}</Button>
               </div>
             </div>

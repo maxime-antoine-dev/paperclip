@@ -206,6 +206,28 @@ describe('writing settings (lot 4)', () => {
     expect(() => normalizeOp({ op: 'updateWriting' })).toThrow('Nothing to change.');
   });
 
+  it('merge a layout change into what the board keeps, take a setting back with null, and replay the same (lot 26)', () => {
+    const ops: Op[] = [
+      normalizeOp({ op: 'updateWriting', patch: { layout: { styles: { h1: { font: 'lora', size: '18' } }, page: { numbers: { from: 2 } } } } }),
+      { op: 'updateWriting', patch: { layout: { styles: { h1: { color: '#ABCDEF' } } } } },
+      { op: 'updateWriting', patch: { style: 'Short.' } },
+      { op: 'updateWriting', patch: { layout: { styles: { h1: { size: null } }, page: null } } },
+    ];
+    const b = run(emptyBoard(), ...ops);
+    // Merged, not replaced; null took the size and the page back to the preset's; the rest stays.
+    expect(b.writing?.layout).toEqual({ styles: { h1: { font: 'lora', color: '#abcdef' } } });
+    expect(b.writing?.style).toBe('Short.');
+    // The same log gives the same board, as a browser and the API replay it.
+    clock = 0;
+    const again = run(emptyBoard(), ...ops);
+    expect(JSON.stringify(again.writing)).toBe(JSON.stringify(b.writing));
+    // A change that changes nothing returns the board as it was.
+    expect(applyOp(b, { op: 'updateWriting', patch: { layout: { styles: { h1: { font: 'lora' } } } } }, ctx())).toBe(b);
+    // Taking the last setting back leaves no layout at all.
+    expect(run(b, { op: 'updateWriting', patch: { layout: { styles: null } } }).writing).not.toHaveProperty('layout');
+    expect(() => run(b, { op: 'updateWriting', patch: { layout: { styles: { h1: { size: 500 } } } } })).toThrow(OpError);
+  });
+
   it('have a language since lot 6: none until one is chosen (read as English), one of the piece languages', () => {
     const old = run(emptyBoard(), { op: 'updateWriting', patch: { length: 10 } });
     expect(old.writing).not.toHaveProperty('language');

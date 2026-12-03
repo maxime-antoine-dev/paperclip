@@ -44,7 +44,10 @@ export function PreviewPiece({ piece, title, figures, print, onClose }: Props) {
   }, [figures]);
 
   // While the preview is open: the app behind is inert, the theme light (paper is printed with
-  // the light theme's ink, as the pages show), and Escape closes it.
+  // the light theme's ink, as the pages show), and Escape closes it. Set up once: the page
+  // behind re-rendering (a live edit) must not move the focus or the theme.
+  const closing = useRef(onClose);
+  closing.current = onClose;
   useEffect(() => {
     const app = document.getElementById('root');
     const html = document.documentElement;
@@ -52,14 +55,14 @@ export function PreviewPiece({ piece, title, figures, print, onClose }: Props) {
     html.setAttribute('data-theme', 'light');
     if (app) app.inert = true;
     close.current?.focus();
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closing.current(); };
     document.addEventListener('keydown', onKey);
     return () => {
       if (theme == null) html.removeAttribute('data-theme'); else html.setAttribute('data-theme', theme);
       if (app) app.inert = false;
       document.removeEventListener('keydown', onKey);
     };
-  }, [onClose]);
+  }, []);
 
   useEffect(() => {
     if (!urls) return;

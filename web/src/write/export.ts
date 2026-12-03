@@ -280,7 +280,8 @@ async function toDocx(piece: Piece, title: string, figures: ReadonlyMap<string, 
       case 'list': {
         const instance = ++lists;
         return b.items.map((it, j) => new d.Paragraph({
-          style: 'ListParagraph',
+          // docx gives a bullet the List Paragraph style itself: naming it too would write it twice.
+          ...(b.ordered ? { style: 'ListParagraph' } : {}),
           children: [...(j === 0 ? start : []), ...runs(it), ...(j === b.items.length - 1 ? end : [])],
           ...(b.ordered ? { numbering: { reference: 'ordered', level: 0, instance } } : { bullet: { level: 0 } }),
         }));

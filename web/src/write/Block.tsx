@@ -265,6 +265,8 @@ function TextEditor({ capsuleId, text, editor, reset, dispatch, placeholder }: {
     const el = editor.current;
     if (!el) return;
     const { selectionStart: a, selectionEnd: b, value } = el;
+    // ^[ and ] would take the text past its limit, which the save would refuse.
+    if (value.length + 3 > LIMITS.text.text) return;
     const chosen = value.slice(a, b);
     const v = `${value.slice(0, a)}^[${chosen}]${value.slice(b)}`;
     setDraft(v);

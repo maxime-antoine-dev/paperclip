@@ -66,6 +66,20 @@ on demand, its CSS through constructed style sheets so the app's CSP stays as it
   foot, the fonts loaded, and Chrome reported **no** CSP violation (a first run reported the
   empty `<style>` Paged.js makes; it is now kept out of the page).
 
+- **The review of the three lots** (`/code-review high`) found nine problems, all fixed
+  and tested: a layout change could not be undone (its undo now takes out what it added and
+  puts back what it changed or reset, `layoutUndo`, tested in `core/test/undo.test.ts`); a
+  Word bullet list named its style twice, which Word reads as damaged XML (one style per
+  list paragraph now, checked in the generated XML); dragging across the colour picker sent
+  a change at each step (sent once chosen now); resetting what was never set stored nulls
+  and a change of nothing; line heights stored as 1.1500000000000001; the preview moving
+  the focus back to Close whenever the page behind re-rendered; the Note button able to
+  push a text past its limit; a raw colour in the page's CSS (a token now); and the three
+  lots on one branch (the owner's request, said in lot 26's boundary). The test the
+  definition of done asks for in `core/test/ops.test.ts` found one more: a layout change
+  that changed nothing was still a change on a board that never chose a language (the
+  writing settings are compared key by key now).
+
 ## Lot 28: what was not verified
 
 - **Printing from the print dialog** by hand, and other browsers' print engines: the PDF
@@ -114,7 +128,9 @@ outline's note count.
 ## Lot 26: the boundary
 
 Asked by the owner on 2026-12-03, with lots 27 and 28; built on branch
-`lots-26-28-document-layout`, one commit per lot, one pull request. In:
+`lots-26-28-document-layout`, one commit per lot, one pull request: an exception to "one lot
+per branch", asked by the owner ("do all the lots, then review, then the PR"), the three
+lots touching the same files in turn. In:
 
 - **A style sheet per project** in the writing settings: twelve text types (title,
   headings 1 to 3, body, quote, list, caption, note, references, header, footer), each with

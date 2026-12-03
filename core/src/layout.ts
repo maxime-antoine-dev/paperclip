@@ -194,12 +194,37 @@ export function storedLayout(stored: LayoutPatch | undefined, patch: LayoutPatch
     if (!isObj(v)) return v;
     const out: Record<string, unknown> = {};
     for (const [k, x] of Object.entries(v)) {
-      const p = prune(x);
+      // A null left over is a reset of something the board never set: nothing to keep.
+      const p = x === null ? undefined : prune(x);
       if (p !== undefined && !(isObj(p) && !Object.keys(p).length)) out[k] = p;
     }
     return Object.keys(out).length ? out : undefined;
   };
   return prune(merged(stored ?? {}, patch)) as LayoutPatch | undefined;
+}
+
+/**
+ * The change that takes a board's stored layout from `after` back to `before` (undo, lot 26):
+ * what the change added is taken out (`null`), what it changed or took out is put back.
+ * Null when they are the same.
+ */
+export function layoutUndo(before: LayoutPatch | undefined, after: LayoutPatch | undefined): LayoutPatch | null {
+  const back = (b: unknown, a: unknown): unknown => {
+    if (isObj(b) && isObj(a)) {
+      const out: Record<string, unknown> = {};
+      for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+        if (!(k in b)) out[k] = null;
+        else if (!(k in a)) out[k] = b[k];
+        else {
+          const d = back(b[k], a[k]);
+          if (d !== undefined) out[k] = d;
+        }
+      }
+      return Object.keys(out).length ? out : undefined;
+    }
+    return JSON.stringify(a) === JSON.stringify(b) ? undefined : b;
+  };
+  return (back(before ?? {}, after ?? {}) as LayoutPatch | undefined) ?? null;
 }
 
 // ---- Checking a change ------------------------------------------------------------------------
@@ -214,7 +239,7 @@ const STYLE_KEYS: ReadonlySet<string> = new Set(['font', 'size', 'bold', 'italic
 function num(v: unknown, [min, max]: readonly [number, number], step: number, what: string): number {
   const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
   if (!Number.isFinite(n) || n < min || n > max) return fail(`${what} is a number from ${min} to ${max}.`);
-  return Math.round(n / step) * step;
+  return Number((Math.round(n / step) * step).toFixed(2));
 }
 const bool = (v: unknown, what: string): boolean => (typeof v === 'boolean' ? v : fail(`${what} is true or false.`));
 const oneOf = <T extends string>(v: unknown, ids: readonly { id: T }[], what: string): T =>
