@@ -2,6 +2,14 @@
 # Two containers: web (nginx with the app, the only one published) and api (the NestJS API,
 # its data in the paperclip-data volume). Settings go in a .env file next to this one (see
 # .env.example). All are optional.
+
+# Docker keeps each container's log in a file that otherwise grows forever.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
 services:
   api:
     build:
@@ -22,14 +30,19 @@ services:
     volumes:
       - paperclip-data:/data
     restart: unless-stopped
+    logging: *logging
 
   web:
     build:
       context: .
       dockerfile: web/Dockerfile
     image: paperclip-web
+    # Published on this machine only (BIND_ADDRESS): an HTTPS proxy on the same machine reaches
+    # it, the internet does not. Docker's published ports go around a firewall such as ufw.
+    # A proxy on another machine needs BIND_ADDRESS=0.0.0.0, and that machine's address only
+    # let through.
     ports:
-      - "${PORT:-8787}:8080"
+      - "${BIND_ADDRESS:-127.0.0.1}:${PORT:-8787}:8080"
     environment:
       API_URL: http://api:8787
       # The address or network of the reverse proxy in front, if any (docs/deploy.md).
@@ -39,6 +52,7 @@ services:
       api:
         condition: service_healthy
     restart: unless-stopped
+    logging: *logging
 
 volumes:
   paperclip-data:

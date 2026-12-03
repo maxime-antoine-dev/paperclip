@@ -1,0 +1,47 @@
+name: Deploy
+
+# A push to main deploys it to the server: one SSH command, which the server's key limits to
+# running scripts/deploy.sh in its checkout (docs/deploy.md, "Deploying from GitHub"). The
+# images are built on the server, so this job only waits. The checks are not run again
+# here: `npm run check` runs before every commit, and a version that does not build or start
+# leaves the running one in place.
+#
+# Does nothing until the repository has the secrets VPS_HOST, VPS_USER and VPS_SSH_KEY, so
+# a fork deploys nowhere.
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSE'
+  workflow_dispatch:
+
+# One deploy at a time; a push during a deploy waits for it.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Deploy over SSH
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          if [ -z "$VPS_HOST" ] || [ -z "$VPS_USER" ] || [ -z "$VPS_SSH_KEY" ]; then
+            echo "::notice::VPS_HOST, VPS_USER or VPS_SSH_KEY is not set: nothing deployed."
+            exit 0
+          fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy
+          chmod 600 ~/.ssh/deploy
+          ssh -i ~/.ssh/deploy -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 \
+            "$VPS_USER@$VPS_HOST" deploy

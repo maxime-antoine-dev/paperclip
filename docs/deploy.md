@@ -64,8 +64,9 @@ upgrade migrates by itself (section 7).
 
 ## 3. HTTPS in front
 
-Only the `web` container is published, on port 8787 (`PORT`). Your proxy forwards
-everything to it. With Caddy on the same machine:
+Only the `web` container is published, on port 8787 (`PORT`) of `127.0.0.1`
+(`BIND_ADDRESS`): the proxy on the same machine reaches it, the internet does not. Your
+proxy forwards everything to it. With Caddy on the same machine:
 
 ```
 paperclip.example.org {
@@ -102,7 +103,9 @@ machine reaches the container through Docker's network, from an address in
 each request's address; once `REAL_IP_FROM` is right, it is your visitor's, not
 `172.x.0.1`. A proxy on another machine: its address.
 
-Do not let the internet reach port 8787 without the proxy: close it in the firewall.
+A proxy on another machine needs `BIND_ADDRESS=0.0.0.0`, and then only that machine let
+through to the port. A firewall such as ufw does not do it on its own: Docker's published
+ports go around it.
 
 ## 4. Before you open it
 
@@ -176,8 +179,7 @@ where only you can read it.
   errors (each with the request's method and path, never its query string), and emails
   when there is no SMTP. The backup and the purge print one line each to whoever runs
   them: cron mails it to you, or add `>> /var/log/paperclip-cron.log 2>&1`. `LOG_FORMAT=json` writes one JSON
-  object per line. Limit Docker's log size in `/etc/docker/daemon.json`
-  (`"log-opts": {"max-size": "10m", "max-file": "5"}`), or the logs grow forever.
+  object per line. `docker-compose.yml` keeps each container's log to five files of 10 MB.
 - **A busy database** answers 503 `DATABASE_BUSY` and the app tries again by itself. A few
   in the logs are harmless; many mean the disk is too slow or something holds the
   database (a long `sqlite3` session, a backup tool copying the file directly).
@@ -188,6 +190,15 @@ where only you can read it.
 
 ```sh
 cd /srv/paperclip
+sh scripts/deploy.sh
+```
+
+[`scripts/deploy.sh`](../scripts/deploy.sh) brings the checkout to `origin/main`, builds the
+new images while the old containers serve, takes a backup, starts the new version (which
+migrates) and waits for it to answer through its own nginx. If it does not, it starts the
+previous images again and prints where the backup is. By hand, it is:
+
+```sh
 docker compose exec -T api node api/dist/backup.js     # a backup from just before
 git pull
 docker compose up -d --build                           # migrates, then starts
@@ -196,6 +207,28 @@ docker compose up -d --build                           # migrates, then starts
 Read [STATUS.md](../STATUS.md) for what changed. A migration is never undone by starting
 the older version: to go back, restore the backup taken before the upgrade (section 8)
 with the older version's images.
+
+### Deploying from GitHub
+
+[`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml) deploys each push to `main`
+(not one that changes only Markdown or `docs/`), or a run started by hand. It is one SSH
+command: the images are built on the server, so the job only waits, about two minutes when
+the dependencies did not change. It does not run the checks again: `npm run check` runs
+before every commit, and a version that does not build or start leaves the running one in
+place.
+
+It needs three secrets in the repository (Settings › Secrets and variables › Actions):
+`VPS_HOST`, `VPS_USER` and `VPS_SSH_KEY`, a private key made for it alone. Without them,
+a push deploys nothing. On the server, its public key goes in the user's
+`~/.ssh/authorized_keys` limited to the deploy, so that the key, if it leaks, can do
+nothing else:
+
+```
+restrict,command="cd /srv/paperclip && sh scripts/deploy.sh" ssh-ed25519 AAAA... paperclip-deploy
+```
+
+The user needs Docker and the checkout (`git clone` of this repository, its `.env` beside
+`docker-compose.yml`).
 
 ## 8. Restoring
 

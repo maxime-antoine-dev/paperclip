@@ -21,4 +21,4 @@ ENV API_URL=http://api:8787 MAX_BODY_SIZE=40m REAL_IP_FROM=127.0.0.1/32
 COPY web/nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/web/dist /usr/share/nginx/html
 EXPOSE 8080
-HEALTHCHECK --interval=30s --timeout=5s CMD wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --start-interval=2s CMD wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1

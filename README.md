@@ -141,7 +141,9 @@ docker compose up -d
 
 This runs two containers. `web` serves the app with nginx and forwards `/api` to `api`,
 the API, which keeps everything in the `paperclip-data` volume. Only `web` is published,
-on port 8787 (or `PORT`). The API runs its migrations each time it starts.
+on port 8787 (or `PORT`) of this machine only (`BIND_ADDRESS`, `127.0.0.1` by default). The
+API runs its migrations each time it starts. `scripts/deploy.sh` upgrades a server from
+`main`, and `.github/workflows/deploy.yml` runs it on each push (docs/deploy.md).
 
 Put it behind a reverse proxy that serves HTTPS (Caddy, nginx, Traefik), and set
 `REAL_IP_FROM` to your proxy's address as the `web` container sees it, so rate limits and
@@ -196,6 +198,7 @@ Every setting is optional. See [.env.example](.env.example) for details.
 | `MCP` | on | `off` turns off the MCP connector. It is on only when `APP_URL` is HTTPS (or `localhost`). |
 | `PUBLISHING` | on | `off` stops project owners publishing their piece at a public address (`<APP_URL>/a/...`), for anyone with the link or publicly. Publishing for friends, who must sign in to read, works either way. |
 | `TRUST_PROXY` | `false` | Read the visitor's address from `X-Forwarded-For` (only behind a proxy). Docker Compose sets it, since the API sits behind the `web` container. |
+| `BIND_ADDRESS` | `127.0.0.1` | Docker only: where the `web` container is published. `0.0.0.0` for an HTTPS proxy on another machine. |
 | `REAL_IP_FROM` | `127.0.0.1/32` | Docker only, on the `web` service: the address of your HTTPS proxy, whose `X-Forwarded-For` nginx trusts. |
 | `QUOTA_MB` | `1000` | Storage per account, in MB: images, the source library, boards with their history, comments and AI chats, and published pieces; deleted projects until they are purged. Past 110% of it, changes are refused too. `0` for no limit. |
 | `WRITE_MB_PER_HOUR` | `20` | What one account may write in an hour, in MB: board changes, comments, AI chat questions and source entries (lot 12). Past it the API answers 429 and the app tries again later. `0` for no limit. |
