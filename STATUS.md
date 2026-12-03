@@ -18,11 +18,43 @@
 | 14 | Lighter builds: routes loaded on demand, a smaller precache and API image | Proposed |
 | 15 | TypeORM 1 and an `npm audit` pass | Proposed |
 
-Lots 1 to 13 are done. Deploying on the owner's server is next; lots 14 and 15 do not
-block it, and lots 16 to 24 come after it (all in [docs/brainstorm.md](docs/brainstorm.md)). Decisions so far are listed in
+Lots 1 to 13 are done, and paperclip runs on the owner's server (below), with sign-ups
+closed until its operator, terms and email are set. Lots 14 and 15 do not block opening
+it, and lots 16 to 24 come after it (all in [docs/brainstorm.md](docs/brainstorm.md)). Decisions so far are listed in
 [docs/brainstorm.md](docs/brainstorm.md#decided).
 
 The scope of each proposed lot is in [docs/brainstorm.md](docs/brainstorm.md).
+
+## Deploying on the owner's server
+
+After lot 13 (2026-12-03), on the owner's VPS beside their other apps, as those deploy:
+GitHub Actions runs one SSH command and the server builds. In the repository:
+`scripts/deploy.sh` and `.github/workflows/deploy.yml` (docs/deploy.md, sections 7 and
+"Deploying from GitHub"), the web container published on `127.0.0.1` only by default
+(`BIND_ADDRESS`), each container's log capped at 50 MB, and health checks every 2 s while a
+container starts, so a deploy waits seconds rather than 30. On the server: the checkout and
+its `.env` (its own `AUTH_SECRET`), the host's nginx in front with a Let's Encrypt
+certificate, and systemd timers for the nightly backup and purge (the server has no cron).
+
+Verified, on the server:
+
+- Deploys: the first, building everything, in 174 s; one where `core/` changed in 96 s; with
+  nothing to rebuild, 14 to 20 s. Each running version was backed up first.
+- A version whose API throws at start: the deploy showed its log, started the previous
+  images again (healthy, the site answering), named the backup, and failed.
+- HTTPS answers and plain HTTP redirects to it; the web container logs the visitor's own
+  address, so `REAL_IP_FROM=172.16.0.0/12` is right for a proxy on the same machine.
+- The other sites on the machine answered 200 after each nginx reload.
+- The backup and purge timers, started once by hand, wrote their line to the journal.
+- The workflow, pushed before its secrets exist, ended green with its notice in 8 s.
+
+Not verified:
+
+- **The workflow deploying for real**: it needs its three secrets and the server's
+  restricted key.
+- **Email**: no SMTP yet. Sign-ups stay closed (`SIGNUP=invite-only`) until the operator,
+  the terms, an admin address and email are set.
+- **Backups off the machine**: they stay in the data volume, on the server's disk.
 
 ## Lot 13: the boundary
 

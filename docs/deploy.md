@@ -148,7 +148,7 @@ services:
 ```
 
 (The folder must be writable by the container's `node` user, uid 1000.) Then, in the
-machine's crontab:
+machine's crontab (or as two systemd timers, on a machine without cron):
 
 ```
 # Every night: a backup, then the purge of projects deleted 30 days ago.
@@ -212,8 +212,9 @@ with the older version's images.
 
 [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml) deploys each push to `main`
 (not one that changes only Markdown or `docs/`), or a run started by hand. It is one SSH
-command: the images are built on the server, so the job only waits, about two minutes when
-the dependencies did not change. It does not run the checks again: `npm run check` runs
+command: the images are built on the server, so the job only waits: about a minute and a
+half when the code changed, a few seconds when nothing in the images did, three minutes
+for the first build. It does not run the checks again: `npm run check` runs
 before every commit, and a version that does not build or start leaves the running one in
 place.
 
