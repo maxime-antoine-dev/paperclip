@@ -66,7 +66,7 @@ describe('charts in a board file (lot 8)', () => {
     const file = {
       topics: [], capsules: [
         { id: 'c-a', title: 'A', type: 'figure', status: 'new', topic: 'inbox', chart: { kind: 'bar', x: 'c', y: ['v'] } },
-        { id: 'c-b', title: 'B', type: 'figure', status: 'new', topic: 'inbox', chart: { kind: 'radar' } },
+        { id: 'c-b', title: 'B', type: 'figure', status: 'new', topic: 'inbox', chart: { kind: 'sunburst' } },
       ],
     };
     const r = importBoard(file, me, NOW);

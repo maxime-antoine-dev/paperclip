@@ -81,7 +81,51 @@ export function drawChart(chart: Chart, table: Table, theme: ChartTheme, opts: D
     case 'heatmap': return d.heatmap();
     case 'table': return d.table();
     case 'number': return d.number();
+    // Lot 35.
+    case 'timeline': return d.timeline();
+    case 'treemap': return d.treemap();
+    case 'radar': return d.radar();
+    case 'boxplot': return d.boxplot();
+    case 'sankey': return d.sankey();
+    case 'waterfall': return d.waterfall();
   }
+}
+
+/** Items a chronology draws, and nodes and links flows draw: past them it is unreadable. */
+const TIMELINE_ITEMS = 400;
+const FLOW_NODES = 60;
+const FLOW_LINKS = 300;
+/** "Total", at the end of a waterfall, in the chart's language. */
+const TOTAL: Record<string, string> = { en: 'Total', fr: 'Total', de: 'Gesamt', es: 'Total', it: 'Totale', nl: 'Totaal', pt: 'Total' };
+
+/** The value at quantile `p` of sorted numbers, between the two nearest (the usual "type 7"). */
+export function quantile(sorted: readonly number[], p: number): number {
+  if (!sorted.length) return NaN;
+  const at = (sorted.length - 1) * p;
+  const lo = Math.floor(at);
+  const hi = Math.ceil(at);
+  return sorted[lo] + (sorted[hi] - sorted[lo]) * (at - lo);
+}
+
+/** A loop among the flows (a → b → … → a), named, or null: flows must go one way. */
+export function flowLoop(links: readonly { source: string; target: string }[]): string[] | null {
+  const next = new Map<string, string[]>();
+  for (const l of links) next.set(l.source, [...(next.get(l.source) ?? []), l.target]);
+  const state = new Map<string, 1 | 2>();
+  const path: string[] = [];
+  const visit = (n: string): string[] | null => {
+    state.set(n, 1);
+    path.push(n);
+    for (const m of next.get(n) ?? []) {
+      if (state.get(m) === 1) return [...path.slice(path.indexOf(m)), m];
+      if (!state.has(m)) { const found = visit(m); if (found) return found; }
+    }
+    path.pop();
+    state.set(n, 2);
+    return null;
+  };
+  for (const n of [...next.keys()].sort()) if (!state.has(n)) { const found = visit(n); if (found) return found; }
+  return null;
 }
 
 class Drawer {
@@ -663,5 +707,406 @@ class Drawer {
       change = `${sign}${this.measure(diff)}${pct} since ${label(prev.x)}`;
     }
     return { type: 'number', value: this.measure(lastV), label: `${chart.yTitle || chart.y[0]}, ${label(last.x)}`, change, trend, notes: this.notes };
+  }
+
+  // ---- Lot 35: chronology, treemap, radar, box plot, flows, waterfall ----
+
+  /** A time axis (dates) or a number axis (years, ages): values in ms or as they are, and how to write them. */
+  private timeAxis(c: Column, cells: readonly Cell[]): { at: (v: Cell) => number | null; write: (n: number) => string; type: 'time' | 'value' } {
+    const plain: NumberFormat = { style: 'plain', decimals: null, unit: '', currency: '' };
+    if (c.type === 'date') {
+      const grain = dateGrain(cells.filter((x): x is string => typeof x === 'string'));
+      return { at: (v) => (typeof v === 'string' ? dateMs(v) : null), write: (n) => formatDate(isoOfMs(n), grain, this.chart.lang), type: 'time' };
+    }
+    const year = isYearLike(cells.filter((x): x is number => typeof x === 'number'));
+    return { at: (v) => (typeof v === 'number' ? v : null), write: (n) => formatNumber(n, plain, this.chart.lang, { year }), type: 'value' };
+  }
+
+  timeline(): Drawn {
+    const { chart, t, theme } = this;
+    const xi = this.idx(chart.x);
+    const ei = this.idx(chart.end);
+    const li = this.idx(chart.label);
+    const si = this.idx(chart.series);
+    const axis = this.timeAxis(t.columns[xi], [...t.rows.map((r) => r[xi]), ...(ei >= 0 ? t.rows.map((r) => r[ei]) : [])]);
+    const name = this.labeler(t.columns[li], t.rows.map((r) => r[li]));
+    const extras = chart.extra.map((e) => this.idx(e)).filter((i) => i >= 0);
+    const extraLabels = extras.map((i) => this.labeler(t.columns[i], t.rows.map((r) => r[i])));
+    const lanes: string[] = [];
+    let backwards = 0;
+    let items: { lane: number; start: number; end: number | null; name: string; extra: string[] }[] = [];
+    for (const r of t.rows) {
+      const start = axis.at(r[xi]);
+      if (start == null) continue;
+      let end = ei >= 0 ? axis.at(r[ei]) : null;
+      if (end != null && end < start) { backwards += 1; end = null; }
+      const lane = si >= 0 ? cellText(r[si]) || '—' : '';
+      if (!lanes.includes(lane)) lanes.push(lane);
+      items.push({ lane: lanes.indexOf(lane), start, end, name: name(r[li]), extra: extras.map((i, j) => `${t.columns[i].name}: ${extraLabels[j](r[i])}`) });
+    }
+    if (!items.length) return { type: 'problems', problems: [`No row has a ${axis.type === 'time' ? 'date' : 'number'} in “${chart.x}”.`] };
+    if (backwards) this.notes.push(`${backwards} period${backwards > 1 ? 's end' : ' ends'} before ${backwards > 1 ? 'they start' : 'it starts'}: drawn as ${backwards > 1 ? 'events' : 'an event'} at the start.`);
+    if (lanes.length > CHART_LIMITS.series) {
+      this.notes.push(`Only the first ${CHART_LIMITS.series} of ${lanes.length} lanes are drawn.`);
+      items = items.filter((i) => i.lane < CHART_LIMITS.series);
+      lanes.length = CHART_LIMITS.series;
+    }
+    items.sort((a, b) => a.start - b.start || a.lane - b.lane);
+    if (items.length > TIMELINE_ITEMS) {
+      this.notes.push(`Only the first ${TIMELINE_ITEMS} of ${groupDigits(items.length)} events and periods are drawn: filter the rows.`);
+      items = items.slice(0, TIMELINE_ITEMS);
+    }
+    const colorOf = (lane: number) => this.color(lanes[lane], lane);
+    const range = (i: { start: number; end: number | null }) => (i.end == null ? axis.write(i.start) : `${axis.write(i.start)} – ${axis.write(i.end)}`);
+    const still = Boolean(this.opts.still);
+    const periods = items.filter((i) => i.end != null);
+    const events = items.filter((i) => i.end == null);
+    const series: Record<string, unknown>[] = [];
+    if (periods.length) {
+      series.push({
+        type: 'custom', name: 'periods', encode: { x: [0, 1], y: 2 },
+        data: periods.map((i) => ({ value: [i.start, i.end, i.lane], name: i.name, range: range(i), extra: i.extra, itemStyle: { color: colorOf(i.lane) } })),
+        renderItem: (params: any, api: any) => {
+          const from = api.coord([api.value(0), api.value(2)]);
+          const to = api.coord([api.value(1), api.value(2)]);
+          const height = Math.max(6, Math.min(22, api.size([0, 1])[1] * 0.45));
+          const width = Math.max(3, to[0] - from[0]);
+          const children: Record<string, unknown>[] = [{ type: 'rect', shape: { x: from[0], y: from[1] - height / 2, width, height, r: 3 }, style: api.style() }];
+          if (!still) {
+            const label = periods[params.dataIndex]?.name ?? '';
+            children.push({ type: 'text', style: { text: label, x: from[0] + width + 4, y: from[1], verticalAlign: 'middle', fill: theme.text, font: `12px ${theme.font}` }, silent: true });
+          }
+          return { type: 'group', children };
+        },
+      });
+    }
+    if (events.length) {
+      series.push({
+        type: 'scatter', name: 'events', symbol: 'diamond', symbolSize: still ? 6 : 11,
+        data: events.map((i) => ({ value: [i.start, i.lane], name: i.name, range: range(i), extra: i.extra, itemStyle: { color: colorOf(i.lane) } })),
+        label: still ? { show: false } : { show: true, position: 'right', formatter: '{b}', color: theme.text, fontSize: 12 },
+        labelLayout: { hideOverlap: true },
+      });
+    }
+    const xAxis: Record<string, unknown> = { ...this.axisStyle(chart.xTitle), type: axis.type, scale: true, splitLine: { lineStyle: { color: theme.grid } } };
+    if (!still) (xAxis.axisLabel as Record<string, unknown>).formatter = (v: number) => axis.write(v);
+    const named = lanes.length > 1 || lanes[0] !== '';
+    return {
+      type: 'echarts', notes: this.notes, option: {
+        ...this.base(), ...this.titles(),
+        legend: { show: false },
+        grid: { ...this.grid(1), ...(still ? {} : { right: 120 }) },
+        tooltip: this.tooltip('item', (p: any) => {
+          const d = p.data as { name: string; range: string; extra: string[] };
+          return [`<b>${escapeHtml(d.name)}</b>`, escapeHtml(d.range), named ? escapeHtml(lanes[(p.value as number[])[p.seriesName === 'periods' ? 2 : 1]]) : '', ...d.extra.map(escapeHtml)].filter(Boolean).join('<br/>');
+        }),
+        xAxis,
+        yAxis: { ...this.axisStyle(chart.yTitle, named), type: 'category', data: lanes.map((l) => l || ' '), inverse: true, splitLine: { show: false }, axisTick: { show: false } },
+        series,
+      },
+    };
+  }
+
+  treemap(): Drawn {
+    const { chart, t, theme } = this;
+    const xi = this.idx(chart.x);
+    const yi = this.idx(chart.y[0]);
+    const gi = this.idx(chart.series);
+    const partLabel = this.labeler(t.columns[xi], t.rows.map((r) => r[xi]));
+    const groupLabel = gi >= 0 ? this.labeler(t.columns[gi], t.rows.map((r) => r[gi])) : null;
+    // Group, then part: each part's values combined.
+    const tree = new Map<string, { name: string; parts: Map<string, { name: string; v: number[] }> }>();
+    let negative = 0;
+    for (const r of t.rows) {
+      if (r[xi] == null) continue;
+      const v = r[yi];
+      if (v == null || (typeof v !== 'number' && chart.combine !== 'count')) continue;
+      const n = typeof v === 'number' ? v : 1;
+      if (n < 0) { negative += 1; continue; }
+      const gk = gi >= 0 ? cellText(r[gi]) || '—' : '';
+      let g = tree.get(gk);
+      if (!g) { g = { name: groupLabel ? groupLabel(r[gi]) || '—' : '', parts: new Map() }; tree.set(gk, g); }
+      const pk = cellText(r[xi]);
+      const part = g.parts.get(pk);
+      if (part) part.v.push(n); else g.parts.set(pk, { name: partLabel(r[xi]), v: [n] });
+    }
+    if (negative) this.notes.push(`${negative} value${negative > 1 ? 's are' : ' is'} below zero and cannot be an area.`);
+    let total = 0;
+    let count = 0;
+    const leaves = (g: { parts: Map<string, { name: string; v: number[] }> }, color: string | null) => [...g.parts.entries()]
+      .map(([key, p], i) => ({ key, name: p.name, value: combine(p.v, chart.combine) ?? 0, i }))
+      .filter((p) => p.value > 0)
+      .sort((a, b) => b.value - a.value)
+      .map((p) => { total += p.value; count += 1; return { name: p.name, value: p.value, itemStyle: { color: color ?? this.color(p.key, p.i) } }; });
+    const data = gi >= 0
+      ? [...tree.entries()].map(([key, g], i) => ({ name: g.name, children: leaves(g, this.color(key, i)) })).filter((g) => g.children.length)
+      : leaves(tree.get('') ?? { parts: new Map() }, null);
+    if (!count) return { type: 'problems', problems: ['No part has a size above zero.'] };
+    if (count > CHART_LIMITS.categories) this.notes.push(`This treemap has ${count} parts: the smallest are hard to see; group or filter them.`);
+    const pct = (v: number) => formatNumber(total ? (v / total) * 100 : 0, { style: 'percent', decimals: 0, unit: '', currency: '' }, chart.lang);
+    const top = this.opts.titles ? 56 : 0;
+    return {
+      type: 'echarts', notes: this.notes, option: {
+        ...this.base(), ...this.titles(),
+        tooltip: this.tooltip('item', (p: any) => `${p.treePathInfo?.length > 2 ? `${escapeHtml(String(p.treePathInfo[1].name))} · ` : ''}${escapeHtml(String(p.name))}<br/><b>${escapeHtml(this.measure(p.value))}</b> (${escapeHtml(pct(p.value))})`),
+        series: [{
+          type: 'treemap', data, roam: false, nodeClick: false, animation: !this.opts.still,
+          top, left: 0, right: 0, bottom: this.opts.titles && this.opts.caption ? 28 : 0,
+          breadcrumb: { show: false },
+          label: this.opts.still ? { show: false } : { show: true, color: theme.surface, fontSize: 12, formatter: (p: any) => `${p.name}\n${this.measure(p.value)}` },
+          upperLabel: { show: gi >= 0 && !this.opts.still, height: 20, color: theme.text, backgroundColor: 'transparent' },
+          levels: [
+            { itemStyle: { borderColor: theme.surface, borderWidth: gi >= 0 ? 3 : 1, gapWidth: gi >= 0 ? 3 : 1 } },
+            { itemStyle: { borderColor: theme.surface, borderWidth: 1, gapWidth: 1 } },
+          ],
+        }],
+      },
+    };
+  }
+
+  radar(): Drawn {
+    const { chart, t, theme } = this;
+    const yis = chart.y.map((y) => this.idx(y)).filter((i) => i >= 0);
+    const xi = this.idx(chart.x);
+    const label = xi >= 0 ? this.labeler(t.columns[xi], t.rows.map((r) => r[xi])) : null;
+    const groups = new Map<string, { name: string; v: number[][] }>();
+    for (const r of t.rows) {
+      const key = xi >= 0 ? cellText(r[xi]) : '';
+      if (xi >= 0 && r[xi] == null) continue;
+      let g = groups.get(key);
+      if (!g) { g = { name: label ? label(r[xi]) : chart.yTitle || chart.title || 'All rows', v: yis.map(() => []) }; groups.set(key, g); }
+      yis.forEach((yi, k) => { const v = r[yi]; if (typeof v === 'number') g!.v[k].push(v); });
+    }
+    let entries = [...groups.entries()].map(([key, g]) => ({ key, name: g.name, values: g.v.map((v) => combine(v, chart.combine === 'count' ? 'mean' : chart.combine)) }));
+    if (entries.length > CHART_LIMITS.series) {
+      this.notes.push(`Only the first ${CHART_LIMITS.series} of ${entries.length} shapes are drawn.`);
+      entries = entries.slice(0, CHART_LIMITS.series);
+    }
+    if (entries.length > 5) this.notes.push(`${entries.length} shapes overlap: past five, compare them with bars.`);
+    const plain: NumberFormat = { style: 'plain', decimals: null, unit: '', currency: '' };
+    // Each measure has its own scale, from zero (or its lowest) to a round top.
+    const indicator = yis.map((yi, k) => {
+      const vals = entries.map((e) => e.values[k]).filter((v): v is number => v != null);
+      const hi = Math.max(0, ...vals);
+      const lo = Math.min(0, ...vals);
+      const step = niceStep((hi - lo) / 4 || 1);
+      return { name: t.columns[yi].name, max: Math.ceil(hi / step) * step || step, min: Math.floor(lo / step) * step };
+    });
+    return {
+      type: 'echarts', notes: this.notes, option: {
+        ...this.base(), ...this.titles(),
+        legend: this.legend(entries.length),
+        tooltip: this.tooltip('item', (p: any) => [`${p.marker}<b>${escapeHtml(String(p.name))}</b>`, ...indicator.map((ind, k) => `${escapeHtml(ind.name)}: ${escapeHtml(p.value[k] == null ? '—' : formatNumber(p.value[k], chart.number, chart.lang))}`)].join('<br/>')),
+        radar: {
+          indicator, shape: 'polygon', radius: this.opts.still ? '80%' : '62%', center: ['50%', this.opts.titles ? '58%' : '55%'],
+          axisName: { show: !this.opts.still, color: theme.faint },
+          splitLine: { lineStyle: { color: theme.grid } }, splitArea: { show: false }, axisLine: { lineStyle: { color: theme.axis } },
+          axisLabel: { show: false, formatter: (v: number) => formatNumber(v, plain, chart.lang) },
+        },
+        series: [{
+          type: 'radar', emphasis: { focus: 'series' }, symbolSize: this.opts.still ? 2 : 5,
+          data: entries.map((e, i) => {
+            const color = this.color(e.key, i);
+            return { name: e.name, value: e.values, itemStyle: { color }, lineStyle: { color, width: this.opts.still ? 1.5 : 2 }, areaStyle: { color, opacity: 0.12 } };
+          }),
+        }],
+      },
+    };
+  }
+
+  boxplot(): Drawn {
+    const { chart, t, theme } = this;
+    const yi = this.idx(chart.y[0]);
+    const xi = this.idx(chart.x);
+    const label = xi >= 0 ? this.labeler(t.columns[xi], t.rows.map((r) => r[xi])) : null;
+    const groups = new Map<string, { x: Cell; v: number[] }>();
+    for (const r of t.rows) {
+      const v = r[yi];
+      if (typeof v !== 'number' || (xi >= 0 && r[xi] == null)) continue;
+      const key = xi >= 0 ? cellText(r[xi]) : '';
+      const g = groups.get(key);
+      if (g) g.v.push(v); else groups.set(key, { x: xi >= 0 ? r[xi] : null, v: [v] });
+    }
+    let list = [...groups.values()];
+    if (!list.length) return { type: 'problems', problems: [`“${chart.y[0]}” has no numbers.`] };
+    const xCol = xi >= 0 ? t.columns[xi] : null;
+    if (xCol?.type === 'date' || xCol?.type === 'number') list.sort((a, b) => (cellText(a.x) < cellText(b.x) ? -1 : 1));
+    if (list.length > CHART_LIMITS.categories) {
+      this.notes.push(`Only the first ${CHART_LIMITS.categories} of ${list.length} boxes are drawn.`);
+      list = list.slice(0, CHART_LIMITS.categories);
+    }
+    const names = list.map((g) => (label ? label(g.x) : chart.y[0]));
+    const outliers: number[][] = [];
+    const boxes = list.map((g, k) => {
+      const s = [...g.v].sort((a, b) => a - b);
+      const q1 = quantile(s, 0.25);
+      const q3 = quantile(s, 0.75);
+      const reach = 1.5 * (q3 - q1);
+      const inside = s.filter((v) => v >= q1 - reach && v <= q3 + reach);
+      for (const v of s) if (v < q1 - reach || v > q3 + reach) outliers.push([k, v]);
+      return [inside[0] ?? s[0], q1, quantile(s, 0.5), q3, inside[inside.length - 1] ?? s[s.length - 1], s.length];
+    });
+    const small = list.filter((g) => g.v.length < 5).length;
+    if (small) this.notes.push(`${small} box${small > 1 ? 'es are' : ' is'} drawn from fewer than five values: read ${small > 1 ? 'them' : 'it'} with care.`);
+    const color = this.theme.palette[0];
+    const valueAxis: Record<string, unknown> = { ...this.axisStyle(chart.yTitle || chart.y[0]), type: 'value', scale: true };
+    if (!this.opts.still) (valueAxis.axisLabel as Record<string, unknown>).formatter = (v: number) => this.value(v);
+    return {
+      type: 'echarts', notes: this.notes, option: {
+        ...this.base(), ...this.titles(),
+        legend: { show: false },
+        grid: this.grid(1),
+        tooltip: this.tooltip('item', (p: any) => {
+          if (p.seriesType === 'scatter') return `${escapeHtml(names[p.value[0]])}<br/>${escapeHtml(this.value(p.value[1]))}`;
+          const [, low, q1, median, q3, high] = p.value as number[];
+          const n = boxes[p.dataIndex][5];
+          return [`<b>${escapeHtml(names[p.dataIndex])}</b> (${escapeHtml(this.count(n))})`, `Median: ${escapeHtml(this.value(median))}`,
+            `Middle half: ${escapeHtml(this.value(q1))} – ${escapeHtml(this.value(q3))}`, `Range: ${escapeHtml(this.value(low))} – ${escapeHtml(this.value(high))}`].join('<br/>');
+        }),
+        xAxis: { ...this.axisStyle(chart.xTitle, xi >= 0), type: 'category', data: names, splitLine: { show: false } },
+        yAxis: valueAxis,
+        series: [
+          { type: 'boxplot', data: boxes.map((b) => b.slice(0, 5)), itemStyle: { color: theme.surface, borderColor: color, borderWidth: 1.5 }, boxWidth: [8, 48] },
+          { type: 'scatter', data: outliers, symbolSize: this.opts.still ? 3 : 6, itemStyle: { color, opacity: 0.7 } },
+        ],
+      },
+    };
+  }
+
+  sankey(): Drawn {
+    const { chart, t, theme } = this;
+    const fi = this.idx(chart.x);
+    const ti = this.idx(chart.series);
+    const vi = this.idx(chart.y[0]);
+    const fromLabel = this.labeler(t.columns[fi], t.rows.map((r) => r[fi]));
+    const toLabel = this.labeler(t.columns[ti], t.rows.map((r) => r[ti]));
+    const flows = new Map<string, { source: string; target: string; v: number[] }>();
+    const names = new Map<string, string>();
+    let selfLoops = 0;
+    let negative = 0;
+    for (const r of t.rows) {
+      if (r[fi] == null || r[ti] == null) continue;
+      const v = r[vi];
+      if (v == null || (typeof v !== 'number' && chart.combine !== 'count')) continue;
+      const n = typeof v === 'number' ? v : 1;
+      if (n <= 0) { negative += 1; continue; }
+      const source = cellText(r[fi]);
+      const target = cellText(r[ti]);
+      if (source === target) { selfLoops += 1; continue; }
+      names.set(source, fromLabel(r[fi]));
+      names.set(target, toLabel(r[ti]));
+      const k = `${source}\u0000${target}`;
+      const f = flows.get(k);
+      if (f) f.v.push(n); else flows.set(k, { source, target, v: [n] });
+    }
+    if (selfLoops) this.notes.push(`${selfLoops} flow${selfLoops > 1 ? 's go' : ' goes'} from a place to itself, and ${selfLoops > 1 ? 'are' : 'is'} left out.`);
+    if (negative) this.notes.push(`${negative} flow${negative > 1 ? 's are' : ' is'} zero or below, and left out.`);
+    let links = [...flows.values()].map((f) => ({ source: f.source, target: f.target, value: combine(f.v, chart.combine) ?? 0 })).filter((l) => l.value > 0);
+    if (!links.length) return { type: 'problems', problems: ['No row has a from, a to and an amount above zero.'] };
+    links.sort((a, b) => b.value - a.value);
+    if (links.length > FLOW_LINKS) {
+      this.notes.push(`Only the ${FLOW_LINKS} largest of ${links.length} flows are drawn.`);
+      links = links.slice(0, FLOW_LINKS);
+    }
+    // Flows that come back where they started cannot be drawn left to right: each side is
+    // then its own column of places ("France" as a start and as an end).
+    const loop = flowLoop(links);
+    const sideOf = (n: string, end: boolean) => (loop ? `${end ? '\u0002' : '\u0001'}${n}` : n);
+    if (loop) {
+      this.notes.push(`Some flows come back where they started (${loop.map((n) => names.get(n) ?? n).join(' → ')}): starts and ends are drawn apart.`);
+      links = links.map((l) => ({ ...l, source: sideOf(l.source, false), target: sideOf(l.target, true) }));
+    }
+    const plain = (id: string) => (loop ? id.slice(1) : id);
+    const ids = [...new Set(links.flatMap((l) => [l.source, l.target]))];
+    if (ids.length > FLOW_NODES) {
+      this.notes.push(`These flows join ${ids.length} places: past ${FLOW_NODES}, filter or group them.`);
+    }
+    const nodes = ids.map((id, i) => ({ name: id, itemStyle: { color: this.color(plain(id), i), borderColor: theme.surface } }));
+    const shown = (id: string) => names.get(plain(id)) ?? plain(id);
+    return {
+      type: 'echarts', notes: this.notes, option: {
+        ...this.base(), ...this.titles(),
+        tooltip: this.tooltip('item', (p: any) => (p.dataType === 'edge'
+          ? `${escapeHtml(shown(p.data.source))} → ${escapeHtml(shown(p.data.target))}<br/><b>${escapeHtml(this.measure(p.data.value))}</b>`
+          : `<b>${escapeHtml(shown(p.name))}</b><br/>${escapeHtml(this.measure(p.value))}`)),
+        series: [{
+          type: 'sankey', data: nodes, links, nodeAlign: 'justify', draggable: false,
+          top: this.opts.titles ? 56 : 8, bottom: this.opts.titles && this.opts.caption ? 32 : 8, left: 8, right: this.opts.still ? 8 : 120,
+          nodeWidth: this.opts.still ? 6 : 14, nodeGap: this.opts.still ? 4 : 10,
+          emphasis: { focus: 'adjacency' },
+          lineStyle: { color: 'gradient', opacity: 0.35, curveness: 0.5 },
+          label: this.opts.still ? { show: false } : { show: true, color: theme.text, fontSize: 12, formatter: (p: any) => shown(p.name) },
+        }],
+      },
+    };
+  }
+
+  waterfall(): Drawn {
+    const { chart, t, theme } = this;
+    const xi = this.idx(chart.x);
+    const yi = this.idx(chart.y[0]);
+    const label = this.labeler(t.columns[xi], t.rows.map((r) => r[xi]));
+    const steps = new Map<string, { name: string; v: number[] }>();
+    for (const r of t.rows) {
+      if (r[xi] == null) continue;
+      const v = r[yi];
+      if (v == null || (typeof v !== 'number' && chart.combine !== 'count')) continue;
+      const k = cellText(r[xi]);
+      const n = typeof v === 'number' ? v : 1;
+      const s = steps.get(k);
+      if (s) s.v.push(n); else steps.set(k, { name: label(r[xi]), v: [n] });
+    }
+    let list = [...steps.values()].map((s) => ({ name: s.name, change: combine(s.v, chart.combine) ?? 0 }));
+    if (!list.length) return { type: 'problems', problems: [`“${chart.y[0]}” has no numbers.`] };
+    if (list.length > CHART_LIMITS.categories) {
+      this.notes.push(`Only the first ${CHART_LIMITS.categories} of ${list.length} steps are drawn.`);
+      list = list.slice(0, CHART_LIMITS.categories);
+    }
+    // Each step floats from the running total before it to the one after; the total last, from zero.
+    let running = 0;
+    const bars = list.map((s, i) => {
+      const from = running;
+      running += s.change;
+      return { i, from, to: running, change: s.change, kind: s.change >= 0 ? 'up' : 'down' };
+    });
+    bars.push({ i: bars.length, from: 0, to: running, change: running, kind: 'total' });
+    const names = [...list.map((s) => s.name), TOTAL[chart.lang] ?? 'Total'];
+    const colors = { up: theme.diverging[2], down: theme.diverging[0], total: theme.palette[0] } as const;
+    const lo = Math.min(0, ...bars.map((b) => Math.min(b.from, b.to)));
+    const hi = Math.max(0, ...bars.map((b) => Math.max(b.from, b.to)));
+    const valueAxis: Record<string, unknown> = { ...this.axisStyle(chart.yTitle), type: 'value', min: lo, max: hi === lo ? lo + 1 : hi, scale: false };
+    if (!this.opts.still) (valueAxis.axisLabel as Record<string, unknown>).formatter = (v: number) => this.value(v);
+    const still = Boolean(this.opts.still);
+    return {
+      type: 'echarts', notes: this.notes, option: {
+        ...this.base(), ...this.titles(),
+        legend: { show: false },
+        grid: this.grid(1),
+        tooltip: this.tooltip('item', (p: any) => {
+          const b = bars[p.dataIndex];
+          const sign = b.kind !== 'total' && b.change > 0 ? '+' : '';
+          return `<b>${escapeHtml(names[b.i])}</b><br/>${escapeHtml(sign + this.value(b.change))}${b.kind === 'total' ? '' : `<br/>${escapeHtml(this.value(b.to))}`}`;
+        }),
+        xAxis: { ...this.axisStyle(chart.xTitle), type: 'category', data: names, splitLine: { show: false } },
+        yAxis: valueAxis,
+        series: [{
+          type: 'custom', encode: { x: 0, y: [1, 2] },
+          data: bars.map((b) => ({ value: [b.i, b.from, b.to], itemStyle: { color: colors[b.kind as keyof typeof colors] } })),
+          renderItem: (params: any, api: any) => {
+            const a = api.coord([api.value(0), api.value(1)]);
+            const z = api.coord([api.value(0), api.value(2)]);
+            const width = api.size([1, 0])[0] * 0.6;
+            const top = Math.min(a[1], z[1]);
+            const children: Record<string, unknown>[] = [{ type: 'rect', shape: { x: a[0] - width / 2, y: top, width, height: Math.max(1, Math.abs(z[1] - a[1])) }, style: api.style() }];
+            if (!still) {
+              const b = bars[params.dataIndex];
+              const text = `${b.kind !== 'total' && b.change > 0 ? '+' : ''}${this.value(b.change)}`;
+              children.push({ type: 'text', style: { text, x: a[0], y: top - 4, align: 'center', verticalAlign: 'bottom', fill: theme.text, font: `11px ${theme.font}` }, silent: true });
+            }
+            return { type: 'group', children };
+          },
+        }],
+      },
+    };
   }
 }

@@ -177,6 +177,7 @@ whether MCP is on or off. This module reads and deletes rows of `oauthConsent`,
 - Left for later: read-only connections (scopes), browser-based MCP clients (CORS).
 - Lot 30 added the links, the warnings, the app on the board and the undo of its calls.
 - Lot 31 added requests (`list_requests`, `finish_request`) and comments for apps.
+- Lot 35: `make_chart`'s format (`CHART_FORMAT`) lists the six new kinds and their roles.
 - Lot 33 added `read_source` and the search inside documents.
 - Lot 32 added the piece's settings in `read_board`, `read_piece`, the prompts as briefs
   and the search across projects. Claude shows MCP prompts to its people; the briefs are

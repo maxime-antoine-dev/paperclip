@@ -146,7 +146,7 @@ describe('a chart on a capsule (lot 8)', () => {
   });
 
   it('refuses a chart that cannot be stored, and leaves the board as it was', () => {
-    expect(() => run(fig, { op: 'updateCapsule', id: 'c-fig', patch: { chart: chart({ kind: 'radar' }) } })).toThrow(/The chart:/);
+    expect(() => run(fig, { op: 'updateCapsule', id: 'c-fig', patch: { chart: chart({ kind: 'sunburst' }) } })).toThrow(/The chart:/);
     expect(() => run(fig, { op: 'updateCapsule', id: 'c-fig', patch: { chart: chart({ kind: 'bar', steps: [{ do: 'drop' }] }) } })).toThrow(OpError);
     expect(fig.capsules[0].chart?.kind).toBe('bar');
   });

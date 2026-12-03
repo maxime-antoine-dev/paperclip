@@ -12,7 +12,11 @@ import { citationMeta, sourceTitle, type SourceFields } from './sources.ts';
 
 export { ChartError };
 
-export type ChartKind = 'line' | 'area' | 'bar' | 'scatter' | 'pie' | 'histogram' | 'heatmap' | 'table' | 'number';
+export type ChartKind = 'line' | 'area' | 'bar' | 'scatter' | 'pie' | 'histogram' | 'heatmap' | 'table' | 'number'
+  /** Lot 35. */
+  | 'timeline' | 'treemap' | 'radar' | 'boxplot' | 'sankey' | 'waterfall';
+/** The roles a column plays in a chart: `end` (lot 35) is when a period of a chronology ends. */
+export type ChartRole = 'x' | 'y' | 'series' | 'size' | 'label' | 'end';
 export type ChartLang = 'en' | 'fr' | 'de' | 'es' | 'it' | 'nl' | 'pt';
 export type Combine = 'sum' | 'mean' | 'count';
 export type NumberStyle = 'plain' | 'percent' | 'currency';
@@ -35,8 +39,13 @@ export type Chart = {
   series: string;
   /** The size of a bubble. */
   size: string;
-  /** What names a point, on hover. */
+  /** What names a point, on hover; what names an event of a chronology. */
   label: string;
+  /**
+   * When a period ends, in a chronology (lot 35): a row with it is a period, one without
+   * an event. '' when unset, and on every chart saved before lot 35.
+   */
+  end: string;
   /** More fields shown on hover. */
   extra: string[];
   /** Rows that fall on the same point. */
@@ -73,6 +82,12 @@ export const CHART_KINDS: readonly { id: ChartKind; label: string; good: string 
   { id: 'heatmap', label: 'Heatmap', good: 'Patterns across two dimensions' },
   { id: 'table', label: 'Table', good: 'Exact values' },
   { id: 'number', label: 'Big number', good: 'One key figure and its change' },
+  { id: 'timeline', label: 'Chronology', good: 'Events and periods in time, in lanes' },
+  { id: 'treemap', label: 'Treemap', good: 'Parts of a whole, many of them, or in groups' },
+  { id: 'radar', label: 'Radar', good: 'Profiles compared across a few measures' },
+  { id: 'boxplot', label: 'Box plot', good: 'How values spread, group by group' },
+  { id: 'sankey', label: 'Flows', good: 'What goes from where to where, and how much' },
+  { id: 'waterfall', label: 'Waterfall', good: 'How steps add up to a total' },
 ];
 
 export const CHART_LANGS: readonly { id: ChartLang; label: string }[] = [
@@ -110,7 +125,7 @@ export const KIND_IDS: ReadonlySet<string> = new Set(CHART_KINDS.map((k) => k.id
 
 export function emptyChart(kind: ChartKind = 'bar'): Chart {
   return {
-    v: 1, read: {}, steps: [], kind, x: '', y: [], series: '', size: '', label: '', extra: [], combine: 'sum', stack: false,
+    v: 1, read: {}, steps: [], kind, x: '', y: [], series: '', size: '', label: '', end: '', extra: [], combine: 'sum', stack: false,
     horizontal: false, donut: false, bins: 0, title: '', subtitle: '', xTitle: '', yTitle: '',
     number: { style: 'plain', decimals: null, unit: '', currency: 'EUR' }, yMin: null, yMax: null, log: false, legend: 'top',
     sort: 'data', colors: {}, highlight: '', lang: 'en',
@@ -165,6 +180,7 @@ export function cleanChart(raw: unknown): Chart {
     series: colName(raw.series),
     size: colName(raw.size),
     label: colName(raw.label),
+    end: colName(raw.end),
     extra: Array.isArray(raw.extra) ? [...new Set(raw.extra.map(colName).filter(Boolean))].slice(0, 10) : [],
     combine: oneOf(raw.combine, ['sum', 'mean', 'count'] as const, 'sum'),
     stack: raw.stack === true,
@@ -204,6 +220,7 @@ export function kindFits(kind: ChartKind, table: Table): { ok: true } | { ok: fa
   const numbers = ofType(table, 'number').length;
   const dates = ofType(table, 'date').length;
   const others = table.columns.length - numbers;
+  const names = ofType(table, 'category', 'text').length;
   const fail = (reason: string) => ({ ok: false as const, reason });
   switch (kind) {
     case 'line':
@@ -215,25 +232,35 @@ export function kindFits(kind: ChartKind, table: Table): { ok: true } | { ok: fa
     case 'histogram': return numbers >= 1 ? { ok: true } : fail('A histogram needs a number column.');
     case 'heatmap': return numbers >= 1 && table.columns.length >= 3 ? { ok: true } : fail('A heatmap needs two columns to cross, and a number column.');
     case 'number': return numbers >= 1 ? { ok: true } : fail('A big number needs a number column.');
+    // Lot 35.
+    case 'timeline': return (dates >= 1 || numbers >= 1) && names >= 1 ? { ok: true } : fail('A chronology needs a date (or year) column, and a text or category column to name what happened.');
+    case 'treemap': return numbers >= 1 && names >= 1 ? { ok: true } : fail('A treemap needs a category column and a number column.');
+    case 'radar': return numbers >= 3 ? { ok: true } : fail('A radar needs three number columns or more: the measures around it.');
+    case 'boxplot': return numbers >= 1 ? { ok: true } : fail('A box plot needs a number column.');
+    case 'sankey': return numbers >= 1 && names >= 2 ? { ok: true } : fail('Flows need two category columns, from and to, and a number column for how much.');
+    case 'waterfall': return numbers >= 1 && table.columns.length >= 2 ? { ok: true } : fail('A waterfall needs a column naming the steps, and a number column for each change.');
     default: return { ok: true };
   }
 }
 
 /** Which column types each role accepts, per kind. */
-export function roleTypes(kind: ChartKind, role: 'x' | 'y' | 'series' | 'size' | 'label'): ColumnType[] {
+export function roleTypes(kind: ChartKind, role: ChartRole): ColumnType[] {
   if (role === 'y' || role === 'size') return ['number'];
-  if (role === 'label') return ['category', 'text', 'date', 'number'];
+  if (role === 'end') return ['date', 'number'];
+  if (role === 'label') return kind === 'timeline' ? ['text', 'category'] : ['category', 'text', 'date', 'number'];
   if (role === 'series') return kind === 'heatmap' ? ['category', 'text', 'date', 'number'] : ['category', 'text', 'date'];
   switch (kind) {
     case 'line': case 'area': return ['date', 'number'];
     case 'scatter': return ['number'];
     case 'number': return ['date', 'number'];
+    case 'timeline': return ['date', 'number'];
+    case 'treemap': case 'radar': case 'boxplot': case 'sankey': return ['category', 'text', 'date'];
     default: return ['category', 'text', 'date', 'number'];
   }
 }
 
 /** The roles a kind uses: required ones first. */
-export function rolesOf(kind: ChartKind): { role: 'x' | 'y' | 'series' | 'size' | 'label' | 'extra'; label: string; required: boolean; many?: boolean }[] {
+export function rolesOf(kind: ChartKind): { role: ChartRole | 'extra'; label: string; required: boolean; many?: boolean }[] {
   switch (kind) {
     case 'line': case 'area': return [
       { role: 'x', label: 'X axis', required: true }, { role: 'y', label: 'Y axis', required: true, many: true },
@@ -255,6 +282,23 @@ export function rolesOf(kind: ChartKind): { role: 'x' | 'y' | 'series' | 'size' 
       { role: 'y', label: 'Colour by', required: true },
     ];
     case 'number': return [{ role: 'y', label: 'Value', required: true }, { role: 'x', label: 'Change along', required: false }];
+    // Lot 35.
+    case 'timeline': return [
+      { role: 'x', label: 'When', required: true }, { role: 'label', label: 'What happened', required: true },
+      { role: 'end', label: 'Until (a period)', required: false }, { role: 'series', label: 'One lane per', required: false },
+      { role: 'extra', label: 'Also on hover', required: false, many: true },
+    ];
+    case 'treemap': return [
+      { role: 'x', label: 'Parts', required: true }, { role: 'y', label: 'Size of a part', required: true },
+      { role: 'series', label: 'Grouped in', required: false },
+    ];
+    case 'radar': return [{ role: 'y', label: 'Measures', required: true, many: true }, { role: 'x', label: 'One shape per', required: false }];
+    case 'boxplot': return [{ role: 'y', label: 'Values', required: true }, { role: 'x', label: 'One box per', required: false }];
+    case 'sankey': return [
+      { role: 'x', label: 'From', required: true }, { role: 'series', label: 'To', required: true },
+      { role: 'y', label: 'How much', required: true },
+    ];
+    case 'waterfall': return [{ role: 'x', label: 'Steps', required: true }, { role: 'y', label: 'Change', required: true }];
     default: return [];
   }
 }
@@ -263,7 +307,7 @@ export function rolesOf(kind: ChartKind): { role: 'x' | 'y' | 'series' | 'size' 
 export function chartProblems(chart: Chart, table: Table): string[] {
   const problems: string[] = [];
   const by = new Map(table.columns.map((c) => [c.name, c]));
-  const check = (name: string, role: 'x' | 'y' | 'series' | 'size' | 'label', label: string) => {
+  const check = (name: string, role: ChartRole, label: string) => {
     if (!name) return;
     const c = by.get(name);
     if (!c) { problems.push(`There is no column “${name}” any more (${label}).`); return; }
@@ -281,6 +325,12 @@ export function chartProblems(chart: Chart, table: Table): string[] {
     if (!v && r.required) problems.push(`Pick a column for ${r.label.toLowerCase()}.`);
     check(v, r.role, r.label);
   }
+  // Lot 35: what a kind needs beyond its columns' types.
+  if (chart.kind === 'radar' && chart.y.length > 0 && chart.y.length < 3) problems.push('A radar needs three measures or more: pick more columns for the measures.');
+  if (chart.kind === 'sankey' && chart.x && chart.x === chart.series) problems.push('Flows need two different columns: where they come from, and where they go.');
+  if (chart.kind === 'timeline' && chart.end && by.get(chart.end) && by.get(chart.x) && by.get(chart.end)!.type !== by.get(chart.x)!.type) {
+    problems.push(`“${chart.end}” and “${chart.x}” must both be dates, or both numbers (years).`);
+  }
   return problems;
 }
 
@@ -289,7 +339,7 @@ export function chartProblems(chart: Chart, table: Table): string[] {
  * rest. Used when the kind or the data changes.
  */
 export function suggestRoles(chart: Chart, table: Table): Chart {
-  const fits = (name: string, role: 'x' | 'y' | 'series' | 'size' | 'label') => {
+  const fits = (name: string, role: ChartRole) => {
     const c = table.columns.find((x) => x.name === name);
     return Boolean(c && roleTypes(chart.kind, role).includes(c.type));
   };
@@ -299,7 +349,7 @@ export function suggestRoles(chart: Chart, table: Table): Chart {
     return i >= 0 && table.columns[i].type === 'number' && isYearLike(table.rows.map((r) => r[i]).filter((v): v is number => typeof v === 'number'));
   };
   const measureFirst = (name: string) => (years(name) ? 1 : 0);
-  const first = (role: 'x' | 'y' | 'series' | 'size' | 'label', not: string[], prefer: ColumnType[] = roleTypes(chart.kind, role), rank: (name: string) => number = () => 0): string => {
+  const first = (role: ChartRole, not: string[], prefer: ColumnType[] = roleTypes(chart.kind, role), rank: (name: string) => number = () => 0): string => {
     for (const t of prefer) {
       const list = table.columns.filter((x) => x.type === t && !not.includes(x.name));
       if (list.length) return [...list].sort((a, b) => rank(a.name) - rank(b.name))[0].name;
@@ -309,17 +359,19 @@ export function suggestRoles(chart: Chart, table: Table): Chart {
   const roles = rolesOf(chart.kind).map((r) => r.role);
   const next: Chart = { ...chart };
   const used: string[] = [];
-  const keep = (role: 'x' | 'series' | 'size' | 'label', v: string) => (v && roles.includes(role) && fits(v, role) ? v : '');
+  const keep = (role: 'x' | 'series' | 'size' | 'label' | 'end', v: string) => (v && roles.includes(role) && fits(v, role) ? v : '');
   next.x = keep('x', chart.x);
   next.y = roles.includes('y') ? chart.y.filter((y) => fits(y, 'y')) : [];
   next.series = keep('series', chart.series);
   next.size = keep('size', chart.size);
   next.label = keep('label', chart.label);
+  next.end = keep('end', chart.end);
   next.extra = roles.includes('extra') ? chart.extra.filter((e) => fits(e, 'label')) : [];
   used.push(next.x, ...next.y, next.series);
 
   if (roles.includes('x') && !next.x && (chart.kind !== 'number')) {
-    const prefer: ColumnType[] = chart.kind === 'line' || chart.kind === 'area' ? ['date', 'number'] : chart.kind === 'scatter' ? ['number'] : ['category', 'text', 'date', 'number'];
+    const prefer: ColumnType[] = chart.kind === 'line' || chart.kind === 'area' || chart.kind === 'timeline' ? ['date', 'number']
+      : chart.kind === 'scatter' ? ['number'] : roleTypes(chart.kind, 'x');
     next.x = first('x', used, prefer, (n) => 1 - measureFirst(n));
     used.push(next.x);
   }
@@ -338,6 +390,13 @@ export function suggestRoles(chart: Chart, table: Table): Chart {
     }
   }
   if (chart.kind === 'scatter' && !next.label) next.label = first('label', used, ['text', 'category']);
+  // Lot 35: what each new kind needs to draw at all.
+  if (chart.kind === 'timeline' && !next.label) next.label = first('label', used, ['text', 'category']);
+  if (chart.kind === 'sankey' && !next.series) next.series = first('series', [...used, next.x], ['category', 'text']);
+  if (chart.kind === 'radar' && next.y.length < 3) {
+    const more = table.columns.filter((c) => c.type === 'number' && !next.y.includes(c.name) && !used.includes(c.name)).map((c) => c.name);
+    next.y = [...next.y, ...more].slice(0, 8);
+  }
   return next;
 }
 
@@ -487,7 +546,7 @@ export function renameColumn(chart: Chart, from: string, to: string): Chart {
   for (const [k, c] of Object.entries(chart.colors)) colors[ofY ? r(k) : k] = c;
   return {
     ...chart,
-    x: r(chart.x), y: chart.y.map(r), series: r(chart.series), size: r(chart.size), label: r(chart.label), extra: chart.extra.map(r),
+    x: r(chart.x), y: chart.y.map(r), series: r(chart.series), size: r(chart.size), label: r(chart.label), end: r(chart.end), extra: chart.extra.map(r),
     colors, highlight: ofY ? r(chart.highlight) : chart.highlight,
   };
 }
@@ -507,8 +566,13 @@ export function colorTargets(chart: Chart, table: Table): { names: string[]; sha
     }
     return [...seen];
   };
-  if (chart.kind === 'heatmap' || chart.kind === 'table' || chart.kind === 'number') return { names: [], shared: false };
+  if (chart.kind === 'heatmap' || chart.kind === 'table' || chart.kind === 'number' || chart.kind === 'waterfall' || chart.kind === 'boxplot') return { names: [], shared: false };
   if (chart.kind === 'pie') return { names: idx(chart.x) >= 0 ? distinct(idx(chart.x)) : [], shared: false };
+  // Lot 35: a radar's shapes, a treemap's groups (or its parts), the places of flows, a chronology's lanes.
+  if (chart.kind === 'radar') return { names: idx(chart.x) >= 0 ? distinct(idx(chart.x)) : [], shared: false };
+  if (chart.kind === 'treemap') return { names: idx(chart.series) >= 0 ? distinct(idx(chart.series)) : idx(chart.x) >= 0 ? distinct(idx(chart.x)) : [], shared: false };
+  if (chart.kind === 'sankey') return { names: [...new Set([...(idx(chart.x) >= 0 ? distinct(idx(chart.x)) : []), ...(idx(chart.series) >= 0 ? distinct(idx(chart.series)) : [])])].slice(0, CHART_LIMITS.series), shared: false };
+  if (chart.kind === 'timeline') return { names: idx(chart.series) >= 0 ? distinct(idx(chart.series)) : [], shared: false };
   if (chart.series && idx(chart.series) >= 0) return { names: distinct(idx(chart.series)), shared: false };
   if (chart.kind === 'bar' && chart.y.length === 1 && idx(chart.x) >= 0) return { names: distinct(idx(chart.x)), shared: true };
   return { names: chart.y.filter((y) => idx(y) >= 0), shared: false };

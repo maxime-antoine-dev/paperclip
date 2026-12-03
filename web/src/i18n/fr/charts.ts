@@ -190,4 +190,31 @@ export const charts: Readonly<Record<string, string>> = {
 
   // dataset.ts
   '“{name}” is not a table paperclip reads. Use a CSV, TSV or JSON file.': '« {name} » n’est pas un tableau que paperclip sait lire. Utilisez un fichier CSV, TSV ou JSON.',
+
+  // core charts: the kinds of lot 35 and their roles
+  'Chronology': 'Chronologie',
+  'Events and periods in time, in lanes': 'Des événements et des périodes dans le temps, sur des lignes',
+  'Treemap': 'Carte proportionnelle',
+  'Parts of a whole, many of them, or in groups': 'Les parties d’un tout, nombreuses ou en groupes',
+  'Radar': 'Radar',
+  'Profiles compared across a few measures': 'Des profils comparés sur quelques mesures',
+  'Box plot': 'Boîte à moustaches',
+  'How values spread, group by group': 'La dispersion des valeurs, groupe par groupe',
+  'Flows': 'Flux',
+  'What goes from where to where, and how much': 'Ce qui va d’où à où, et combien',
+  'Waterfall': 'Cascade',
+  'How steps add up to a total': 'Comment des étapes s’additionnent jusqu’à un total',
+  'When': 'Quand',
+  'What happened': 'Ce qui s’est passé',
+  'Until (a period)': 'Jusqu’à (une période)',
+  'One lane per': 'Une ligne par',
+  'Parts': 'Parties',
+  'Size of a part': 'Taille d’une partie',
+  'Grouped in': 'Groupées dans',
+  'Measures': 'Mesures',
+  'One shape per': 'Une forme par',
+  'One box per': 'Une boîte par',
+  'From': 'De',
+  'To': 'Vers',
+  'How much': 'Combien',
 };

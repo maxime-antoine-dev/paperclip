@@ -26,7 +26,7 @@ describe('the chart format', () => {
   });
 
   it('refuses what cannot be stored', () => {
-    expect(() => cleanChart({ kind: 'radar' })).toThrow('Unknown kind of chart');
+    expect(() => cleanChart({ kind: 'sunburst' })).toThrow('Unknown kind of chart');
     expect(() => cleanChart({ kind: 'line', v: 2 })).toThrow('newer version');
     expect(() => cleanChart({ kind: 'line', yMin: 5, yMax: 1 })).toThrow('start below');
     expect(() => cleanChart({ kind: 'bar', steps: [{ do: 'compute', name: 'x', formula: '1 +' }] })).toThrow('ends too early');

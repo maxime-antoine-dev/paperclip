@@ -8,7 +8,7 @@ import { Sparkles, Upload } from 'lucide-react';
 import {
   CHART_KINDS, CHART_LANGS, chartProblems, cleanChart, colorTargets, colorWarnings, emptyChart, kindFits, renameColumn, roleTypes, rolesOf, sourceCaption,
   sourceLabel, suggestRoles,
-  type Chart, type ChartKind, type ChartLang,
+  type Chart, type ChartKind, type ChartLang, type ChartRole,
 } from '@paperclip/core/charts';
 import { cleanName, dataFormatOf, summarizeTable, type Column, type ReadResult, type ReadSettings, type Table } from '@paperclip/core/data';
 import { sourceTitle, type LibrarySource } from '@paperclip/core/sources';
@@ -409,7 +409,7 @@ function KindPicker({ draft, table, onKind }: { draft: Chart; table: Table; onKi
   );
 }
 
-type Role = 'x' | 'y' | 'series' | 'size' | 'label';
+type Role = ChartRole;
 
 function RoleFields({ draft, columns, set }: { draft: Chart; columns: Column[]; set: (p: Partial<Chart>) => void }) {
   const fitting = (role: Role) => columns.filter((c) => roleTypes(draft.kind, role).includes(c.type));

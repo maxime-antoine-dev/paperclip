@@ -146,6 +146,12 @@ A chart lives on a capsule (`capsule.chart`, changed by `updateCapsule` like any
 reads the source the capsule cites. Everything happens in the browser: the API stores the
 settings and serves the file.
 
+Lot 35 added a chronology, a treemap, a radar, a box plot, flows and a waterfall: drawn by
+core like the others, so the graph maker (its role fields come from core's `rolesOf`),
+cards, exports and published pages need nothing of their own;
+[`charts/echarts-setup.ts`](src/charts/echarts-setup.ts) registers the custom series,
+treemap, radar, box plot and Sankey modules.
+
 - **The data** ([`dataset.ts`](src/charts/dataset.ts)): the document's bytes come through
   `client` (from your library, or through the project for anyone else on the board), kept
   per source and version for the session. Core reads them (`readData`, once per file and

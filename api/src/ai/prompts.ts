@@ -58,7 +58,7 @@ Rules:
  * description of the connector's make_chart (lot 25).
  */
 export const CHART_FORMAT = `A chart:
-{"kind": "line", "x": "<column>", "y": ["<column>"], "series": "", "size": "", "label": "", "extra": [], "combine": "sum", "stack": false, "horizontal": false, "donut": false, "bins": 0,
+{"kind": "line", "x": "<column>", "y": ["<column>"], "series": "", "size": "", "label": "", "end": "", "extra": [], "combine": "sum", "stack": false, "horizontal": false, "donut": false, "bins": 0,
  "title": "", "subtitle": "", "xTitle": "", "yTitle": "", "number": {"style": "plain", "decimals": null, "unit": "", "currency": "EUR"},
  "yMin": null, "yMax": null, "log": false, "legend": "top", "sort": "data", "colors": {}, "highlight": "", "lang": "en", "steps": []}
 
@@ -69,6 +69,12 @@ Kinds, and the columns they need:
 - pie: x the slices (a category), y one number column. Never more than six slices.
 - histogram: y one number column. heatmap: x and series the two columns to cross, y the number.
 - table: no roles. number (a big number): y one number column; x a date column to show the change.
+- timeline (a chronology): x the date (or year) each event happened or each period starts; label the text naming it; end (optional) the date a period ends (a row without one is an event); series (optional) one lane per value; extra more columns on hover.
+- treemap: x the parts; y their size; series (optional) the groups they fall in.
+- radar: y three number columns or more, the measures around it; x (optional) one shape per value.
+- boxplot: y one number column; x (optional) one box per value: how the values spread.
+- sankey (flows): x where a flow comes from, series where it goes, both category columns; y how much.
+- waterfall: x the steps, in order; y each step's change, up or down; a total bar ends it.
 "combine" says how rows that fall on the same point add up: sum, mean or count. "number.style" is plain, percent or currency; "unit" is a short unit after the number. "sort" (bars and pies) is data, asc or desc. "colors" maps a series or category to "chart-1" ... "chart-8" or "#rrggbb"; "highlight" is one series or category shown in colour, the rest grey. "lang" is en, fr, de, es, it, nl or pt, for how numbers are written.
 
 Steps shape the table before it is drawn, in order:

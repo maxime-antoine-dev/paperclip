@@ -87,8 +87,10 @@ version or run your own.
   or a table pasted from a spreadsheet; the file joins your library and the capsule cites
   it. paperclip shows how it read the file (separator, decimal comma, dates, header) and
   lets you correct it, then shape the table in steps (filter, sort, group, wide to long, a
-  computed column) without ever changing the file. Pick a kind (each says what it is good
-  for, or why your columns do not allow it), the columns for each role, titles, number
+  computed column) without ever changing the file. Pick a kind (lines, areas, bars,
+  scatter, pie, histogram, heatmap, table, big number, and a chronology of events and
+  periods in lanes, a treemap, a radar, a box plot, flows and a waterfall; each says what it
+  is good for, or why your columns do not allow it), the columns for each role, titles, number
   format by language, colours (with warnings for colours too close) and a highlight. The
   chart is interactive in the capsule, a small picture on the card, and downloads as PNG,
   SVG or CSV. Your AI can suggest charts or change one as you ask; it sees a summary of
