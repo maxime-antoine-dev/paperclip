@@ -35,10 +35,9 @@
 .chart-table tr:last-child td { border-bottom: 0; }
 .chart-table--data { max-height: 300px; }
 
-/* The small picture on a card: the pill becomes a card */
-.capsule.has-chart { flex-wrap: wrap; border-radius: var(--radius-md); width: min(256px, 100%); padding: 6px 8px 8px 6px; }
-.capsule.has-chart .capsule__title { flex: 1 1 0; }
-.capsule__chart { flex: 1 0 100%; display: grid; place-items: center; height: 84px; overflow: hidden; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--color-surface) 70%, transparent); }
+/* The small picture on a card, as wide as the card (a card is a column since lot 11: a wrapping
+   card sized each line to its longest content, so a long citation pushed the card's content out). */
+.capsule__chart { flex: none; width: 100%; display: grid; place-items: center; height: 84px; overflow: hidden; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--color-surface) 70%, transparent); }
 /* The capsule is what drags: its picture must not start a drag of its own. */
 .capsule__chart img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; -webkit-user-drag: none; user-select: none; }
 .capsule__chart-number { font-size: 30px; font-weight: 650; font-variant-numeric: tabular-nums; }

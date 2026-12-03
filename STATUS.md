@@ -17,7 +17,7 @@
 | 13 | Accessibility: an audit with axe, the keyboard and a screen reader, keyboard moves, focus and live regions | **Done**, not yet deployed anywhere; no screen reader was driven (see what was not verified) |
 | 14 | Lighter builds: routes loaded on demand, a smaller precache and API image | Proposed |
 | 15 | TypeORM 1 and an `npm audit` pass | Proposed |
-| 25 | AI apps bring files: a picture or a table from the conversation or a link, a chart made from a table, and projects renamed, through the connector | **Done**, not yet deployed (asked after deploying, built before 14) |
+| 25 | AI apps bring files: a picture or a table from the conversation or a link, a chart made from a table, and projects renamed, through the connector | **Done**, deployed on the owner's server (asked after deploying, built before 14) |
 
 Lots 1 to 13 are done, and paperclip runs on the owner's server (below), with sign-ups
 closed until its operator, terms and email are set. Lots 14 and 15 do not block opening
@@ -103,6 +103,21 @@ charts, and rename projects, as a person can in the app. Branch `lot-25-app-file
   addresses (`::7f00:1`) let through; a slow file cut off answered with the wrong reason
   (or never answered); a compressed answer read as the file; a file name cut at any dot;
   and a stale comment.
+
+## Lot 25: found once it was used
+
+ChatGPT drew the chess article's charts and put its pictures in, then reported two things:
+
+- **`read_board` showed neither the picture nor the chart** of a capsule, so the app could
+  not check its own work. The outline now marks `picture` (or `picture not uploaded`, for a
+  name an imported board carries), and a full read gives `picture` and `chart`.
+- **A chart card spilled into the next column** when the table cited had a long title.
+  Lot 8's `.capsule.has-chart` rule made the card wrap, a leftover of the card before lot
+  11, when it was laid out in a row; since the card became a column, each wrapped line took
+  its longest content's width, so the citation stopped being cut short and pushed the
+  chart and the "to check" box out with it. The rule is gone: a chart card is the width of
+  the others and cuts its citation like them. Checked in Chrome with long titles: every
+  card 280 px in a 300 px column, the citation 254 px, nothing wider than its card.
 
 ## Lot 25: what was not verified
 

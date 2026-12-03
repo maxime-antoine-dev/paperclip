@@ -104,6 +104,8 @@ function outline(board: Board, cites: ReadonlyMap<string, string>, detail: numbe
       if (c.check) marks.push(`to check: ${cut(oneLine(c.check), 80)}`);
       if (c.optional) marks.push('optional');
       if (c.chart) marks.push(`${c.chart.kind} chart${c.chart.y.length ? ` of ${c.chart.y.join(', ')}` : ''}`);
+      // Lot 25: a picture on the capsule, or one an imported board names but nobody uploaded.
+      if (c.image) marks.push(c.image.startsWith('file:') || c.image.startsWith('https://') ? 'picture' : 'picture not uploaded');
       let line = `- ${c.id} [${marks.join(' · ')}] ${oneLine(c.title)}`;
       if (detail && c.detail) line += `: ${cut(oneLine(c.detail), detail)}`;
       // The written text (lot 4): its start while the budget allows, else how long it is.

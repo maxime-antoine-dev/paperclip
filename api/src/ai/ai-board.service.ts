@@ -41,6 +41,14 @@ function topicsByTitle(raw: unknown, board: Board): unknown {
   }
 }
 
+/** A capsule's picture in words: uploaded, a link, or a name from an imported board still to upload. */
+function pictureOf(image: string): string | null {
+  if (!image) return null;
+  if (image.startsWith('file:')) return `uploaded (${image})`;
+  if (/^https:\/\//.test(image)) return `from ${image}`;
+  return `${image}, from an imported board, not uploaded yet`;
+}
+
 /**
  * What an AI may see of a board and of your library, and the check its proposed changes
  * go through. Shared by the chat in a project and by the MCP connector (lot 3).
@@ -66,6 +74,8 @@ export class AiBoardService {
         id: c.id, topic: c.topic, title: c.title, kind: c.type, status: c.status, detail: c.detail, source: c.source,
         link: c.link, reference: c.ref, next: c.next, check: c.check, optional: c.optional, sourceId: c.sourceId || null,
         locator: c.locator || null, text: c.text || null,
+        // Lot 25: what an app put on the capsule, so it can check its work.
+        picture: pictureOf(c.image), chart: c.chart ?? null,
       };
     });
     return JSON.stringify(out, null, 1);

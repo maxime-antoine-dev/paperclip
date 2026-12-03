@@ -23,7 +23,7 @@ Built per request for the person and the app the token names
 | Tool | Dispatches | What it does |
 |---|---|---|
 | `list_projects` | `ListProjectsQuery` | The projects the person can open, with their role. |
-| `read_board` | `ReadBoardQuery` | A board's outline, or some capsules in full. Members only. |
+| `read_board` | `ReadBoardQuery` | A board's outline, or some capsules in full (with their picture and chart, since lot 25). Members only. |
 | `search_library` | `SearchLibraryQuery` | The person's sources whose fields hold every word. |
 | `change_board` | `ChangeBoardCommand` | Applies changes at once, checked as a chat proposal is. Editors only. |
 | `add_source` | `AddSourceCommand` (with reuse) | Adds a source, or finds the one already there. |

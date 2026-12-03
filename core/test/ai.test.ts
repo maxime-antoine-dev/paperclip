@@ -36,6 +36,18 @@ describe('the board as an AI reads it', () => {
     expect(text).toContain('## Topic t-gone: t-gone\n- c2');
   });
 
+  it('says which capsules hold a picture, uploaded or still to upload (lot 25)', () => {
+    const b = board([
+      capsule('c1', 't-a', 1, { image: 'file:f_abc' }), capsule('c2', 't-a', 2, { image: 'fig1.png' }),
+      capsule('c3', 't-a', 3, { image: 'https://example.org/a.png' }), capsule('c4', 't-a', 4),
+    ]);
+    const { text } = boardOutline(b, new Map());
+    expect(text).toContain('- c1 [Quote · Not started · picture] Capsule c1');
+    expect(text).toContain('- c2 [Quote · Not started · picture not uploaded] Capsule c2');
+    expect(text).toContain('- c3 [Quote · Not started · picture] Capsule c3');
+    expect(text).toContain('- c4 [Quote · Not started] Capsule c4');
+  });
+
   it('names the source a capsule cites, with its locator and id', () => {
     const b = board([capsule('c1', 't-a', 1, { sourceId: 's1', locator: 'p. 12' })]);
     expect(boardOutline(b, new Map([['s1', 'Kahneman 2011, “Thinking”']])).text).toContain('(cites Kahneman 2011, “Thinking”, p. 12; source s1)');
