@@ -267,4 +267,28 @@ export const write: Readonly<Record<string, string>> = {
   // write/WritingSettingsPanel.tsx (lot 29)
   'What the piece is written in: the published page, the exports, new charts’ numbers and dates, and what AI apps write in.': 'La langue du texte : la page publiée, les exports, les nombres et dates des nouveaux graphiques, et la langue dans laquelle écrivent les applications d’IA.',
   'For AI apps and your AI: who reads the piece, its tone, what to avoid.': 'Pour les applications d’IA et votre IA : qui lit le texte, son ton, ce qu’il faut éviter.',
+
+  // write/Block.tsx, write/LayoutPanel.tsx, core layout labels (lot 34)
+  'A new page starts here': 'Une nouvelle page commence ici',
+  'How this block is laid out': 'Mise en page de ce bloc',
+  'Figure width': 'Largeur de la figure',
+  'As the layout ({n}%)': 'Comme la mise en page ({n} %)',
+  'Figure side': 'Côté de la figure',
+  'As the layout': 'Comme la mise en page',
+  'Start a new page here': 'Commencer une nouvelle page ici',
+  'First line further in (pt)': 'Retrait de première ligne (pt)',
+  'The first line of each paragraph, as in a book.': 'La première ligne de chaque paragraphe, comme dans un livre.',
+  'Each section on a new page': 'Chaque section sur une nouvelle page',
+  'Figures': 'Figures',
+  'Pictures and charts in the piece. A block’s own width, side and page break are in its menu, in Write mode.': 'Les images et graphiques du texte. La largeur, le côté et le saut de page propres à un bloc sont dans son menu, en mode Rédaction.',
+  'Width (% of the text)': 'Largeur (% du texte)',
+  'Side': 'Côté',
+  'Captions': 'Légendes',
+  'Number them (Figure 1, Figure 2…)': 'Les numéroter (Figure 1, Figure 2…)',
+  'The word before the number': 'Le mot avant le numéro',
+  'Figure': 'Figure',
+  'A thin line around pictures': 'Un filet autour des images',
+  'Back to the preset’s figures': 'Revenir aux figures du modèle',
+  'Below the figure': 'Sous la figure',
+  'Above the figure': 'Au-dessus de la figure',
 };

@@ -74,3 +74,9 @@ li:target { background: var(--color-accent-soft); border-radius: var(--radius-sm
 @media (prefers-color-scheme: dark) {
   .piece--published [data-colored] { color: inherit !important; }
 }
+
+/* Lot 34: a figure's frame takes its width and side (inline style); its picture sits on the
+   same side within it, with a thin line around it when the layout says so. */
+.figure img, .chart__still { margin-left: inherit; margin-right: inherit; }
+.figure[data-border] img { border: 1px solid currentColor; border-radius: 0; }
+.figure > figcaption:first-child, .chart > figcaption:first-child { margin: 0 0 var(--space-2); }

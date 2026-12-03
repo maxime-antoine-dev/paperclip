@@ -2,11 +2,12 @@
 // text is edited in place and saved as the capsule's `text` a moment after typing stops,
 // and when the block is left. A suggestion from the AI shows under it, to accept or reject.
 
-import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type RefObject } from 'react';
-import { ArrowDown, ArrowUp, Check, ExternalLink, GripVertical, MessageSquare, Scissors, Sparkles, Superscript, X } from 'lucide-react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type RefObject } from 'react';
+import { ArrowDown, ArrowUp, Check, ExternalLink, Frame, GripVertical, MessageSquare, Scissors, Sparkles, Superscript, X } from 'lucide-react';
 import { parseMarkdown, plainText } from '@paperclip/core/markdown';
 import { LIMITS, KINDS, newId, type Board } from '@paperclip/core/model';
 import type { Op } from '@paperclip/core/ops';
+import { figureCss, figureDisplay, layoutOf, type CapsuleDisplay } from '@paperclip/core/layout';
 import type { PieceBlock } from '@paperclip/core/writing';
 import { announce, Avatar, Button, IconButton, KindBadge, Mark, Menu, MenuItem, useToast } from '../components/ui.tsx';
 import { CitedChart } from '../charts/CitedChart.tsx';
@@ -15,7 +16,7 @@ import type { Via } from '../charts/dataset.ts';
 import { imageUrl } from '../lib/sync.ts';
 import type { AnySource } from '../server/library.ts';
 import { MarkdownBlocks, MarkdownLine } from './Markdown.tsx';
-import { useDocProps } from './doc-style.tsx';
+import { DocLayoutContext, useDocProps } from './doc-style.tsx';
 import { CAPSULE_DRAG, moveBy } from './moves.ts';
 import { movedText } from '../board/Board.tsx';
 import { hereLabel, useCapsuleMarks } from '../board/marks.ts';
@@ -57,20 +58,33 @@ type Props = {
   dropBefore: boolean;
   onDragOver: (e: DragEvent, id: string) => void;
   onDrop: (e: DragEvent) => void;
+  /** Lot 34: its figure's caption as the piece prints it, "Figure 2." first when the layout numbers figures. */
+  figureCaption: string;
 };
 
-export function Block({ block, board, notes, projectId, share, canEdit, dispatch, source, via, suggestion, onSuggestion, prompts, onPrompt, busy, onOpen, dropBefore, onDragOver, onDrop }: Props) {
+export function Block({ block, board, notes, projectId, share, canEdit, dispatch, source, via, suggestion, onSuggestion, prompts, onPrompt, busy, onOpen, dropBefore, onDragOver, onDrop, figureCaption }: Props) {
   // Lot 5: open comments on its capsule, and who else has it open.
   const marks = useCapsuleMarks();
   const toast = useToast();
   const captionStyle = useDocProps('caption');
+  const layout = useContext(DocLayoutContext);
   const c = block.capsule;
+  // Lot 34: where its figure sits, from the layout and the capsule's own display.
+  const shown = figureDisplay(layout ?? layoutOf({}), c.display);
+  const frame = { className: `block__figure${shown.border ? ' block__figure--border' : ''}`, style: figureCss(shown) as CSSProperties };
+  const caption = figureCaption ? <figcaption className="block__caption" {...captionStyle}><MarkdownLine text={figureCaption} /></figcaption> : null;
   const comments = marks.comments.get(c.id) ?? 0;
   const here = marks.here.get(c.id) ?? [];
   const editor = useRef<HTMLTextAreaElement>(null);
   const reset = useRef<((text: string) => void) | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const change = (op: Op) => { const err = dispatch(op); if (err) toast(err); return !err; };
+  // Lot 34: the capsule's own display, a setting at a time; one that is back to the layout's goes.
+  const setDisplay = (over: CapsuleDisplay) => {
+    const next = { ...c.display, ...over };
+    for (const k of Object.keys(next) as (keyof CapsuleDisplay)[]) if (next[k] === undefined || next[k] === false) delete next[k];
+    change({ op: 'updateCapsule', id: c.id, patch: { display: Object.keys(next).length ? next : null } });
+  };
 
   function split() {
     const el = editor.current;
@@ -124,7 +138,8 @@ export function Block({ block, board, notes, projectId, share, canEdit, dispatch
   const cite = citeLine(block, notes);
 
   return (
-    <div ref={root} className={`block${dropBefore ? ' block--drop' : ''}${suggestion ? ' block--suggested' : ''}`} data-capsule={c.id}
+    <div ref={root} className={`block${dropBefore ? ' block--drop' : ''}${suggestion ? ' block--suggested' : ''}${c.display?.breakBefore ? ' block--break' : ''}`} data-capsule={c.id}
+      data-break={c.display?.breakBefore ? t('A new page starts here') : undefined}
       onDragOver={(e) => onDragOver(e, c.id)} onDrop={onDrop}>
       {canEdit && (
         <div className="block__handle" draggable title={t('Drag to move the block, and its capsule')}
@@ -151,12 +166,17 @@ export function Block({ block, board, notes, projectId, share, canEdit, dispatch
         </div>
 
         {block.figure?.kind === 'chart' && c.chart && (
-          <div className="block__figure"><CitedChart chart={c.chart} source={source} via={via} canEdit={canEdit} downloads={false} /></div>
+          <figure {...frame}>
+            {shown.caption === 'above' && caption}
+            <CitedChart chart={c.chart} source={source} via={via} canEdit={canEdit} downloads={false} />
+            {shown.caption !== 'above' && caption}
+          </figure>
         )}
         {img && (
-          <figure className="block__figure">
+          <figure {...frame}>
+            {shown.caption === 'above' && caption}
             <img src={img} alt={c.title} loading="lazy" />
-            {block.figure?.caption && <figcaption className="block__caption" {...captionStyle}><MarkdownLine text={block.figure.caption} /></figcaption>}
+            {shown.caption !== 'above' && caption}
           </figure>
         )}
 
@@ -189,6 +209,31 @@ export function Block({ block, board, notes, projectId, share, canEdit, dispatch
           <IconButton label={t('Move up')} data-move="-1" onClick={() => move(-1)}><ArrowUp size={15} /></IconButton>
           <IconButton label={t('Move down')} data-move="1" onClick={() => move(1)}><ArrowDown size={15} /></IconButton>
           <IconButton label={t('Open the capsule')} onClick={onOpen}><ExternalLink size={15} /></IconButton>
+          <Menu label={t('How this block is laid out')} icon={<Frame size={15} />}>
+            {(close) => (
+              <>
+                {block.figure && (
+                  <>
+                    <p className="menu__label">{t('Figure width')}</p>
+                    {[null, 100, 75, 66, 50, 33].map((w) => (
+                      <MenuItem key={w ?? 'layout'} pick="one" checked={(c.display?.width ?? null) === w} onClick={() => { close(); setDisplay({ width: w ?? undefined }); }}>
+                        {w === null ? t('As the layout ({n}%)', { n: layout?.figures.width ?? 100 }) : `${w}%`}
+                      </MenuItem>
+                    ))}
+                    <p className="menu__label">{t('Figure side')}</p>
+                    {([null, 'left', 'center', 'right'] as const).map((a) => (
+                      <MenuItem key={a ?? 'layout'} pick="one" checked={(c.display?.align ?? null) === a} onClick={() => { close(); setDisplay({ align: a ?? undefined }); }}>
+                        {a === null ? t('As the layout') : a === 'left' ? t('Left') : a === 'right' ? t('Right') : t('Centred')}
+                      </MenuItem>
+                    ))}
+                  </>
+                )}
+                <MenuItem pick="toggle" checked={Boolean(c.display?.breakBefore)} onClick={() => { close(); setDisplay({ breakBefore: !c.display?.breakBefore }); }}>
+                  {t('Start a new page here')}
+                </MenuItem>
+              </>
+            )}
+          </Menu>
           {prompts.length > 0 && (
             <Menu label={t('Ask your AI about this block')} icon={<Sparkles size={15} />} disabled={busy}>
               {(close) => prompts.map((p) => (

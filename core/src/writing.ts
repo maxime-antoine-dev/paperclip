@@ -4,7 +4,7 @@
 // piece from here, so they agree on what is in it, in what order, and how it is cited.
 
 import { countWords, escapeMarkdown, inlineMarkdown, parseMarkdown, plainText, type Inline, type MdBlock } from './markdown.ts';
-import { cleanLayoutPatch, LayoutError, type LayoutPatch } from './layout.ts';
+import { cleanLayoutPatch, LayoutError, layoutOf, type LayoutPatch } from './layout.ts';
 import { INBOX, byOrder, type Board, type Capsule, type Topic } from './model.ts';
 import { authorLine, cleanDoi, sourceHref, sourceTitle, type SourceFields } from './sources.ts';
 
@@ -372,17 +372,19 @@ export type PieceTerms = {
   notes: string; references: string; showNotes: string; annex: string; citedIn: string; readOut: string;
   /** The table of contents' title (lot 26). */
   contents: string;
+  /** The word before a figure's number (lot 34). */
+  figure: string;
   by: string; minRead: string; published: string; updated: string; publishedWith: string; chart: string; backToText: string;
   months: readonly string[];
 };
 const TERMS: Record<'en' | 'fr', PieceTerms> = {
   en: {
-    notes: 'Notes', references: 'References', showNotes: 'Show notes', annex: 'Annex: the sources', citedIn: 'Cited in', readOut: 'Read out', contents: 'Contents',
+    notes: 'Notes', references: 'References', showNotes: 'Show notes', annex: 'Annex: the sources', citedIn: 'Cited in', readOut: 'Read out', contents: 'Contents', figure: 'Figure',
     by: 'By', minRead: 'min read', published: 'Published', updated: 'Updated', publishedWith: 'Published with', chart: 'Chart', backToText: 'Back to the text',
     months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
   },
   fr: {
-    notes: 'Notes', references: 'Références', showNotes: 'Notes de l’épisode', annex: 'Annexe : les sources', citedIn: 'Cité dans', readOut: 'À lire', contents: 'Sommaire',
+    notes: 'Notes', references: 'Références', showNotes: 'Notes de l’épisode', annex: 'Annexe : les sources', citedIn: 'Cité dans', readOut: 'À lire', contents: 'Sommaire', figure: 'Figure',
     by: 'Par', minRead: 'min de lecture', published: 'Publié le', updated: 'mis à jour le', publishedWith: 'Publié avec', chart: 'Graphique', backToText: 'Retour au texte',
     months: ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
   },
@@ -399,6 +401,26 @@ export const annexOf = (piece: Piece) => {
     })),
   };
 };
+
+/** Each figure's number, in the order of the piece (lot 34): every block with a picture or a chart. */
+export function figureNumbers(piece: Piece): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const s of piece.sections) for (const b of s.blocks) if (b.figure) out.set(b.capsule.id, out.size + 1);
+  return out;
+}
+
+/**
+ * A figure's caption with its number, when the layout numbers figures (lot 34): "**Figure
+ * 2.** Its title. Source: …", the title the chart's own or the capsule's. Markdown, like
+ * `caption`; the caption as it is otherwise.
+ */
+export function numberedCaption(piece: Piece, b: PieceBlock, n: number | undefined, caption: string): string {
+  const figures = layoutOf(piece.writing).figures;
+  if (!figures.numbered || !n) return caption;
+  const label = figures.label || pieceTerms(piece.writing.language).figure;
+  const title = (b.capsule.chart?.title || b.capsule.title).trim();
+  return `**${md(label)} ${n}.** ${md(title)}${/[.!?…]$/.test(title) ? '' : '.'}${caption ? ` ${caption}` : ''}`;
+}
 
 export function pieceWords(text: string | undefined): number {
   return text ? countWords(plainText(parseMarkdown(text))) : 0;

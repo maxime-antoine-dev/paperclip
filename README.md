@@ -117,8 +117,11 @@ version or run your own.
   lists, captions, notes, references, header and footer (font among twelve, size, bold,
   italic, underline, colour, capitals, alignment, spacing), and sets its page (A4 or
   Letter, margins, a title page, page numbers from the page chosen, header and footer, a
-  table of contents). Write mode, the paged preview, Word (fonts embedded) and the published
-  page follow it, and AI apps can read and change it.
+  table of contents, each section from a new page), a first-line indent for paragraphs, and
+  how figures sit (their width, side, captions above or below, "Figure 1." numbering, a
+  border); one picture or chart can take its own width and side, and any block can start a
+  new page. Write mode, the paged preview, Word (fonts embedded) and the published page
+  follow it, and AI apps can read and change it.
 - **Notes and headings**: `^[a note]` in the text makes a numbered note at the foot of the
   page (a **Note** button writes it), numbered with the citations; `##` and `###` make
   headings inside a section, which the table of contents lists.

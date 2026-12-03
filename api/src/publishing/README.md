@@ -21,6 +21,13 @@ says it in `<html lang>`, and its own words (reading time, dates, "Notes", "Refe
 French; any other language uses the English words. The friends' sign-in page follows the
 same language. Snapshots from before lot 6 have no `lang` and read as English.
 
+**Figures** (lot 34): the snapshot numbers their captions when the layout says so (core's
+`numberedCaption`), and keeps each block's own `display`; the page places each figure with
+core's `figureDisplay` and `figureCss` (its width and side as a style attribute, the border
+as `data-border`) and puts its caption above or below. Snapshots from before lot 34 have no
+`figures` in their layout, and their figures keep the reader's look. Page breaks and the
+first page of each section are the printed piece's, not the page's.
+
 ## Routes
 
 | Method | Path | Who | Dispatches |

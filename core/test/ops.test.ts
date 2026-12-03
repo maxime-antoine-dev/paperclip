@@ -220,6 +220,22 @@ describe('a request for the AI on a capsule (lot 31)', () => {
   });
 });
 
+describe('a figure\'s own display on its capsule (lot 34)', () => {
+  it('is checked, stored, undone by null, and absent when the capsule follows the layout', () => {
+    let b = run(emptyBoard(), add('c-a', 'A'), { op: 'addCapsule', capsule: { id: 'c-b', title: 'B', display: { breakBefore: true } } });
+    expect(b.capsules.find((c) => c.id === 'c-a')).not.toHaveProperty('display');
+    expect(b.capsules.find((c) => c.id === 'c-b')?.display).toEqual({ breakBefore: true });
+    b = run(b, { op: 'updateCapsule', id: 'c-a', patch: { display: { width: 45.4, align: 'right' } } });
+    expect(b.capsules.find((c) => c.id === 'c-a')?.display).toEqual({ width: 45, align: 'right' });
+    // The same display changes nothing; an empty one is none.
+    expect(applyOp(b, { op: 'updateCapsule', id: 'c-a', patch: { display: { width: 45, align: 'right' } } }, ctx())).toBe(b);
+    b = run(b, { op: 'updateCapsule', id: 'c-b', patch: { display: { breakBefore: false } } });
+    expect(b.capsules.find((c) => c.id === 'c-b')).not.toHaveProperty('display');
+    // An app may send anything: the check, not the type, refuses it.
+    expect(() => run(b, { op: 'updateCapsule', id: 'c-a', patch: { display: { align: 'middle' } } } as unknown as Op)).toThrow(/left, center, right/);
+  });
+});
+
 describe('writing settings (lot 4)', () => {
   it('start from the defaults, change by updateWriting, and refuse what cannot be stored', () => {
     const b0 = emptyBoard();

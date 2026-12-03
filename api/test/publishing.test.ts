@@ -159,6 +159,20 @@ describe('publishing', () => {
     expect(await none.text()).toContain('Nothing here');
   });
 
+  it('places and numbers the figures as the layout and their capsules say (lot 34)', async () => {
+    await ops(ann, [
+      { op: 'updateWriting', patch: { layout: { figures: { numbered: true, caption: 'above', border: true, width: 80 } } } },
+      { op: 'updateCapsule', id: 'c-pic', patch: { display: { width: 40, align: 'left' } } },
+    ]);
+    const r = await put({ audience: 'public', charts: [] });
+    expect(r.status).toBe(200);
+    const { html } = await page(url);
+    // The picture: its own width and side, the layout's border, its number and caption above it.
+    expect(html).toMatch(/<figure class="figure" style="width:40%;margin-left:0;margin-right:auto" data-border><figcaption class="chart__caption"[^>]*><strong>Figure 2\.<\/strong> A street\.<\/figcaption><img src="\/a\//);
+    // The link to a picture elsewhere: the layout's width, centred, number 3.
+    expect(html).toMatch(/<figure class="figure figure--link" style="width:80%;margin-left:auto;margin-right:auto" data-border><figcaption[^>]*><strong>Figure 3\.<\/strong> Elsewhere\./);
+  });
+
   it('takes it down: the address answers 410 and the files go, until it is published again', async () => {
     const id = /\/a\/([a-z0-9]{12})-/.exec(url)![1];
     expect((await t.call('DELETE', `/api/projects/${pid}/publication`, { cookie: bob })).json.code).toBe('OWNER_ONLY');

@@ -4,11 +4,11 @@
 // copied. The page is rendered from the snapshot on every visit and never reads the board
 // again: a change to the board reaches readers when the owner republishes.
 
-import { layoutOf, type Layout } from './layout.ts';
+import { layoutOf, type CapsuleDisplay, type Layout } from './layout.ts';
 import { rolesOf, type Chart } from './charts.ts';
 import { DATA_LIMITS, type Cell, type Column, type Table } from './data.ts';
 import { plainText, type MdBlock } from './markdown.ts';
-import { annexOf, sectionHeading, type Piece, type PieceBlock, type PieceLang } from './writing.ts';
+import { annexOf, figureNumbers, numberedCaption, sectionHeading, type Piece, type PieceBlock, type PieceLang } from './writing.ts';
 
 export const AUDIENCES = [
   { id: 'link', label: 'Anyone with the link', help: 'Search engines are asked not to list it.' },
@@ -114,6 +114,8 @@ export type PublishedBlock = {
   /** A quote to read out, in a script. */
   readOut: boolean;
   figure: PublishedFigure | null;
+  /** Its figure's own width and side (lot 34). Absent when it follows the layout, and on pieces published before. */
+  display?: CapsuleDisplay;
 };
 
 export type PublishedSection = { heading: string; blocks: PublishedBlock[] };
@@ -165,13 +167,16 @@ export function slugOf(title: string): string {
 export function snapshotOf(piece: Piece, title: string, figure: (b: PieceBlock) => PublishedFigure | null): Snapshot {
   let image: string | null = null;
   let firstPicture: string | null = null;
+  const numbers = figureNumbers(piece);
   const sections = piece.sections.filter((s) => s.blocks.length).map((s) => ({
     heading: sectionHeading(piece, s),
     blocks: s.blocks.map((b): PublishedBlock => {
-      const f = b.figure ? figure(b) : null;
+      const raw = b.figure ? figure(b) : null;
+      // Lot 34: "Figure 2." before its caption, when the layout numbers figures.
+      const f = raw && raw.kind !== 'missing' ? { ...raw, caption: numberedCaption(piece, b, numbers.get(b.capsule.id), raw.caption) } : raw;
       if (f?.kind === 'chart' && f.still) image ??= f.still;
       if (f?.kind === 'image') firstPicture ??= f.file;
-      return { blocks: b.blocks, cite: b.cite, readOut: piece.mode.script && b.readOut, figure: f };
+      return { blocks: b.blocks, cite: b.cite, readOut: piece.mode.script && b.readOut, figure: f, ...(b.capsule.display ? { display: b.capsule.display } : {}) };
     }),
   }));
   const annex = annexOf(piece);

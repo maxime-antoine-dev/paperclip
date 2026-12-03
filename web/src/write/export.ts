@@ -9,9 +9,9 @@ import { tableToCsv } from '@paperclip/core/data';
 import { escapeMarkdown, parseInline, type Inline, type MdBlock } from '@paperclip/core/markdown';
 import { pieceMarkdown } from '@paperclip/core/piece-markdown';
 import { fontFile, fontOf, type FontId } from '@paperclip/core/fonts';
-import { layoutFonts, layoutOf, pageLine, PAGE_SIZES, PAPER_INK, type TextKind } from '@paperclip/core/layout';
+import { figureDisplay, layoutFonts, layoutOf, pageLine, PAGE_SIZES, PAPER_INK, type CapsuleDisplay, type TextKind } from '@paperclip/core/layout';
 import type { Board } from '@paperclip/core/model';
-import { annexOf, assemblePiece, pieceTerms, sectionHeading, type CiteSource, type Piece, type PieceBlock } from '@paperclip/core/writing';
+import { annexOf, assemblePiece, figureNumbers, numberedCaption, pieceTerms, sectionHeading, type CiteSource, type Piece, type PieceBlock } from '@paperclip/core/writing';
 import { isDataSource, loadDocumentBytes, prepare, type Via } from '../charts/dataset.ts';
 import { download, pngOf, svgOf } from '../charts/echarts.ts';
 import { lightChartTheme } from '../charts/theme.ts';
@@ -131,13 +131,16 @@ async function imageFigure(b: PieceBlock, ctx: ExportContext): Promise<Figure> {
 /** Every figure of the piece, by capsule id. One that fails says why, in the document. */
 export async function loadFigures(piece: Piece, ctx: ExportContext): Promise<Map<string, Figure>> {
   const todo = piece.sections.flatMap((s) => s.blocks).filter((b) => b.figure);
+  const numbers = figureNumbers(piece);
   const out = new Map<string, Figure>();
   let next = 0;
   const worker = async () => {
     while (next < todo.length) {
       const b = todo[next++];
       try {
-        out.set(b.capsule.id, b.figure!.kind === 'chart' ? await chartFigure(b, ctx) : await imageFigure(b, ctx));
+        const f = b.figure!.kind === 'chart' ? await chartFigure(b, ctx) : await imageFigure(b, ctx);
+        // Lot 34: "Figure 2." before the caption, when the layout numbers figures; every output reads it from here.
+        out.set(b.capsule.id, f.kind === 'missing' ? f : { ...f, caption: numberedCaption(piece, b, numbers.get(b.capsule.id), f.caption) });
       } catch (e) {
         out.set(b.capsule.id, { kind: 'missing', alt: b.capsule.title, reason: e instanceof Error ? e.message : 'It could not be drawn.' });
       }
@@ -225,10 +228,13 @@ async function toDocx(piece: Piece, title: string, figures: ReadonlyMap<string, 
   const paragraph = (k: TextKind) => {
     const st = layout.styles[k];
     const indent = Math.round(st.indent * TWIPS_PER_PT);
+    // Lot 34: the first line further in (the references keep their hanging indent).
+    const firstLine = k === 'references' ? 0 : Math.round(st.firstLine * TWIPS_PER_PT);
+    const left = indent && k !== 'list' ? { left: indent } : {};
     return {
       alignment: ALIGN[st.align],
       spacing: { before: Math.round(st.spaceBefore * TWIPS_PER_PT), after: Math.round(st.spaceAfter * TWIPS_PER_PT), line: Math.round(st.lineHeight * 240), lineRule: d.LineRuleType.AUTO },
-      ...(k === 'references' ? { indent: { left: indent, hanging: indent } } : indent && k !== 'list' ? { indent: { left: indent } } : {}),
+      ...(k === 'references' ? { indent: { left: indent, hanging: indent } } : indent || firstLine ? { indent: { ...left, ...(firstLine ? { firstLine } : {}) } } : {}),
     };
   };
   const named = (id: string, name: string, k: TextKind) => ({ id, name, basedOn: 'Normal', next: 'Normal', quickFormat: true, run: run(k), paragraph: paragraph(k) });
@@ -276,37 +282,43 @@ async function toDocx(piece: Piece, title: string, figures: ReadonlyMap<string, 
   });
 
   const caption = (text: string) => new d.Paragraph({ style: 'Caption', children: line(text) });
-  const figure = (f: Figure): Part[] => {
+  // Lot 34: a figure's width, side, border and where its caption goes, from the layout and its capsule.
+  const SIDE = { left: d.AlignmentType.LEFT, center: d.AlignmentType.CENTER, right: d.AlignmentType.RIGHT } as const;
+  const edge = { style: d.BorderStyle.SINGLE, size: 4, color: PAPER_INK.slice(1), space: 2 };
+  const figure = (f: Figure, own: CapsuleDisplay | undefined): Part[] => {
+    const shown = figureDisplay(layout, own);
+    const placed = (parts: Part[], text: string) => {
+      const c = text ? [caption(text)] : [];
+      return shown.caption === 'above' ? [...c, ...parts] : [...parts, ...c];
+    };
     switch (f.kind) {
       case 'picture': {
-        const scale = Math.min(1, PAGE_WIDTH / f.width);
-        return [
+        const scale = Math.min(1, (PAGE_WIDTH * shown.width) / 100 / f.width);
+        return placed([
           new d.Paragraph({
-            alignment: d.AlignmentType.CENTER,
+            alignment: SIDE[shown.align],
+            ...(shown.border ? { border: { top: edge, bottom: edge, left: edge, right: edge } } : {}),
             children: [new d.ImageRun({ type: f.type, data: f.bytes, transformation: { width: Math.round(f.width * scale), height: Math.round(f.height * scale) }, altText: { name: f.alt, description: f.alt, title: f.alt } })],
           }),
-          ...(f.caption ? [caption(f.caption)] : []),
-        ];
+        ], f.caption);
       }
       case 'link':
-        return [new d.Paragraph({ children: [new d.ExternalHyperlink({ link: f.href, children: [new d.TextRun({ text: `Picture: ${f.alt}`, style: 'Hyperlink' })] })] }), ...(f.caption ? [caption(f.caption)] : [])];
+        return placed([new d.Paragraph({ alignment: SIDE[shown.align], children: [new d.ExternalHyperlink({ link: f.href, children: [new d.TextRun({ text: `Picture: ${f.alt}`, style: 'Hyperlink' })] })] })], f.caption);
       case 'table': {
         const row = (cells: string[], header = false) => new d.TableRow({
           tableHeader: header,
           children: cells.map((v) => new d.TableCell({ children: [new d.Paragraph({ children: [new d.TextRun({ text: v, bold: header })] })] })),
         });
-        return [
+        return placed([
           ...(f.title ? [new d.Paragraph({ children: [new d.TextRun({ text: f.title, bold: true })] })] : []),
-          new d.Table({ width: { size: 100, type: d.WidthType.PERCENTAGE }, rows: [row(f.columns, true), ...f.rows.map((r) => row(r))] }),
-          ...(f.caption ? [caption(f.caption)] : []),
-        ];
+          new d.Table({ width: { size: shown.width, type: d.WidthType.PERCENTAGE }, alignment: SIDE[shown.align], rows: [row(f.columns, true), ...f.rows.map((r) => row(r))] }),
+        ], f.caption);
       }
       case 'number':
-        return [
-          ...(f.title ? [new d.Paragraph({ children: [new d.TextRun({ text: f.title, bold: true })] })] : []),
-          new d.Paragraph({ children: [new d.TextRun({ text: f.value, bold: true, size: 40 }), new d.TextRun({ text: ` ${f.label}` })] }),
-          ...(f.caption ? [caption(f.caption)] : []),
-        ];
+        return placed([
+          ...(f.title ? [new d.Paragraph({ alignment: SIDE[shown.align], children: [new d.TextRun({ text: f.title, bold: true })] })] : []),
+          new d.Paragraph({ alignment: SIDE[shown.align], children: [new d.TextRun({ text: f.value, bold: true, size: 40 }), new d.TextRun({ text: ` ${f.label}` })] }),
+        ], f.caption);
       case 'missing':
         return [new d.Paragraph({ children: [new d.TextRun({ text: `[${f.alt}: ${f.reason}]`, italics: true })] })];
     }
@@ -314,12 +326,17 @@ async function toDocx(piece: Piece, title: string, figures: ReadonlyMap<string, 
 
   const titlePara = new d.Paragraph({ heading: d.HeadingLevel.TITLE, children: [new d.TextRun(title)] });
   const body: Part[] = [];
+  let opened = 0;
   for (const s of piece.sections) {
     if (!s.blocks.length) continue;
-    body.push(new d.Paragraph({ heading: d.HeadingLevel.HEADING_1, children: [new d.TextRun(sectionHeading(piece, s))] }));
+    // Lot 34: each section from a new page, when the layout says so (the first follows the title).
+    const newPage = layout.page.sectionBreak && opened++ > 0;
+    body.push(new d.Paragraph({ heading: d.HeadingLevel.HEADING_1, pageBreakBefore: newPage, children: [new d.TextRun(sectionHeading(piece, s))] }));
     for (const b of s.blocks) {
+      // Lot 34: a page break before a block, set on its capsule.
+      if (b.capsule.display?.breakBefore) body.push(new d.Paragraph({ children: [new d.PageBreak()] }));
       const f = figures.get(b.capsule.id);
-      if (f) body.push(...figure(f));
+      if (f) body.push(...figure(f, b.capsule.display));
       if (!b.blocks.length) continue;
       const tail: Child[] = !b.cite ? [] : 'note' in b.cite ? [new d.FootnoteReferenceRun(b.cite.note)] : [new d.TextRun(' '), ...line(b.cite.mark)];
       const lead: Child[] = piece.mode.script && b.readOut ? [new d.TextRun({ text: `${terms.readOut.toUpperCase()}: `, bold: true })] : [];

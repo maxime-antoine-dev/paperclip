@@ -239,8 +239,18 @@ export function Menu({ label, icon, children, align = 'end', text, disabled, but
   );
 }
 
-export function MenuItem({ onClick, children, danger, disabled }: { onClick: () => void; children: ReactNode; danger?: boolean; disabled?: boolean }) {
-  return <button type="button" role="menuitem" tabIndex={-1} className={`menu__item${danger ? ' menu__item--danger' : ''}`} disabled={disabled} onClick={onClick}>{children}</button>;
+export function MenuItem({ onClick, children, danger, disabled, checked, pick }: {
+  onClick: () => void; children: ReactNode; danger?: boolean; disabled?: boolean;
+  /** Lot 34: a choice among others (`pick: 'one'`) or a setting on or off (`'toggle'`), said picked and marked. */
+  checked?: boolean; pick?: 'one' | 'toggle';
+}) {
+  const role = pick === 'one' ? 'menuitemradio' : pick === 'toggle' ? 'menuitemcheckbox' : 'menuitem';
+  return (
+    <button type="button" role={role} aria-checked={pick ? Boolean(checked) : undefined} tabIndex={-1} className={`menu__item${danger ? ' menu__item--danger' : ''}`} disabled={disabled} onClick={onClick}>
+      {pick && <span className="menu__tick" aria-hidden="true">{checked ? '✓' : ''}</span>}
+      {children}
+    </button>
+  );
 }
 
 /** A line between groups of items in a menu. */

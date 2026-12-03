@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { describeOps } from '../src/ai.ts';
-import { cleanLayoutPatch, LayoutError, layoutFonts, layoutOf, pageNumberText, presetLayout, storedLayout, styleCss, TEXT_KINDS } from '../src/layout.ts';
+import { cleanDisplay, cleanLayoutPatch, figureCss, figureDisplay, LayoutError, layoutFonts, layoutOf, pageNumberText, presetLayout, storedLayout, styleCss, TEXT_KINDS } from '../src/layout.ts';
 import { emptyBoard } from '../src/model.ts';
-import { applyOp } from '../src/ops.ts';
+import { applyOp, type Op } from '../src/ops.ts';
 import { defaultWriting, writingOf } from '../src/writing.ts';
 
 const at = '2026-12-03T00:00:00.000Z';
@@ -11,7 +11,7 @@ const by = { kind: 'user' as const, id: 'u1', name: 'Ann' };
 describe('a document’s layout (lot 26)', () => {
   it('gives every text type a full style, and each preset its own page', () => {
     const base = presetLayout('article');
-    for (const k of TEXT_KINDS) expect(Object.keys(base.styles[k.id]).sort()).toEqual(['align', 'bold', 'caps', 'color', 'font', 'indent', 'italic', 'lineHeight', 'size', 'spaceAfter', 'spaceBefore', 'underline']);
+    for (const k of TEXT_KINDS) expect(Object.keys(base.styles[k.id]).sort()).toEqual(['align', 'bold', 'caps', 'color', 'firstLine', 'font', 'indent', 'italic', 'lineHeight', 'size', 'spaceAfter', 'spaceBefore', 'underline']);
     expect(base.page).toMatchObject({ size: 'a4', titlePage: false, contents: { show: false }, numbers: { show: true, from: 1, start: 1 } });
     const thesis = presetLayout('thesis');
     expect(thesis.page).toMatchObject({ titlePage: true, contents: { show: true, depth: 2 }, numbers: { from: 2, start: 2, place: 'bottom-center' } });
@@ -34,7 +34,7 @@ describe('a document’s layout (lot 26)', () => {
     expect(refused({ page: { numbers: { place: 'middle' } } })).toMatch(/bottom-center/);
     expect(refused({ page: { header: 'x'.repeat(201) } })).toMatch(/at most 200/);
     expect(refused({ page: { orientation: 'landscape' } })).toMatch(/no "orientation"/);
-    expect(refused([])).toMatch(/object with styles and page/);
+    expect(refused([])).toMatch(/object with styles, page and figures/);
   });
 
   it('stores only what differs, and null puts a setting back to the preset’s', () => {
@@ -85,3 +85,46 @@ describe('a document’s layout (lot 26)', () => {
     expect(pageNumberText(7, 'arabic')).toBe('7');
   });
 });
+
+describe('figure and paragraph display (lot 34)', () => {
+  it('lays figures out from the layout, a capsule\'s own display over it', () => {
+    const base = presetLayout('article');
+    expect(base.figures).toEqual({ width: 100, align: 'center', caption: 'below', numbered: false, label: '', border: false });
+    expect(base.page.sectionBreak).toBe(false);
+    const layout = layoutOf({ preset: 'article', layout: { figures: { width: 70, align: 'left', border: true } } });
+    expect(figureDisplay(layout, undefined)).toEqual({ width: 70, align: 'left', border: true, caption: 'below' });
+    expect(figureDisplay(layout, { width: 40, align: 'right' })).toMatchObject({ width: 40, align: 'right' });
+    expect(figureCss({ width: 40, align: 'right' })).toEqual({ width: '40%', 'margin-left': 'auto', 'margin-right': '0' });
+    expect(figureCss({ width: 70, align: 'center' })).toEqual({ width: '70%', 'margin-left': 'auto', 'margin-right': 'auto' });
+  });
+
+  it('checks the figures, the first-line indent, section breaks and a capsule\'s display', () => {
+    expect(cleanLayoutPatch({ figures: { width: '66.6', numbered: true, label: '  Fig. ' }, page: { sectionBreak: true }, styles: { body: { firstLine: 14.2 } } }))
+      .toEqual({ figures: { width: 67, numbered: true, label: 'Fig.' }, page: { sectionBreak: true }, styles: { body: { firstLine: 14 } } });
+    const refused = (raw: unknown) => { try { cleanLayoutPatch(raw); return ''; } catch (e) { return e instanceof LayoutError ? e.message : 'other'; } };
+    expect(refused({ figures: { width: 10 } })).toMatch(/from 20 to 100/);
+    expect(refused({ figures: { caption: 'beside' } })).toMatch(/below, above/);
+    expect(refused({ figures: { shadow: true } })).toMatch(/no "shadow"/);
+    expect(cleanDisplay({ width: 55.5, align: 'right', breakBefore: true })).toEqual({ width: 56, align: 'right', breakBefore: true });
+    expect(cleanDisplay({ breakBefore: false })).toBeNull();
+    expect(() => cleanDisplay({ float: 'left' })).toThrow(/no "float"/);
+    expect(styleCss({ ...presetLayout('blank').styles.body, firstLine: 18 }, 'body')['text-indent']).toBe('18pt');
+    expect(styleCss({ ...presetLayout('blank').styles.references, firstLine: 18 }, 'references')['text-indent']).toBe('-18pt');
+  });
+
+  it('sets a capsule\'s display by updateCapsule, takes it away with null, and replays the same', () => {
+    const log: Op[] = [
+      { op: 'addCapsule', capsule: { id: 'c-fig', title: 'A chart' } },
+      { op: 'updateCapsule', id: 'c-fig', patch: { display: { width: 50, align: 'left' } } },
+    ];
+    const replay = () => log.reduce((b, op) => applyOp(b, op, { at, by }), emptyBoard());
+    const b = replay();
+    expect(b.capsules[0].display).toEqual({ width: 50, align: 'left' });
+    expect(b.capsules[0].history.at(-1)?.note).toBe('Edited display');
+    expect(JSON.stringify(replay())).toBe(JSON.stringify(b));
+    const off = applyOp(b, { op: 'updateCapsule', id: 'c-fig', patch: { display: null } }, { at, by });
+    expect(off.capsules[0]).not.toHaveProperty('display');
+    expect(() => applyOp(b, { op: 'updateCapsule', id: 'c-fig', patch: { display: { width: 5 } } }, { at, by })).toThrow(/from 20 to 100/);
+  });
+});
+

@@ -51,6 +51,8 @@ export type TextStyle = {
   spaceAfter: number;
   /** From the left margin, in points (a list's or the references' hanging indent). */
   indent: number;
+  /** The first line of each paragraph further in, in points (lot 34). */
+  firstLine: number;
 };
 
 export const PAGE_SIZES = [
@@ -86,9 +88,36 @@ export type PageLayout = {
   header: string;
   footer: string;
   contents: { show: boolean; depth: 1 | 2 | 3; /** "" for "Contents" in the piece's language. */ title: string };
+  /** Each section starts a new page (lot 34). */
+  sectionBreak: boolean;
 };
 
-export type Layout = { styles: Record<TextKind, TextStyle>; page: PageLayout };
+export const FIGURE_ALIGNS = [{ id: 'left', label: 'Left' }, { id: 'center', label: 'Centred' }, { id: 'right', label: 'Right' }] as const;
+export type FigureAlign = (typeof FIGURE_ALIGNS)[number]['id'];
+export const CAPTION_PLACES = [{ id: 'below', label: 'Below the figure' }, { id: 'above', label: 'Above the figure' }] as const;
+export type CaptionPlace = (typeof CAPTION_PLACES)[number]['id'];
+
+/** How pictures and charts sit in the piece (lot 34). */
+export type FigureLayout = {
+  /** A share of the text's width, in percent. */
+  width: number;
+  align: FigureAlign;
+  caption: CaptionPlace;
+  /** "Figure 1." before each caption, in the order of the piece. */
+  numbered: boolean;
+  /** The word before the number: "" for "Figure" in the piece's language. */
+  label: string;
+  /** A thin line around pictures. */
+  border: boolean;
+};
+
+export type Layout = { styles: Record<TextKind, TextStyle>; page: PageLayout; figures: FigureLayout };
+
+/**
+ * One figure's own display, on its capsule (lot 34): its width and alignment, over the
+ * layout's, and a page break before its block (for any block, figure or not).
+ */
+export type CapsuleDisplay = { width?: number; align?: FigureAlign; breakBefore?: boolean };
 
 /** The ink of text with no colour of its own, on paper: in print, PDF and Word. */
 export const PAPER_INK = '#1a1a1a';
@@ -103,13 +132,14 @@ export type LayoutPatch = DeepPartial<Layout>;
 export const LAYOUT_LIMITS = {
   size: [6, 96], lineHeight: [0.8, 3], space: [0, 96], indent: [0, 144], margin: [5, 80],
   from: [1, 999], start: [0, 9999], line: 200, contentsTitle: 100,
+  firstLine: [0, 72], figureWidth: [20, 100], figureLabel: 30,
 } as const;
 
 // ---- The presets' sheets ---------------------------------------------------------------------
 
 const style = (over: Partial<TextStyle> = {}): TextStyle => ({
   font: 'newsreader', size: 11, bold: false, italic: false, underline: false, color: '', caps: 'none', align: 'left',
-  lineHeight: 1.5, spaceBefore: 0, spaceAfter: 6, indent: 0, ...over,
+  lineHeight: 1.5, spaceBefore: 0, spaceAfter: 6, indent: 0, firstLine: 0, ...over,
 });
 
 const BASE: Layout = {
@@ -135,7 +165,9 @@ const BASE: Layout = {
     header: '',
     footer: '',
     contents: { show: false, depth: 2, title: '' },
+    sectionBreak: false,
   },
+  figures: { width: 100, align: 'center', caption: 'below', numbered: false, label: '', border: false },
 };
 
 /** What each preset changes from the base sheet (presets are in writing.ts). */
@@ -233,7 +265,7 @@ export function layoutUndo(before: LayoutPatch | undefined, after: LayoutPatch |
 export class LayoutError extends Error {}
 
 const fail = (m: string): never => { throw new LayoutError(m); };
-const STYLE_KEYS: ReadonlySet<string> = new Set(['font', 'size', 'bold', 'italic', 'underline', 'color', 'caps', 'align', 'lineHeight', 'spaceBefore', 'spaceAfter', 'indent']);
+const STYLE_KEYS: ReadonlySet<string> = new Set(['font', 'size', 'bold', 'italic', 'underline', 'color', 'caps', 'align', 'lineHeight', 'spaceBefore', 'spaceAfter', 'indent', 'firstLine']);
 
 /** A number in [min, max], kept to a step: points to the half, multiples to the hundredth. */
 function num(v: unknown, [min, max]: readonly [number, number], step: number, what: string): number {
@@ -264,6 +296,7 @@ function cleanStyle(raw: unknown, kind: string): Partial<TextStyle> | null {
       case 'lineHeight': out.lineHeight = num(v, LAYOUT_LIMITS.lineHeight, 0.05, what); break;
       case 'spaceBefore': case 'spaceAfter': out[k] = num(v, LAYOUT_LIMITS.space, 0.5, what); break;
       case 'indent': out.indent = num(v, LAYOUT_LIMITS.indent, 0.5, what); break;
+      case 'firstLine': out.firstLine = num(v, LAYOUT_LIMITS.firstLine, 0.5, what); break;
       case 'bold': case 'italic': case 'underline': out[k] = bool(v, what); break;
       case 'color': {
         const c = typeof v === 'string' ? v.trim().toLowerCase() : '';
@@ -296,6 +329,7 @@ function cleanPage(raw: unknown): DeepPartial<PageLayout> | null {
     switch (k) {
       case 'size': out.size = oneOf(v, PAGE_SIZES, 'The page size'); break;
       case 'titlePage': out.titlePage = bool(v, 'The title page'); break;
+      case 'sectionBreak': out.sectionBreak = bool(v, 'Each section on a new page'); break;
       case 'header': case 'footer': out[k] = line(v, LAYOUT_LIMITS.line, `The ${k}`); break;
       case 'margins':
         out.margins = sub(v, 'The margins', (m, x) => num(x, LAYOUT_LIMITS.margin, 0.5, `The ${m} margin (mm)`), ['top', 'right', 'bottom', 'left']);
@@ -320,15 +354,67 @@ function cleanPage(raw: unknown): DeepPartial<PageLayout> | null {
           }
         }, ['show', 'depth', 'title']);
         break;
-      default: fail(`The page has no "${k}". It has size, margins, titlePage, numbers, header, footer and contents.`);
+      default: fail(`The page has no "${k}". It has size, margins, titlePage, numbers, header, footer, contents and sectionBreak.`);
     }
   }
   return out as DeepPartial<PageLayout>;
 }
 
+const FIGURE_KEYS = ['width', 'align', 'caption', 'numbered', 'label', 'border'];
+
+function cleanFigures(raw: unknown): DeepPartial<FigureLayout> | null {
+  if (raw === null) return null;
+  if (!isObj(raw)) return fail('The figures are an object.');
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (v === null) { out[k] = null; continue; }
+    switch (k) {
+      case 'width': out.width = num(v, LAYOUT_LIMITS.figureWidth, 1, 'The figures\' width (percent of the text width)'); break;
+      case 'align': out.align = oneOf(v, FIGURE_ALIGNS, 'The figures\' alignment'); break;
+      case 'caption': out.caption = oneOf(v, CAPTION_PLACES, 'Where the captions go'); break;
+      case 'numbered': out.numbered = bool(v, 'Numbering the figures'); break;
+      case 'border': out.border = bool(v, 'A border around pictures'); break;
+      case 'label': out.label = line(v, LAYOUT_LIMITS.figureLabel, 'The figures\' label'); break;
+      default: fail(`The figures have no "${k}". They have ${FIGURE_KEYS.join(', ')}.`);
+    }
+  }
+  return out as DeepPartial<FigureLayout>;
+}
+
+/** Checks a capsule's own display (lot 34); null takes it away. */
+export function cleanDisplay(raw: unknown): CapsuleDisplay | null {
+  if (raw === null) return null;
+  if (!isObj(raw)) return fail('A display is an object with width, align and breakBefore.');
+  const out: CapsuleDisplay = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (v === null || v === undefined) continue;
+    switch (k) {
+      case 'width': out.width = num(v, LAYOUT_LIMITS.figureWidth, 1, 'The figure\'s width (percent of the text width)'); break;
+      case 'align': out.align = oneOf(v, FIGURE_ALIGNS, 'The figure\'s alignment'); break;
+      case 'breakBefore': if (bool(v, 'A page break before it')) out.breakBefore = true; break;
+      default: fail(`A display has no "${k}". It has width, align and breakBefore.`);
+    }
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+/** A figure's display: its capsule's own over the layout's (lot 34). */
+export function figureDisplay(layout: Layout, own: CapsuleDisplay | undefined): { width: number; align: FigureAlign; border: boolean; caption: CaptionPlace } {
+  return { width: own?.width ?? layout.figures.width, align: own?.align ?? layout.figures.align, border: layout.figures.border, caption: layout.figures.caption };
+}
+
+/** Where a figure sits, as CSS for its frame: its width, and its side (or the middle). */
+export function figureCss(d: { width: number; align: FigureAlign }): Record<string, string> {
+  return {
+    width: `${d.width}%`,
+    'margin-left': d.align === 'left' ? '0' : 'auto',
+    'margin-right': d.align === 'right' ? '0' : 'auto',
+  };
+}
+
 /** Checks a change to the layout and returns it normalized (numbers rounded, colours lowercased). */
 export function cleanLayoutPatch(raw: unknown): LayoutPatch {
-  if (!isObj(raw)) return fail('The layout is an object with styles and page.');
+  if (!isObj(raw)) return fail('The layout is an object with styles, page and figures.');
   const out: LayoutPatch = {};
   for (const [k, v] of Object.entries(raw)) {
     if (k === 'styles') {
@@ -342,8 +428,10 @@ export function cleanLayoutPatch(raw: unknown): LayoutPatch {
       out.styles = styles as LayoutPatch['styles'];
     } else if (k === 'page') {
       out.page = cleanPage(v) as LayoutPatch['page'];
+    } else if (k === 'figures') {
+      out.figures = cleanFigures(v) as LayoutPatch['figures'];
     } else {
-      fail(`The layout has no "${k}". It has styles and page.`);
+      fail(`The layout has no "${k}". It has styles, page and figures.`);
     }
   }
   return out;
@@ -356,7 +444,8 @@ export function layoutChangeParts(patch: LayoutPatch): string[] {
   if (patch.styles === null) parts.push('every text style');
   else if (styles) for (const k of Object.keys(styles)) parts.push(TEXT_KINDS.find((x) => x.id === k)?.label.toLowerCase() ?? k);
   if (patch.page === null) parts.push('the page');
-  else if (patch.page) for (const k of Object.keys(patch.page)) parts.push(k === 'titlePage' ? 'title page' : k === 'numbers' ? 'page numbers' : k === 'contents' ? 'table of contents' : k);
+  else if (patch.page) for (const k of Object.keys(patch.page)) parts.push(k === 'titlePage' ? 'title page' : k === 'numbers' ? 'page numbers' : k === 'contents' ? 'table of contents' : k === 'sectionBreak' ? 'section breaks' : k);
+  if (patch.figures !== undefined) parts.push('figures');
   return parts;
 }
 
@@ -384,6 +473,8 @@ export function styleCss(s: TextStyle, kind: TextKind): Record<string, string> {
   if (kind === 'list') css['padding-left'] = `${s.indent}pt`;
   else if (kind === 'references') { css['padding-left'] = `${s.indent}pt`; css['text-indent'] = `-${s.indent}pt`; }
   else if (s.indent) css['margin-left'] = `${s.indent}pt`;
+  // Lot 34: the first line further in (the references' hanging indent stays theirs).
+  if (s.firstLine && kind !== 'references') css['text-indent'] = `${s.firstLine}pt`;
   if (s.color) css.color = s.color;
   return css;
 }
@@ -412,5 +503,8 @@ export function pageNumberText(n: number, style: NumberStyle): string {
 /** What an AI app is told about the layout (the connector's read_layout and set_layout). */
 export const LAYOUT_GUIDE = `A project's layout has two parts.
 "styles": one entry per text type (${TEXT_KINDS.map((k) => k.id).join(', ')}), each with font (one of the fonts listed), size (points, ${LAYOUT_LIMITS.size.join(' to ')}), bold, italic, underline (true or false), color ("#rrggbb", or "" for the ink), caps (none, all, small), align (left, center, right, justify), lineHeight (a multiple of the size, ${LAYOUT_LIMITS.lineHeight.join(' to ')}), spaceBefore and spaceAfter (points), indent (points from the left margin).
-"page": size (a4 or letter), margins ({top, right, bottom, left} in millimetres, ${LAYOUT_LIMITS.margin.join(' to ')}), titlePage (the title alone on the first page), numbers ({show, from: the first page that shows a number, counting the title page and the contents; start: the number it shows; place: bottom-center, bottom-right, bottom-left, top-center, top-right or top-left; style: arabic or roman}), header and footer (one line on every page but the title page; "{title}" is the piece's title), contents ({show, depth: 1 to 3 heading levels, title: "" for the word in the piece's language}).
+"page": size (a4 or letter), margins ({top, right, bottom, left} in millimetres, ${LAYOUT_LIMITS.margin.join(' to ')}), titlePage (the title alone on the first page), numbers ({show, from: the first page that shows a number, counting the title page and the contents; start: the number it shows; place: bottom-center, bottom-right, bottom-left, top-center, top-right or top-left; style: arabic or roman}), header and footer (one line on every page but the title page; "{title}" is the piece's title), contents ({show, depth: 1 to 3 heading levels, title: "" for the word in the piece's language}), sectionBreak (each section starts a new page).
+"figures": how pictures and charts sit: width (percent of the text width, ${LAYOUT_LIMITS.figureWidth.join(' to ')}), align (left, center, right), caption (below or above), numbered ("Figure 1." before each caption), label (the word before the number, "" for "Figure" in the piece's language), border (a thin line around pictures).
+A text style's firstLine (points, ${LAYOUT_LIMITS.firstLine.join(' to ')}) sets the first line of each paragraph further in.
+One figure's own width and alignment, and a page break before any block, are set on its capsule with change_board: {"op": "updateCapsule", "id": "<capsule id>", "patch": {"display": {"width": 60, "align": "right", "breakBefore": true}}}; "display": null takes them away.
 A change gives only what changes, as nested objects; null puts a setting back to the preset's.`;

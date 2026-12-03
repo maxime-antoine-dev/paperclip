@@ -6,7 +6,7 @@
 // no script, the picture stays. Notes link both ways.
 
 import { drawChart, escapeHtml, type ChartTheme } from '@paperclip/core/chart-option';
-import { cssText, styleCss, type Layout, type TextKind } from '@paperclip/core/layout';
+import { cssText, figureCss, figureDisplay, styleCss, type CapsuleDisplay, type Layout, type TextKind } from '@paperclip/core/layout';
 import { parseInline, type Inline, type MdBlock } from '@paperclip/core/markdown';
 import { readingMinutes, type Audience, type PublishedBlock, type PublishedFigure, type Snapshot } from '@paperclip/core/publishing';
 import { pieceTerms } from '@paperclip/core/writing';
@@ -122,7 +122,20 @@ function citeOf(b: PublishedBlock): string {
 
 const caption = (md: string, st: Styler = () => '') => (md ? `<figcaption class="chart__caption"${st('caption')}>${line(md)}</figcaption>` : '');
 
-function chartFigure(f: Extract<PublishedFigure, { kind: 'chart' }>, n: number, ctx: PageContext, st: Styler): string {
+/**
+ * Where a figure sits (lot 34): its frame's width and side as a style, a border class,
+ * and whether its caption goes above. Nothing on pieces published before lot 34.
+ */
+type Placed = { attrs: string; above: boolean };
+function placedOf(layout: Layout | undefined, own: CapsuleDisplay | undefined): Placed {
+  if (!layout?.figures) return { attrs: '', above: false };
+  const shown = figureDisplay(layout, own);
+  return { attrs: ` style="${e(cssText(figureCss(shown)))}"${shown.border ? ' data-border' : ''}`, above: shown.caption === 'above' };
+}
+/** A figure's content with its caption above or below it. */
+const withCaption = (content: string, cap: string, p: Placed) => (p.above ? cap + content : content + cap);
+
+function chartFigure(f: Extract<PublishedFigure, { kind: 'chart' }>, n: number, ctx: PageContext, st: Styler, p: Placed): string {
   const { chart, table } = f;
   const label = chart.title || pieceTerms(ctx.lang).chart;
   const head = chart.title || chart.subtitle
@@ -134,33 +147,33 @@ function chartFigure(f: Extract<PublishedFigure, { kind: 'chart' }>, n: number, 
     case 'problems':
       return `<p class="figure-missing">[${e(label)}: ${e(drawn.problems[0] ?? 'it cannot be drawn')}]</p>`;
     case 'number':
-      return `<figure class="chart">${head}<div class="chart-number"><span class="chart-number__value">${e(drawn.value)}</span>`
+      return `<figure class="chart"${p.attrs}>${withCaption(`${head}<div class="chart-number"><span class="chart-number__value">${e(drawn.value)}</span>`
         + `${drawn.label ? `<span class="chart-number__label">${e(drawn.label)}</span>` : ''}`
-        + `${drawn.change ? `<span class="chart-number__change" data-trend="${drawn.trend}">${e(drawn.change)}</span>` : ''}</div>`
-        + `${caption(f.caption, st)}${notes(drawn.notes)}</figure>`;
+        + `${drawn.change ? `<span class="chart-number__change" data-trend="${drawn.trend}">${e(drawn.change)}</span>` : ''}</div>`, caption(f.caption, st), p)}`
+        + `${notes(drawn.notes)}</figure>`;
     case 'table':
-      return `<figure class="chart">${head}<div class="chart-table"><table><thead><tr>${drawn.columns.map((c) => `<th data-type="${e(c.type)}">${e(c.name)}</th>`).join('')}</tr></thead>`
-        + `<tbody>${drawn.rows.map((r) => `<tr>${r.map((v, j) => `<td data-type="${e(drawn.columns[j]?.type ?? 'text')}">${e(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
-        + `${caption(f.caption, st)}${notes(drawn.notes)}</figure>`;
+      return `<figure class="chart"${p.attrs}>${withCaption(`${head}<div class="chart-table"><table><thead><tr>${drawn.columns.map((c) => `<th data-type="${e(c.type)}">${e(c.name)}</th>`).join('')}</tr></thead>`
+        + `<tbody>${drawn.rows.map((r) => `<tr>${r.map((v, j) => `<td data-type="${e(drawn.columns[j]?.type ?? 'text')}">${e(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`, caption(f.caption, st), p)}`
+        + `${notes(drawn.notes)}</figure>`;
     case 'echarts': {
       // The island is JSON in a script element: "<" is escaped so no text in it can close the element.
       const data = JSON.stringify({ chart, table }).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
       const still = f.still
         ? `<img class="chart__still" src="${e(fileUrl(ctx.id, ctx.version, f.still))}" alt="${e(label)}" width="960" height="600" loading="lazy" decoding="async">`
         : `<p class="figure-missing">[${e(label)}]</p>`;
-      return `<figure class="chart" data-chart="chart-data-${n}">${head}<div class="chart__drawing">${still}</div>`
-        + `${caption(f.caption, st)}${notes(drawn.notes)}<script type="application/json" id="chart-data-${n}">${data}</script></figure>`;
+      return `<figure class="chart" data-chart="chart-data-${n}"${p.attrs}>${withCaption(`${head}<div class="chart__drawing">${still}</div>`, caption(f.caption, st), p)}`
+        + `${notes(drawn.notes)}<script type="application/json" id="chart-data-${n}">${data}</script></figure>`;
     }
   }
 }
 
-function figure(f: PublishedFigure, n: number, ctx: PageContext, st: Styler): string {
+function figure(f: PublishedFigure, n: number, ctx: PageContext, st: Styler, p: Placed): string {
   switch (f.kind) {
-    case 'chart': return chartFigure(f, n, ctx, st);
+    case 'chart': return chartFigure(f, n, ctx, st, p);
     case 'image':
-      return `<figure class="figure"><img src="${e(fileUrl(ctx.id, ctx.version, f.file))}" alt="${e(f.alt)}" loading="lazy" decoding="async">${caption(f.caption, st)}</figure>`;
+      return `<figure class="figure"${p.attrs}>${withCaption(`<img src="${e(fileUrl(ctx.id, ctx.version, f.file))}" alt="${e(f.alt)}" loading="lazy" decoding="async">`, caption(f.caption, st), p)}</figure>`;
     case 'link':
-      return `<figure class="figure figure--link"><p><a href="${e(f.href)}" rel="nofollow noopener noreferrer">${e(f.alt || 'A picture')}</a> (a picture on another site)</p>${caption(f.caption, st)}</figure>`;
+      return `<figure class="figure figure--link"${p.attrs}>${withCaption(`<p><a href="${e(f.href)}" rel="nofollow noopener noreferrer">${e(f.alt || 'A picture')}</a> (a picture on another site)</p>`, caption(f.caption, st), p)}</figure>`;
     case 'missing':
       return `<p class="figure-missing">[${e(f.alt)}: ${e(f.reason)}]</p>`;
   }
@@ -200,7 +213,7 @@ export function renderPage(snap: Snapshot, page: PageContext): string {
   let figures = 0;
   const sections = snap.sections.map((s) => {
     const body = s.blocks.map((b) => {
-      const fig = b.figure ? figure(b.figure, ++figures, ctx, st) : '';
+      const fig = b.figure ? figure(b.figure, ++figures, ctx, st, placedOf(snap.layout, b.display)) : '';
       const text = b.blocks.length
         ? `<div class="block${b.readOut ? ' block--readout' : ''}">${b.readOut ? `<p class="block__readout">${e(w.readOut)}</p>` : ''}${blocks(b.blocks, citeOf(b), st)}</div>`
         : '';

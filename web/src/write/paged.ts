@@ -72,7 +72,7 @@ export function pageCss(layout: Layout): string {
 .paged-contents { break-after: page; }
 .paged-piece h2, .paged-piece h3, .paged-piece h4 { break-after: avoid; }
 .paged-piece figure, .paged-piece .print-table { break-inside: avoid; }
-`;
+${layout.page.sectionBreak ? '.paged-piece .piece__section + .piece__section { break-before: page; }\n' : ''}`;
 }
 
 /** Where a margin line goes: the place a page number takes, or the header's and footer's middle. */

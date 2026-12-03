@@ -316,3 +316,5 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--color-accent);
 /* ---- Diff: never colour alone, always struck through or underlined ----------------------- */
 .del { background: var(--color-diff-del-bg); text-decoration: line-through; text-decoration-color: var(--color-diff-del-fg); text-decoration-thickness: 1.5px; border-radius: 2px; padding: 0 2px; }
 .ins { background: var(--color-diff-add-bg); text-decoration: underline; text-decoration-color: var(--color-diff-add-fg); text-decoration-thickness: 1.5px; text-underline-offset: 3px; border-radius: 2px; padding: 0 2px; }
+/* Lot 34: the mark of a picked choice in a menu. */
+.menu__tick { display: inline-block; width: 1.1em; color: var(--color-accent); }

@@ -3,7 +3,7 @@
 // log. applyOp is deterministic (no clock, no randomness), so all three end up identical.
 
 import { ChartError, cleanChart } from './charts.ts';
-import { storedLayout } from './layout.ts';
+import { cleanDisplay, LayoutError, storedLayout, type CapsuleDisplay } from './layout.ts';
 import { cleanWriting, writingOf, WritingError, type Writing } from './writing.ts';
 import {
   INBOX, LIMITS, ID_RE, KIND_IDS, SOURCE_ID_RE, STATUS_IDS, STATUSES, byOrder, newId,
@@ -14,8 +14,8 @@ type TextField = keyof typeof LIMITS.text;
 
 export type CapsuleInput = Partial<CapsuleFields> & { id?: string; topic?: string; before?: string | null };
 
-/** A patch may set `chart` to null, which removes the chart. */
-export type CapsulePatch = Partial<Omit<CapsuleFields, 'chart'>> & { chart?: CapsuleFields['chart'] | null };
+/** A patch may set `chart` (or `display`, lot 34) to null, which removes it. */
+export type CapsulePatch = Partial<Omit<CapsuleFields, 'chart' | 'display'>> & { chart?: CapsuleFields['chart'] | null; display?: CapsuleDisplay | null };
 
 export type Op =
   | { op: 'addCapsule'; capsule: CapsuleInput & { id: string } }
@@ -52,7 +52,7 @@ const FIELD_LABEL: Record<string, string> = {
   title: 'title', detail: 'detail', source: 'source', link: 'link', ref: 'reference', next: 'next step',
   check: 'what to check', image: 'image', type: 'kind', optional: 'optional flag',
   sourceId: 'library source', locator: 'locator', chart: 'chart', text: 'text', tags: 'tags', date: 'date',
-  ask: 'request to the AI',
+  ask: 'request to the AI', display: 'display',
 };
 
 const DATE_RE = /^(\d{4})(?:-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?)?$/;
@@ -138,6 +138,14 @@ export function cleanFields(input: Record<string, unknown>): CapsulePatch {
   if ('aiRequest' in input) {
     if (![null, 'waiting', 'done'].includes(input.aiRequest as AiRequest)) fail('Unknown AI request state.');
     out.aiRequest = input.aiRequest as AiRequest;
+  }
+  if ('display' in input) {
+    try {
+      out.display = cleanDisplay(input.display ?? null);
+    } catch (e) {
+      if (e instanceof LayoutError) fail(e.message);
+      throw e;
+    }
   }
   if ('chart' in input) {
     if (input.chart == null) out.chart = null;
@@ -258,6 +266,7 @@ export function applyOp(board: Board, op: Op, ctx: { at: string; by: Actor }): B
         ...(f.tags?.length ? { tags: f.tags } : {}),
         ...(f.date ? { date: f.date } : {}),
         ...(f.ask ? { ask: f.ask } : {}),
+        ...(f.display ? { display: f.display } : {}),
         origin: by, createdAt: at, updatedAt: at, history: [],
       };
       b.capsules.push(c);
@@ -289,6 +298,7 @@ export function applyOp(board: Board, op: Op, ctx: { at: string; by: Actor }): B
       if (!c.tags?.length) delete c.tags;
       if (!c.date) delete c.date;
       if (!c.ask) delete c.ask;
+      if (c.display == null) delete c.display;
       const note = notes.join(' · ');
       const last = c.history?.at(-1);
       // Typing makes a change at every pause: the same person's text edits merge into one line.

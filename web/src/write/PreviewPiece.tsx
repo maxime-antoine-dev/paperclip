@@ -10,7 +10,7 @@ import { useContext, useEffect, useMemo, useRef, useState, type CSSProperties } 
 import { createPortal } from 'react-dom';
 import { Printer, X } from 'lucide-react';
 import { fontOf } from '@paperclip/core/fonts';
-import { layoutFonts, layoutOf, type Layout } from '@paperclip/core/layout';
+import { figureCss, figureDisplay, layoutFonts, layoutOf, type Layout } from '@paperclip/core/layout';
 import { inlineText } from '@paperclip/core/markdown';
 import { annexOf, pieceTerms, sectionHeading, type Piece } from '@paperclip/core/writing';
 import { Button, Spinner } from '../components/ui.tsx';
@@ -162,8 +162,8 @@ function PagedSource({ piece, title, figures, urls, layout }: { piece: Piece; ti
               ? <span className="paged-note" {...docProps(layout, 'note')}><MarkdownLine text={notes[b.cite.note - 1] ?? ''} /></span>
               : <span className="block__mark"> <MarkdownLine text={b.cite.mark} /></span>;
             return (
-              <div key={b.capsule.id} className="print-block">
-                {f && <PagedFigure figure={f} url={urls.get(b.capsule.id)} />}
+              <div key={b.capsule.id} className="print-block" style={b.capsule.display?.breakBefore ? { breakBefore: 'page' } : undefined}>
+                {f && <PagedFigure figure={f} url={urls.get(b.capsule.id)} shown={figureDisplay(layout, b.capsule.display)} />}
                 {b.blocks.length > 0 && (
                   <div className="block__text block__text--read">
                     {piece.mode.script && b.readOut && <p className="block__readout">{terms.readOut}</p>}
@@ -191,30 +191,36 @@ function PagedSource({ piece, title, figures, urls, layout }: { piece: Piece; ti
   );
 }
 
-function PagedFigure({ figure: f, url }: { figure: Figure; url: string | undefined }) {
+/** A figure on the pages, where the layout and its capsule put it (lot 34): its width, side, border and caption. */
+function PagedFigure({ figure: f, url, shown }: { figure: Figure; url: string | undefined; shown: ReturnType<typeof figureDisplay> }) {
   const captionStyle = useDocProps('caption');
   const caption = f.kind !== 'missing' && f.caption ? <figcaption className="block__caption" {...captionStyle}><MarkdownLine text={f.caption} /></figcaption> : null;
+  const frame = { className: `block__figure${shown.border ? ' block__figure--border' : ''}`, style: figureCss(shown) as CSSProperties };
+  const above = shown.caption === 'above' ? caption : null;
+  const below = shown.caption === 'above' ? null : caption;
   switch (f.kind) {
     case 'picture':
     case 'link':
-      return <figure className="block__figure"><img src={f.kind === 'link' ? f.href : url} alt={f.alt} />{caption}</figure>;
+      return <figure {...frame}>{above}<img src={f.kind === 'link' ? f.href : url} alt={f.alt} />{below}</figure>;
     case 'table':
       return (
-        <figure className="block__figure">
+        <figure {...frame}>
+          {above}
           {f.title && <p className="chart__title">{f.title}</p>}
           <table className="print-table">
             <thead><tr>{f.columns.map((c, i) => <th key={i}>{c}</th>)}</tr></thead>
             <tbody>{f.rows.map((r, i) => <tr key={i}>{r.map((v, j) => <td key={j}>{v}</td>)}</tr>)}</tbody>
           </table>
-          {caption}
+          {below}
         </figure>
       );
     case 'number':
       return (
-        <figure className="block__figure">
+        <figure {...frame}>
+          {above}
           {f.title && <p className="chart__title">{f.title}</p>}
           <p><strong className="print-number">{f.value}</strong> {f.label}</p>
-          {caption}
+          {below}
         </figure>
       );
     case 'missing':

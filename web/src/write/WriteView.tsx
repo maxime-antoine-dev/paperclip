@@ -12,7 +12,7 @@ import { layoutOf } from '@paperclip/core/layout';
 import type { Board } from '@paperclip/core/model';
 import type { Op } from '@paperclip/core/ops';
 import { BUILT_IN_PROMPTS, fillPrompt, promptVariables, type PromptScope, type PromptTarget } from '@paperclip/core/prompts';
-import { assemblePiece, pieceTerms, presetOf, CITATION_STYLES, type CiteSource, type ExportFormat, type Piece } from '@paperclip/core/writing';
+import { assemblePiece, figureNumbers, numberedCaption, pieceTerms, presetOf, CITATION_STYLES, type CiteSource, type ExportFormat, type Piece } from '@paperclip/core/writing';
 import { Button, Menu, MenuItem, Spinner, StatusSwatch, useToast } from '../components/ui.tsx';
 import { lang, t, tn } from '../lib/i18n.ts';
 import { ChartSourcesContext } from '../charts/ChartThumb.tsx';
@@ -85,6 +85,8 @@ export function WriteView({ board, title, projectId, share, canEdit, canAsk, mem
 
   const cites = useMemo(() => new Map<string, CiteSource>([...sources].map(([id, s]) => [id, s])), [sources]);
   const piece = useMemo(() => assemblePiece(board, cites, { all: true }), [board, cites]);
+  // Lot 34: the figures' numbers, as every output numbers them.
+  const figureNos = useMemo(() => figureNumbers(piece), [piece]);
   const preset = presetOf(piece.writing.preset);
   // The document's styles (lot 26): the page shows them as they are set.
   const layout = useMemo(() => layoutOf(piece.writing), [piece.writing]);
@@ -365,6 +367,7 @@ export function WriteView({ board, title, projectId, share, canEdit, canAsk, mem
               {!s.blocks.length && <p className="block__empty">{t('No capsules in this section yet.')}</p>}
               {s.blocks.map((b, i) => (
                 <Block key={b.capsule.id} block={b} board={board} notes={piece.notes} projectId={projectId} share={share} canEdit={canEdit}
+                  figureCaption={numberedCaption(piece, b, figureNos.get(b.capsule.id), b.figure?.kind === 'image' ? b.figure.caption : '')}
                   dispatch={dispatch} source={b.capsule.sourceId ? sources.get(b.capsule.sourceId) : undefined}
                   via={b.capsule.sourceId ? viaOf(b.capsule.sourceId) : null}
                   suggestion={suggested.get(b.capsule.id)} onSuggestion={(x) => setSuggestion(b.capsule.id, x)}

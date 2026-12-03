@@ -24,7 +24,7 @@ export const OPS_GUIDE = `Changes are operations, applied in order:
 {"op":"addTopic","topic":{"id":"t-your-id","title":"...","blurb":"..."}}
 {"op":"updateTopic","id":"<topic id>","patch":{"title":"...","blurb":"..."}}
 {"op":"addCapsule","capsule":{"title":"...","type":"<kind>","topic":"<topic id, or inbox>","detail":"...","status":"new","sourceId":"<library source id>","locator":"p. 12","check":"...","before":null}}
-{"op":"updateCapsule","id":"<capsule id>","patch":{"status":"ready"}} (any of: title, type, status, detail, source, link, ref, next, check, optional, sourceId, locator, text: the capsule's written text in the piece, in Markdown, with "## " and "### " for headings inside a section and ^[a note] for a numbered note at the foot of the page)
+{"op":"updateCapsule","id":"<capsule id>","patch":{"status":"ready"}} (any of: title, type, status, detail, source, link, ref, next, check, optional, sourceId, locator, text: the capsule's written text in the piece, in Markdown, with "## " and "### " for headings inside a section and ^[a note] for a numbered note at the foot of the page; display: {"width": percent of the text width for its picture or chart, "align": "left", "center" or "right", "breakBefore": true to start a new page before it}, or null to follow the layout)
 {"op":"moveCapsule","id":"<capsule id>","topic":"<topic id>","before":null}
 {"op":"deleteCapsule","id":"<capsule id>"} (goes to the trash)
 Kinds: event, quote, picture, study (a finding by others), external (a graph or data by others), analysis (own analysis), figure (own graph or table), text (something to write), idea (an idea or a question).

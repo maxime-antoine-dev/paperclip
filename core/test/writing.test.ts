@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { applyOp, type Op } from '../src/ops.ts';
 import { emptyBoard, type Actor, type Board } from '../src/model.ts';
-import { assemblePiece, cleanWriting, defaultWriting, noteText, PRESETS, presetTopics, referenceEntry, writingOf, type CiteSource } from '../src/writing.ts';
+import { assemblePiece, cleanWriting, defaultWriting, figureNumbers, noteText, numberedCaption, PRESETS, presetTopics, referenceEntry, writingOf, type CiteSource } from '../src/writing.ts';
+import { snapshotOf } from '../src/publishing.ts';
 
 const me: Actor = { kind: 'user', id: 'u1', name: 'Me' };
 const run = (b: Board, ...ops: Op[]) => ops.reduce((acc, op, i) => applyOp(acc, op, { at: new Date(Date.UTC(2026, 11, 2, 9, i)).toISOString(), by: me }), b);
@@ -159,5 +160,34 @@ describe('the piece (lot 4)', () => {
     expect(p.notes).toEqual(['Le Monde, 3 May 2024.']);
     // A bare file name from an imported board was never uploaded: nothing to show, so no block.
     expect(p.sections[0].blocks).toHaveLength(2);
+  });
+});
+
+describe('numbered figures (lot 34)', () => {
+  const withFigures = (numbered: boolean, language = 'en') => run(emptyBoard([{ id: 't-one', title: 'One' }], { ...defaultWriting('article', language), layout: { figures: { numbered } } }),
+    { op: 'addCapsule', capsule: { id: 'c-1', title: 'Text first', topic: 't-one', text: 'Words.' } },
+    { op: 'addCapsule', capsule: { id: 'c-2', title: 'A photo of a club', topic: 't-one', image: 'file:f_1', sourceId: 'src_a' } },
+    { op: 'addCapsule', capsule: { id: 'c-3', title: 'Ratings?', topic: 't-one', image: 'https://example.org/r.png', display: { width: 50 } } },
+  );
+
+  it('numbers the figures in the order of the piece, and puts the number before the caption when the layout says so', () => {
+    const piece = assemblePiece(withFigures(true), sources);
+    const numbers = figureNumbers(piece);
+    expect([...numbers]).toEqual([['c-2', 1], ['c-3', 2]]);
+    const [, photo, ratings] = piece.sections[0].blocks;
+    expect(numberedCaption(piece, photo, numbers.get('c-2'), 'Source: Arendt.')).toBe('**Figure 1.** A photo of a club. Source: Arendt.');
+    expect(numberedCaption(piece, ratings, numbers.get('c-3'), '')).toBe('**Figure 2.** Ratings?');
+    const plain = assemblePiece(withFigures(false), sources);
+    expect(numberedCaption(plain, plain.sections[0].blocks[1], 1, 'Source: Arendt.')).toBe('Source: Arendt.');
+  });
+
+  it('publishes the numbered captions and a figure\'s own display', () => {
+    const piece = assemblePiece(withFigures(true, 'fr'), sources);
+    const snap = snapshotOf(piece, 'Title', (b) => ({ kind: 'link', href: 'https://example.org/x.png', alt: b.capsule.title, caption: b.figure?.caption ?? '' }));
+    const blocks = snap.sections[0].blocks;
+    expect(blocks.map((b) => b.figure && 'caption' in b.figure ? b.figure.caption : null)).toEqual([
+      null, expect.stringMatching(/^\*\*Figure 1\.\*\* A photo of a club\. Source/), '**Figure 2.** Ratings?',
+    ]);
+    expect(blocks.map((b) => b.display ?? null)).toEqual([null, null, { width: 50 }]);
   });
 });

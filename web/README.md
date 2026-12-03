@@ -353,6 +353,16 @@ panel ([`write/LayoutPanel.tsx`](src/write/LayoutPanel.tsx)) and by AI apps.
   by section, and embeds each font's four faces, turned from WOFF into TrueType in the
   browser ([`write/woff.ts`](src/write/woff.ts)). Word lays its pages out itself: numbers
   that start several pages into the text start on its second page there.
+- **Figures and paragraphs** (lot 34): `loadFigures` puts "Figure 2." before a figure's
+  caption when the layout numbers figures (core's `numberedCaption`), so Word, Markdown and
+  the preview read it from one place; Write mode numbers them the same (`figureNumbers`).
+  Each figure's frame takes core's `figureCss` (its width and side: the layout's, or its
+  capsule's `display`), its caption above or below, and a border class. Word sets the
+  picture's size, the paragraph's side and border, a table's width and side, `firstLine` in
+  the paragraph styles, `pageBreakBefore` on section headings, and a page break before a
+  block that asks for one; the paged preview breaks the same with CSS. Each block's menu in
+  Write mode (**How this block is laid out**) sets its figure's width and side, and a new
+  page before it; `MenuItem` says a picked choice (`pick`, `checked`).
 
 ## Notes and headings
 

@@ -7,8 +7,8 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, Italic, RotateCcw, Underline } from 'lucide-react';
 import { FONTS, type FontId } from '@paperclip/core/fonts';
 import {
-  ALIGNS, CAPS, LAYOUT_LIMITS, PAPER_INK, NUMBER_PLACES, NUMBER_STYLES, PAGE_SIZES, TEXT_KINDS,
-  type Align, type Caps, type Layout, type LayoutPatch, type NumberPlace, type NumberStyle, type PageSize, type TextKind, type TextStyle,
+  ALIGNS, CAPS, CAPTION_PLACES, FIGURE_ALIGNS, LAYOUT_LIMITS, PAPER_INK, NUMBER_PLACES, NUMBER_STYLES, PAGE_SIZES, TEXT_KINDS,
+  type Align, type CaptionPlace, type Caps, type FigureAlign, type Layout, type LayoutPatch, type NumberPlace, type NumberStyle, type PageSize, type TextKind, type TextStyle,
 } from '@paperclip/core/layout';
 import type { Op } from '@paperclip/core/ops';
 import { t } from '../lib/i18n.ts';
@@ -88,6 +88,7 @@ export function LayoutPanel({ open, onClose, layout, dispatch }: {
   const s = layout.styles[kind];
   const setStyle = (over: Partial<TextStyle>) => change({ styles: { [kind]: over } });
   const page = layout.page;
+  const figures = layout.figures;
   const info = TEXT_KINDS.find((k) => k.id === kind)!;
   const fontGroups = [{ kind: 'serif', label: t('Serif') }, { kind: 'sans', label: t('Sans serif') }, { kind: 'mono', label: t('Monospace') }] as const;
   const marginLabel = { top: t('Top'), right: t('Right'), bottom: t('Bottom'), left: t('Left') };
@@ -154,6 +155,10 @@ export function LayoutPanel({ open, onClose, layout, dispatch }: {
             <NumberField id={`${id}-lh`} label={t('Line height')} value={s.lineHeight} min={LAYOUT_LIMITS.lineHeight[0]} max={LAYOUT_LIMITS.lineHeight[1]} step={0.05} onCommit={(n) => setStyle({ lineHeight: n })} />
             <NumberField id={`${id}-indent`} label={t('Indent (pt)')} value={s.indent} min={LAYOUT_LIMITS.indent[0]} max={LAYOUT_LIMITS.indent[1]} step={0.5} onCommit={(n) => setStyle({ indent: n })} />
           </div>
+          {kind !== 'references' && (
+            <NumberField id={`${id}-first`} label={t('First line further in (pt)')} value={s.firstLine} min={LAYOUT_LIMITS.firstLine[0]} max={LAYOUT_LIMITS.firstLine[1]} step={0.5}
+              hint={t('The first line of each paragraph, as in a book.')} onCommit={(n) => setStyle({ firstLine: n })} />
+          )}
           <div className="layout__row">
             <NumberField id={`${id}-before`} label={t('Space before (pt)')} value={s.spaceBefore} min={LAYOUT_LIMITS.space[0]} max={LAYOUT_LIMITS.space[1]} step={0.5} onCommit={(n) => setStyle({ spaceBefore: n })} />
             <NumberField id={`${id}-after`} label={t('Space after (pt)')} value={s.spaceAfter} min={LAYOUT_LIMITS.space[0]} max={LAYOUT_LIMITS.space[1]} step={0.5} onCommit={(n) => setStyle({ spaceAfter: n })} />
@@ -171,6 +176,7 @@ export function LayoutPanel({ open, onClose, layout, dispatch }: {
             </Field>
             <label className="check layout__check"><input type="checkbox" checked={page.titlePage} onChange={(e) => change({ page: { titlePage: e.target.checked } })} /> {t('Title on its own page')}</label>
           </div>
+          <label className="check"><input type="checkbox" checked={page.sectionBreak} onChange={(e) => change({ page: { sectionBreak: e.target.checked } })} /> {t('Each section on a new page')}</label>
           <p className="field__label">{t('Margins (mm)')}</p>
           <div className="layout__row layout__row--4">
             {(['top', 'right', 'bottom', 'left'] as const).map((m) => (
@@ -222,6 +228,32 @@ export function LayoutPanel({ open, onClose, layout, dispatch }: {
             </div>
           )}
           <div><Button size="sm" onClick={() => change({ page: null })}><RotateCcw size={14} /> {t('Back to the preset’s page')}</Button></div>
+        </fieldset>
+
+        <fieldset className="layout__group">
+          <legend>{t('Figures')}</legend>
+          <p className="field__hint">{t('Pictures and charts in the piece. A block’s own width, side and page break are in its menu, in Write mode.')}</p>
+          <div className="layout__row">
+            <NumberField id={`${id}-fwidth`} label={t('Width (% of the text)')} value={figures.width} min={LAYOUT_LIMITS.figureWidth[0]} max={LAYOUT_LIMITS.figureWidth[1]} step={1}
+              onCommit={(n) => change({ figures: { width: n } })} />
+            <Field label={t('Side')} htmlFor={`${id}-fside`}>
+              <select id={`${id}-fside`} value={figures.align} onChange={(e) => change({ figures: { align: e.target.value as FigureAlign } })}>
+                {FIGURE_ALIGNS.map((a) => <option key={a.id} value={a.id}>{t(a.label)}</option>)}
+              </select>
+            </Field>
+          </div>
+          <Field label={t('Captions')} htmlFor={`${id}-fcap`}>
+            <select id={`${id}-fcap`} value={figures.caption} onChange={(e) => change({ figures: { caption: e.target.value as CaptionPlace } })}>
+              {CAPTION_PLACES.map((c) => <option key={c.id} value={c.id}>{t(c.label)}</option>)}
+            </select>
+          </Field>
+          <label className="check"><input type="checkbox" checked={figures.numbered} onChange={(e) => change({ figures: { numbered: e.target.checked } })} /> {t('Number them (Figure 1, Figure 2…)')}</label>
+          {figures.numbered && (
+            <LineField id={`${id}-flabel`} label={t('The word before the number')} value={figures.label} max={LAYOUT_LIMITS.figureLabel}
+              placeholder={t('Figure')} onCommit={(v) => change({ figures: { label: v } })} />
+          )}
+          <label className="check"><input type="checkbox" checked={figures.border} onChange={(e) => change({ figures: { border: e.target.checked } })} /> {t('A thin line around pictures')}</label>
+          <div><Button size="sm" onClick={() => change({ figures: null })}><RotateCcw size={14} /> {t('Back to the preset’s figures')}</Button></div>
         </fieldset>
         {error && <p className="form-error" role="alert">{error}</p>}
       </div>

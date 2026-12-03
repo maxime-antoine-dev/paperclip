@@ -3,6 +3,7 @@
 // and the server, which apply every change with the same code (see ops.ts).
 
 import type { Chart } from './charts.ts';
+import type { CapsuleDisplay } from './layout.ts';
 import type { Writing } from './writing.ts';
 
 export const KINDS = [
@@ -88,6 +89,12 @@ export type CapsuleFields = {
    * when nothing was asked in words, which includes every capsule saved before lot 31.
    */
   ask?: string;
+  /**
+   * How its figure sits, over the layout's (its width, its side), and a page break before
+   * its block (lot 34). Absent when it follows the layout, which includes every capsule
+   * saved before lot 34.
+   */
+  display?: CapsuleDisplay;
 };
 
 export type Capsule = CapsuleFields & {

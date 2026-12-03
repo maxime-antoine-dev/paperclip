@@ -257,3 +257,10 @@
 }
 .block__note-btn:hover { color: var(--color-ink); border-color: var(--color-line-strong); }
 .block__editor:not(:focus-within) .block__note-btn { visibility: hidden; }
+
+/* Lot 34: a figure's frame takes its width and side (inline style); its picture sits on the
+   same side within it, never wider, and a thin line goes around it when the layout says so. */
+.block__figure img { margin-left: inherit; margin-right: inherit; }
+.block__figure--border img { border: 0.5pt solid currentColor; border-radius: 0; }
+.block--break { border-top: 1px dashed var(--color-line-strong); padding-top: var(--space-3); }
+.block--break::before { content: attr(data-break); display: block; font-size: var(--text-xs); color: var(--color-ink-faint); margin-bottom: var(--space-2); }
