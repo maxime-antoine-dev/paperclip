@@ -261,7 +261,7 @@ export function WriteView({ board, title, projectId, share, canEdit, canAsk, mem
 
   return (
     <div className="write" onDragEnd={() => setDrop(null)}>
-      {slot ? createPortal(actions, slot) : <div className="write__bar">{actions}<Button className="show-sm" onClick={onBoard} title={t('Back to the board')}><LayoutGrid size={16} /></Button></div>}
+      {slot ? createPortal(actions, slot) : <div className="write__bar">{actions}<Button className="show-sm" onClick={onBoard} title={t('Back to the board')} aria-label={t('Back to the board')}><LayoutGrid size={16} /></Button></div>}
       {(running || pending > 0) && (
         <div className="pass" role="status">
           <Sparkles size={16} className="pass__icon" aria-hidden="true" />
@@ -290,7 +290,7 @@ export function WriteView({ board, title, projectId, share, canEdit, canAsk, mem
             <h3 className="outline__topic">
               <button type="button" onClick={() => document.getElementById(`sec-${s.topic.id}`)?.scrollIntoView({ behavior: 'smooth' })}>
                 <span className="outline__title">{s.number ? `${s.number}. ` : ''}{s.topic.title}</span>
-                <span className="outline__words num">{s.words}</span>
+                <span className="outline__words num"><span aria-hidden="true">{s.words}</span><span className="visually-hidden">{tn(s.words, '{n} word', '{n} words')}</span></span>
               </button>
             </h3>
             <ol>
@@ -301,7 +301,10 @@ export function WriteView({ board, title, projectId, share, canEdit, canAsk, mem
                   <button type="button" onClick={() => scrollTo(b.capsule.id)}>
                     <StatusSwatch status={b.capsule.status} />
                     <span className="outline__title">{b.capsule.title}</span>
-                    <span className="outline__words num">{b.words || (b.figure ? '' : '–')}</span>
+                    <span className="outline__words num">
+                      <span aria-hidden="true">{b.words || (b.figure ? '' : '–')}</span>
+                      {(b.words > 0 || !b.figure) && <span className="visually-hidden">{tn(b.words, '{n} word', '{n} words')}</span>}
+                    </span>
                   </button>
                 </li>
               ))}

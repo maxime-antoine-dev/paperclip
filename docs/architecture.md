@@ -225,9 +225,18 @@ lot 4, will need a CRDT for the text itself (Yjs is the likely choice), not this
   French is in `web/src/i18n/fr/`, one file per part of the app. `web/test/i18n.test.ts`
   parses the app with the TypeScript parser and fails on a sentence without its French,
   a French line no code uses, a lost placeholder, or English left on screen outside
-  `t()`. The choice is kept on the device (outside what signing out clears) and applied
+  `t()`. The interface opens in English whatever the browser's language (lot 13); French
+  is chosen in Settings, kept on the device (outside what signing out clears) and applied
   by reloading, so `t()` can run anywhere, even at module level. Dates and sorting use
   `Intl` with that language. The server's messages stay English.
+- **Accessibility** (lot 13) is built into the shared parts rather than added per page:
+  one live region (`announce()` in `web/src/components/ui.tsx`) that each open dialog
+  repeats, because a modal dialog hides the rest of the page from screen readers; panels
+  that give focus back to what opened them; menus, radio groups and tabs driven by the
+  arrow keys; and capsules moved from the keyboard with the same `moveCapsule` operation
+  as a drag. `web/test/a11y.test.ts` reads the app with the TypeScript parser and fails on
+  a control that shows only an icon and has no name. The details are in
+  [web/README.md](../web/README.md#accessibility).
 - **A second entry, the reader** (`web/src/reader/`, lot 9), is the script and stylesheet
   of published pages, built to stable names (`/reader/reader.js`, `/reader/reader.css`)
   because the API's pages name them. It has no React and loads ECharts only when a chart

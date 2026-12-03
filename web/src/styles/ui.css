@@ -110,6 +110,8 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--color-accent);
   width: 24px; height: 24px; background: var(--color-person-1); color: var(--color-on-person);
   font: 600 11px/1 var(--font-sans); letter-spacing: 0.02em;
 }
+/* The initials are drawn here, so they are never read out (lot 13). */
+.avatar::before { content: attr(data-initials); }
 .avatar[data-person="2"] { background: var(--color-person-2); }
 .avatar[data-person="3"] { background: var(--color-person-3); }
 .avatar[data-person="4"] { background: var(--color-person-4); }
@@ -238,6 +240,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--color-accent);
 .menu__item:disabled { color: var(--color-ink-faint); cursor: default; }
 .menu__item:disabled > svg { color: var(--color-ink-faint); }
 .menu__item--danger, .menu__item--danger > svg { color: var(--color-danger); }
+.menu__keys { margin-left: auto; padding-left: var(--space-4); color: var(--color-ink-muted); font: 500 var(--text-xs)/1 var(--font-sans); }
 .menu__sep { height: 1px; margin: var(--space-1) 6px; background: var(--color-line); }
 .menu__label { padding: 8px 10px 4px; color: var(--color-ink-muted); font: 500 var(--text-xs)/var(--text-xs--line-height) var(--font-sans); overflow-wrap: anywhere; }
 .menu__label strong { color: var(--color-ink); font-weight: 600; font-size: var(--text-sm); }

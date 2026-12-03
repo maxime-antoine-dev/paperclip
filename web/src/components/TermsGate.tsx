@@ -1,7 +1,9 @@
 import { useState, type ReactNode } from 'react';
+import { Download } from 'lucide-react';
 import { acceptTerms } from '../server/account.ts';
 import { errorText } from '../server/client.ts';
 import { legalLinks } from '../pages/LegalPage.tsx';
+import { DeleteAccount } from '../pages/SettingsPage.tsx';
 import { t } from '../lib/i18n.ts';
 import { useSession } from '../lib/session.tsx';
 import { Button, Logo } from './ui.tsx';
@@ -9,7 +11,8 @@ import { Button, Logo } from './ui.tsx';
 /**
  * Before anything else, a signed-in person accepts the server's terms once, and again when
  * they change (lot 7). Whatever way they signed up (password, link, GitHub, an AI app), the
- * acceptance is recorded by the server.
+ * acceptance is recorded by the server. Someone who will not accept them can still take their
+ * data and delete their account from here (lot 13), as the API allows.
  */
 export function TermsGate({ children }: { children: ReactNode }) {
   const { me, config, refresh, signOut } = useSession();
@@ -45,6 +48,12 @@ export function TermsGate({ children }: { children: ReactNode }) {
         {error && <p className="form-error" role="alert">{error}</p>}
         <Button variant="primary" disabled={busy} onClick={() => void accept()}>{t('I accept')}</Button>
         <Button variant="ghost" disabled={busy} onClick={() => void signOut()}>{t('Sign out')}</Button>
+        <section className="terms-gate__leave" aria-labelledby="terms-leave">
+          <h2 id="terms-leave">{t('If you do not accept them')}</h2>
+          <p className="muted">{t('You can still download every project you own, as JSON, and delete your account.')}</p>
+          <div><a className="btn" href="/api/me/export"><Download size={16} /> {t('Export everything')}</a></div>
+          <DeleteAccount />
+        </section>
       </div>
     </main>
   );

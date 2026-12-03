@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { CalendarDays, ChartColumn, ChevronDown, ImagePlus, MoreHorizontal, Pencil, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, CalendarDays, ChartColumn, ChevronDown, ImagePlus, MoreHorizontal, Pencil, Trash2, X } from 'lucide-react';
 import { KINDS, STATUSES, newId, type Board, type Capsule, type CapsuleFields } from '@paperclip/core/model';
 import type { Op } from '@paperclip/core/ops';
 import { writingOf } from '@paperclip/core/writing';
@@ -10,7 +10,9 @@ import { client, unwrap, formBody, errorText } from '../server/client.ts';
 import { imageUrl } from '../lib/sync.ts';
 import { capsuleDate, when } from '../lib/format.ts';
 import { t } from '../lib/i18n.ts';
-import { Button, Field, IconButton, KindBadge, Menu, MenuItem, StatusSwatch, useToast, Mark } from '../components/ui.tsx';
+import { announce, Button, Field, IconButton, KindBadge, Menu, MenuItem, StatusSwatch, useFocusReturn, useToast, Mark } from '../components/ui.tsx';
+import { MOVE_KEYS, moveOnBoard } from './moves.ts';
+import { movedText } from './Board.tsx';
 import type { LibrarySource } from '@paperclip/core/sources';
 import { documentUrl, type AnySource } from '../server/library.ts';
 import { DocumentLink, SourceKindTag, SourceLine, isImageFile } from '../library/SourceBits.tsx';
@@ -45,6 +47,7 @@ export function CapsulePanel(props: Props) {
   const ref = useRef<HTMLElement>(null);
   const capsule = state && state.mode !== 'add' ? board.capsules.find((c) => c.id === state.id) ?? null : null;
   const missing = state && state.mode !== 'add' && !capsule;
+  useFocusReturn(state ? ('id' in state ? state.id : 'add') : null, ref);
 
   useEffect(() => { if (missing) setState(null); }, [missing, setState]);
   useEffect(() => {
@@ -85,6 +88,15 @@ function View({ c, board, projectId, share, canEdit, dispatch, setState, sources
   const img = c.image ? imageUrl(c.image, projectId, share) : null;
   const link = /^https?:\/\//i.test(c.link) ? c.link : null;
   const change = (op: Op) => { const err = dispatch(op); if (err) toast(err); };
+  // Up and down its topic, as Alt and the arrow keys do on its card (lot 13).
+  const up = moveOnBoard(board, c.id, 'up');
+  const down = moveOnBoard(board, c.id, 'down');
+  const move = (op: typeof up) => {
+    if (!op) return;
+    const said = movedText(board, op);
+    const err = dispatch(op);
+    if (err) toast(err); else announce(said);
+  };
 
   async function upload(file: File) {
     setUploading(true);
@@ -112,6 +124,8 @@ function View({ c, board, projectId, share, canEdit, dispatch, setState, sources
           {(close) => (
             <>
               <MenuItem onClick={() => { close(); setState({ mode: 'edit', id: c.id }); }}><Pencil size={16} /> {t('Edit')}</MenuItem>
+              <MenuItem disabled={!up} onClick={() => { close(); move(up); }}><ArrowUp size={16} /> {t('Move up')}<kbd className="menu__keys" aria-hidden="true">{MOVE_KEYS.up}</kbd></MenuItem>
+              <MenuItem disabled={!down} onClick={() => { close(); move(down); }}><ArrowDown size={16} /> {t('Move down')}<kbd className="menu__keys" aria-hidden="true">{MOVE_KEYS.down}</kbd></MenuItem>
               <MenuItem danger onClick={() => { close(); setConfirmDelete(true); }}><Trash2 size={16} /> {t('Delete')}</MenuItem>
             </>
           )}

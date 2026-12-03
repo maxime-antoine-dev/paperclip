@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { Check, Send, Sparkles, Square, Trash2, X } from 'lucide-react';
-import { Button, IconButton, Spinner, useToast } from '../components/ui.tsx';
+import { Button, IconButton, Spinner, useFocusReturn, useToast } from '../components/ui.tsx';
 import { errorText } from '../server/client.ts';
 import { t, tn } from '../lib/i18n.ts';
 import { keys, queryClient } from '../server/query-client.ts';
@@ -51,6 +51,22 @@ export function ChatPanel({ projectId, canEdit, hidden, onClose, draft }: {
     setText(draft.text.slice(0, MESSAGE_CHARS));
     requestAnimationFrame(() => box.current?.focus());
   }, [draft?.n]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Opening the chat puts the focus in it, where to type (or on the way to connect an AI),
+  // once that has loaded; closing it puts the focus back (lot 13).
+  const panel = useRef<HTMLElement>(null);
+  useFocusReturn(hidden ? null : 'chat', panel);
+  // What had the focus when the chat opened: the focus is taken only while it is still there.
+  const wantFocus = useRef<Element | null>(null);
+  useEffect(() => { wantFocus.current = hidden ? null : document.activeElement ?? document.body; }, [hidden]);
+  useEffect(() => {
+    const from = wantFocus.current;
+    if (!from) return;
+    const now = document.activeElement;
+    if (now && now !== from && now !== document.body && !panel.current?.contains(now)) { wantFocus.current = null; return; }
+    const el = box.current ?? panel.current?.querySelector<HTMLElement>('.chat__empty a');
+    if (el) { wantFocus.current = null; el.focus({ preventScroll: true }); }
+  });
 
   useEffect(() => () => abort.current?.abort(), []);
   useEffect(() => {
@@ -133,7 +149,7 @@ export function ChatPanel({ projectId, canEdit, hidden, onClose, draft }: {
     <>
     {/* On a phone the chat is a sheet over the board: tapping beside it closes it. */}
     {!hidden && <div className="panel-backdrop" onClick={onClose} aria-hidden="true" />}
-    <aside className="panel chat" aria-label={t('Ask your AI')} hidden={hidden}>
+    <aside className="panel chat" aria-label={t('Ask your AI')} hidden={hidden} ref={panel}>
       <div className="chat__top">
         <span className="panel__kind"><Sparkles size={16} /> {t('Ask your AI')}</span>
         <div className="row">
@@ -155,7 +171,8 @@ export function ChatPanel({ projectId, canEdit, hidden, onClose, draft }: {
         </div>
       ) : (
         <>
-          <div className="chat__log" aria-live="polite">
+          {/* An answer is read once it is written, not word by word as it comes. */}
+          <div className="chat__log" aria-live="polite" aria-busy={live ? true : undefined}>
             {chat.isPending && <div className="center"><Spinner /></div>}
             {!chat.isPending && !messages.length && !live && (
               <div className="chat__empty">

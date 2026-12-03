@@ -15,7 +15,7 @@ import {
   SOURCE_KINDS, duplicateIndex, findDuplicate, hasNoIdentifier, sourceTitle,
   type SourceFields, type SourceKindId,
 } from '@paperclip/core/sources';
-import { Button, Dialog, Field, Spinner, useToast } from '../components/ui.tsx';
+import { Button, Dialog, Field, onRadioKeys, Spinner, useToast } from '../components/ui.tsx';
 import { client, unwrap, errorText } from '../server/client.ts';
 import { libraryImported, useLibrary } from '../server/library.ts';
 import { useBoard, useProjects } from '../server/projects.ts';
@@ -78,9 +78,9 @@ function Ask({ text, setText, onRead }: { text: string; setText: (t: string) => 
         <p className="muted">
           {t('Open a past ChatGPT or Claude conversation, paste this prompt, and it answers with your sources in paperclip’s import format. Nothing is sent to an AI from here.')}
         </p>
-        <div className="seg" role="radiogroup" aria-label={t('What to export')}>
+        <div className="seg" role="radiogroup" aria-label={t('What to export')} onKeyDown={onRadioKeys}>
           {PROMPT_VARIANTS.map((v) => (
-            <button key={v.id} type="button" role="radio" aria-checked={variant === v.id} aria-pressed={variant === v.id} title={t(v.help)}
+            <button key={v.id} type="button" role="radio" aria-checked={variant === v.id} tabIndex={variant === v.id ? 0 : -1} title={t(v.help)}
               onClick={() => setVariant(v.id)}>{t(v.label)}</button>
           ))}
         </div>

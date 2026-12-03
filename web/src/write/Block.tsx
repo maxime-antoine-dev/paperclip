@@ -8,7 +8,7 @@ import { parseMarkdown, plainText } from '@paperclip/core/markdown';
 import { LIMITS, KINDS, newId, type Board } from '@paperclip/core/model';
 import type { Op } from '@paperclip/core/ops';
 import type { PieceBlock } from '@paperclip/core/writing';
-import { Avatar, Button, IconButton, KindBadge, Mark, Menu, MenuItem, useToast } from '../components/ui.tsx';
+import { announce, Avatar, Button, IconButton, KindBadge, Mark, Menu, MenuItem, useToast } from '../components/ui.tsx';
 import { CitedChart } from '../charts/CitedChart.tsx';
 import { t, tn } from '../lib/i18n.ts';
 import type { Via } from '../charts/dataset.ts';
@@ -16,6 +16,7 @@ import { imageUrl } from '../lib/sync.ts';
 import type { AnySource } from '../server/library.ts';
 import { MarkdownBlocks, MarkdownLine } from './Markdown.tsx';
 import { CAPSULE_DRAG, moveBy } from './moves.ts';
+import { movedText } from '../board/Board.tsx';
 import { hereLabel, useCapsuleMarks } from '../board/marks.ts';
 
 export type Suggestion = { kind: 'text' | 'check'; value: string; by: string };
@@ -32,6 +33,9 @@ function citeLine(block: PieceBlock, notes: string[]): string {
   if ('note' in cite) return t('Note {n}: {note}', { n: cite.note, note: notes[cite.note - 1] ?? '' });
   return t('Cited as {mark}', { mark: cite.mark });
 }
+
+/** The block last moved with its buttons, whose button takes the focus once it is drawn again. */
+const moved = { id: '', dir: 0 };
 
 type Props = {
   block: PieceBlock;
@@ -98,7 +102,22 @@ export function Block({ block, board, notes, projectId, share, canEdit, dispatch
     if (edit) setTimeout(() => editor.current?.focus(), 0);
   }
 
-  const move = (dir: -1 | 1) => { const op = moveBy(board, c.id, dir); if (op) change(op); };
+  // Moved into another section, the block is drawn anew there: its button gets the focus back
+  // (lot 13), and where it went is read out.
+  const move = (dir: -1 | 1) => {
+    const op = moveBy(board, c.id, dir);
+    if (!op || op.op !== 'moveCapsule') return;
+    const said = movedText(board, op);
+    moved.id = c.id;
+    moved.dir = dir;
+    if (change(op)) announce(said); else moved.id = '';
+  };
+  useEffect(() => {
+    if (moved.id !== c.id) return;
+    moved.id = '';
+    const button = root.current?.querySelector<HTMLElement>(`[data-move="${moved.dir}"]`);
+    if (button && document.activeElement !== button) button.focus();
+  });
   const img = block.figure?.kind === 'image' ? imageUrl(c.image, projectId, share) : null;
   const cite = citeLine(block, notes);
 
@@ -165,8 +184,8 @@ export function Block({ block, board, notes, projectId, share, canEdit, dispatch
       {canEdit && (
         <div className="block__actions">
           <IconButton label={t('Split the block at the cursor')} onMouseDown={(e) => e.preventDefault()} onClick={split}><Scissors size={15} /></IconButton>
-          <IconButton label={t('Move up')} onClick={() => move(-1)}><ArrowUp size={15} /></IconButton>
-          <IconButton label={t('Move down')} onClick={() => move(1)}><ArrowDown size={15} /></IconButton>
+          <IconButton label={t('Move up')} data-move="-1" onClick={() => move(-1)}><ArrowUp size={15} /></IconButton>
+          <IconButton label={t('Move down')} data-move="1" onClick={() => move(1)}><ArrowDown size={15} /></IconButton>
           <IconButton label={t('Open the capsule')} onClick={onOpen}><ExternalLink size={15} /></IconButton>
           {prompts.length > 0 && (
             <Menu label={t('Ask your AI about this block')} icon={<Sparkles size={15} />} disabled={busy}>

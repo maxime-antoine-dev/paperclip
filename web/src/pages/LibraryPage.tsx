@@ -131,7 +131,7 @@ export function LibraryPage() {
           {items && <p className="lib__count">{countLine}</p>}
           <span className="grow" />
           <div className="row">
-            <Button variant="ghost" onClick={() => setDialog('import')}><Upload size={16} /> <span className="hide-sm">{t('Import')}</span></Button>
+            <Button variant="ghost" onClick={() => setDialog('import')}><Upload size={16} /> <span className="visually-hidden-sm">{t('Import')}</span></Button>
             <Menu label={t('Export')} icon={<Download size={16} />} text={t('Export')} variant="ghost">
               {(close) => (
                 <>
@@ -315,7 +315,7 @@ function FriendSourceRow({ s, have, onCopy, onOpenMine }: { s: FriendSource; hav
       <td className="hide-sm"><span className="owner"><Avatar name={s.owner.name} size={20} /> {s.owner.name}</span></td>
       <td className="lib-table__marks">
         {have ? <Button size="sm" variant="ghost" onClick={() => onOpenMine(have.id)}>{t('In your library')}</Button>
-          : <Button size="sm" onClick={onCopy}><Plus size={14} /> <span className="hide-sm">{t('Add to my library')}</span></Button>}
+          : <Button size="sm" onClick={onCopy}><Plus size={14} /> <span className="visually-hidden-sm">{t('Add to my library')}</span></Button>}
       </td>
     </tr>
   );

@@ -58,7 +58,7 @@ export function ListView({ board, matches, openId, onOpen }: ViewProps) {
                   <Tags c={c} />
                   {c.date && <span className="date-tag">{capsuleDate(c.date)}</span>}
                   <Comments id={c.id} />
-                  <span className="view__status"><StatusSwatch status={c.status} /> <span className="hide-sm">{t(STATUS_LABEL[c.status])}</span></span>
+                  <span className="view__status"><StatusSwatch status={c.status} /> <span className="visually-hidden-sm">{t(STATUS_LABEL[c.status])}</span></span>
                 </button>
               </li>
             ))}

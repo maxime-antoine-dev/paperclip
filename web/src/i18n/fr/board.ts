@@ -29,7 +29,10 @@ export const board: Readonly<Record<string, string>> = {
   'optional': 'facultative',
   '{n} open comment': '{n} commentaire non résolu',
   '{n} open comments': '{n} commentaires non résolus',
-  '{title}. {about}. Open details.': '{title}. {about}. Ouvrir le détail.',
+  // Lot 13: moving a capsule with the keyboard.
+  'Option and the arrow keys move this capsule.': 'Option et les flèches déplacent cette capsule.',
+  'Alt and the arrow keys move this capsule.': 'Alt et les flèches déplacent cette capsule.',
+  'Moved: {n} of {total} in {topic}.': 'Déplacée : {n} sur {total} dans {topic}.',
 
   // board/CapsulePanel.tsx
   'New capsule': 'Nouvelle capsule',

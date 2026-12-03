@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { EyeOff, MoreHorizontal, Paperclip, Pencil, Trash2, X } from 'lucide-react';
 import { DOCUMENT_ACCEPT, SOURCE_KIND_LABEL, sourceHref, sourceTitle, type LibrarySource } from '@paperclip/core/sources';
-import { Button, IconButton, Menu, MenuItem, useToast, Mark } from '../components/ui.tsx';
+import { Button, IconButton, Menu, MenuItem, useFocusReturn, useToast, Mark } from '../components/ui.tsx';
 import { errorText } from '../server/client.ts';
 import { deleteSource, documentUrl, removeDocument, replaceDocument, updateSource } from '../server/library.ts';
 import { useSession } from '../lib/session.tsx';
@@ -18,6 +18,7 @@ import { SourceForm } from './SourceForm.tsx';
 export function SourcePanel({ source, onClose }: { source: LibrarySource; onClose: () => void }) {
   const [editing, setEditing] = useState(false);
   const ref = useRef<HTMLElement>(null);
+  useFocusReturn(source.id, ref);
 
   useEffect(() => { setEditing(false); }, [source.id]);
   useEffect(() => {

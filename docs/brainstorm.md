@@ -15,7 +15,7 @@ from the product owner, the others from the first brainstorm.
 ## How the lots depend on each other
 
 Build order: 10 in the middle of 2, then the rest of 2, then 3, then 8, then 4, then 9, then 5, then 6,
-then 7, then 11, then 12 (all done). "Leaves room for"
+then 7, then 11, then 12, then 13 (all done). "Leaves room for"
 means the lot must not close the door on a later one. It does not mean building it.
 
 | Lot | Needs | Leaves room for |
@@ -257,11 +257,20 @@ keeps changes refused for these reasons and sends them again. What was verified 
 Left out, with reasons: `MAX_USERS` made race-free (Better Auth inserts the user after our
 hook), limits shared between processes, and per-account limits on server fetches (lot 22).
 
-### Lot 13: Accessibility (before deploying)
+### Lot 13: Accessibility (done)
 
-An audit with axe, the keyboard and a screen reader over the redrawn screens: moving a
-capsule or a block with the keyboard, a name on every icon button, focus back where it was
-when a panel closes, live regions for the sync state and errors.
+An audit with axe and the keyboard over every screen, and what it found fixed: a capsule
+moved with Alt (Option) and the arrow keys or from its menu, a block's focus kept as it
+moves, a name on every control (a card named by its title), focus back where it was when a
+panel or dialog closes, menus, tabs and radio groups on the arrow keys, one announcer heard
+under dialogs too (toasts, the save state, moves), headings and landmarks in order, and the
+terms screen offering export and deletion. The interface now opens in English. A guard
+test keeps nameless icon buttons out. What was verified is in [STATUS.md](../STATUS.md).
+
+Left out, with reasons: the status as a custom chip menu (the native select already works
+with every screen reader), and a keyboard drag for Write mode's outline (the blocks' move
+buttons do it). No screen reader was driven: names and announcements were read from
+Chrome's accessibility tree.
 
 ### Lot 14: Lighter builds
 
@@ -540,6 +549,22 @@ server's messages in the interface's language.
     one's data, and the pages anyone may open; a yes is cached, a no read again.
   - **`MAX_USERS` stays counted, then created**: Better Auth inserts the user itself, and
     going a few accounts over a cap is not abuse.
+
+- **2026-12-03, accessibility (lot 13)**:
+  - **The interface opens in English**, whatever the browser's language; French only when
+    chosen in Settings, which no longer offers "Same as the browser" (the owner's
+    decision).
+  - **A card's title is its button**, inside a heading, and what the card shows around it
+    is that button's description: a label over the whole card hid its text from screen
+    readers. A click anywhere on the card still opens it, so the kind badge stays a drag
+    handle on touch.
+  - **Alt (Option on a Mac) and the arrow keys move a capsule**, up and down its topic or
+    to the topic beside it at the same place, as the same `moveCapsule` a drag sends;
+    plain arrows stay with the page.
+  - **One announcer, repeated in each dialog**: a modal dialog hides the page's live
+    region from screen readers, so `announce()` writes where it will be heard. Toasts are
+    read through it rather than being a live region themselves.
+  - **The status stays a native select**, not the design's chip with a menu.
 
 ## Open decisions
 

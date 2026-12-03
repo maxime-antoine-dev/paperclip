@@ -112,7 +112,7 @@ export function FriendsPage() {
                     <li key={f.id}>
                       <Avatar name={f.name} email={f.email} size={32} />
                       <span className="people__who"><strong>{f.name || f.email}</strong><span className="muted">{f.email} · {t('friends since {date}', { date: day(f.since) })}</span></span>
-                      <Link className="btn btn--sm btn--ghost" to={`/library?friend=${encodeURIComponent(f.id)}`}><BookOpen size={15} /> <span className="hide-sm">{t('Sources')}</span></Link>
+                      <Link className="btn btn--sm btn--ghost" to={`/library?friend=${encodeURIComponent(f.id)}`}><BookOpen size={15} /> <span className="visually-hidden-sm">{t('Sources')}</span></Link>
                       <IconButton label={t('Stop being friends with {name}', { name: f.name || f.email })} disabled={busy}
                         onClick={() => { if (confirm(t("Stop being friends with {name}? You no longer see each other's sources or the pieces you shared with friends.", { name: f.name || f.email }))) void act(() => unfriend(f.id)); }}>
                         <X size={16} />

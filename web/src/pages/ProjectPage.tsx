@@ -5,7 +5,7 @@ import {
   PenLine, Pencil, Plus, Redo2, Search, Share2, Sparkles, Table2, Trash2, TriangleAlert, Undo2,
 } from 'lucide-react';
 import { AppHeader } from '../components/AppHeader.tsx';
-import { Avatar, Button, Dialog, Menu, MenuItem, Spinner, KindBadge, StatusSwatch, useToast, Mark } from '../components/ui.tsx';
+import { announce, Avatar, Button, Dialog, Menu, MenuItem, MenuSeparator, Spinner, KindBadge, StatusSwatch, useToast, Mark } from '../components/ui.tsx';
 import { useSession } from '../lib/session.tsx';
 import { ProjectSync, type SyncSnapshot } from '../lib/sync.ts';
 import { client, unwrap, errorText, type Schemas } from '../server/client.ts';
@@ -354,7 +354,7 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
                     {me && project.role === 'owner' && <MenuItem onClick={() => { close(); setDialog('share'); }}><Share2 size={16} /> {t('Share')}</MenuItem>}
                     {me && !share && (
                       <>
-                        <div className="menu__sep" />
+                        <MenuSeparator />
                         <MenuItem danger onClick={() => { close(); setDialog('delete'); }}>
                           {project.role === 'owner' ? <><Trash2 size={16} /> {t('Delete project')}</> : <><LogOut size={16} /> {t('Leave project')}</>}
                         </MenuItem>
@@ -369,7 +369,7 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
         actions={(
           <>
             {others.length > 0 && (
-              <span className="avatars presence" aria-label={t('Also here: {names}', { names: others.map((p) => p.name).join(', ') })}>
+              <span className="avatars presence" role="img" aria-label={t('Also here: {names}', { names: others.map((p) => p.name).join(', ') })}>
                 {others.slice(0, 5).map((p) => {
                   const open = p.capsuleId ? board.capsules.find((c) => c.id === p.capsuleId)?.title : null;
                   const doing = open ? t('{name}: has “{title}” open', { name: p.name, title: open })
@@ -379,7 +379,7 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
               </span>
             )}
             <button type="button" className="icon-btn hide-sm" aria-label={t('Activity')} title={t('Activity')} onClick={() => setDialog('activity')}><History size={16} /></button>
-            {project.role === 'owner' && <Button size="sm" onClick={() => setDialog('share')}><Share2 size={15} /> <span className="hide-sm">{t('Share')}</span></Button>}
+            {project.role === 'owner' && <Button size="sm" onClick={() => setDialog('share')}><Share2 size={15} /> <span className="visually-hidden-sm">{t('Share')}</span></Button>}
           </>
         )}
       />
@@ -390,7 +390,7 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
         </div>
       )}
 
-      <div className="toolbar">
+      <section className="toolbar" aria-label={t('Tools')}>
           <div className="seg" role="group" aria-label={t('View')}>
             <button type="button" aria-pressed={view !== 'write'} onClick={() => setView(boardView)} title={t('The board')}><LayoutGrid size={16} /> {t('Board')}</button>
             <button type="button" aria-pressed={view === 'write'} onClick={() => setView('write')} title={t('Write the piece from the board')}><PenLine size={16} /> {t('Write')}</button>
@@ -419,8 +419,8 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
             <span className="visually-hidden">{t('Search capsules')}</span>
             <input type="search" placeholder={t('Search, or #tag')} value={filters.q} onChange={(e) => setFilters((f) => ({ ...f, q: e.target.value }))} />
           </label>
-          <Button variant="ghost" onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters} aria-label={t('Filters')} className={activeFilters ? 'is-active' : ''}>
-            <ListFilter size={16} /> <span className="hide-sm">{t('Filters')}</span>{activeFilters ? <span className="count">{activeFilters}</span> : null}
+          <Button variant="ghost" onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters} aria-controls="board-filters" aria-label={t('Filters')} className={activeFilters ? 'is-active' : ''}>
+            <ListFilter size={16} /> <span className="visually-hidden-sm">{t('Filters')}</span>{activeFilters ? <span className="count">{activeFilters}</span> : null}
           </Button>
           {(activeFilters > 0 || filters.q) && <span className="muted hide-sm num">{t('{shown} of {total}', { shown, total: board.capsules.length })}</span>}
           </>}
@@ -431,13 +431,13 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
           {me && !share && view !== 'write' && (
             <Button variant="ai" onClick={() => { setPanel(null); setChat((c) => (c === 'open' ? 'hidden' : 'open')); }} aria-pressed={chat === 'open'}
               title={t('Ask your AI about this board')}>
-              <Sparkles size={16} /> <span className="hide-sm">{t('Ask your AI')}</span>
+              <Sparkles size={16} /> <span className="visually-hidden-sm">{t('Ask your AI')}</span>
             </Button>
           )}
           {canEdit && view !== 'write' && <Button variant="primary" className="hide-sm" onClick={() => setPanel({ mode: 'add', topic: 'inbox' })}><Plus size={16} /> {t('New capsule')}</Button>}
-      </div>
+      </section>
         {showFilters && view !== 'write' && (
-          <div className="filters">
+          <section className="filters" id="board-filters" aria-label={t('Filters')}>
             <div className="chips" role="group" aria-label={t('Kind')}>
               {KINDS.map((k) => (
                 <button key={k.id} type="button" className="chip" aria-pressed={filters.kinds.has(k.id)} onClick={() => toggle('kinds', k.id)}>
@@ -474,7 +474,7 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
               )}
               {activeFilters > 0 && <Button size="sm" variant="ghost" onClick={() => setFilters((f) => ({ ...f, kinds: new Set(), statuses: new Set(), tags: new Set(), marks: new Set() }))}>{t('Clear')}</Button>}
             </div>
-          </div>
+          </section>
         )}
 
       <div className="shell__body">
@@ -489,12 +489,14 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
         </main>
       ) : view === 'board' ? (
         <main className="board" {...dropProps}>
+          <h1 className="visually-hidden">{project.title}</h1>
           <BoardView board={board} canEdit={canEdit} openId={panel && 'id' in panel ? panel.id : null} matches={matches}
             onOpen={(id) => setPanel({ mode: 'view', id })} onAdd={(topic) => setPanel({ mode: 'add', topic })} dispatch={dispatch}
             dropTopic={dropTopic} onAddDocuments={canBring ? pickDocuments : undefined} onAddTopic={canEdit ? addTopic : undefined} sourceOf={sourceTitle} />
         </main>
       ) : (
         <main className="views">
+          <h1 className="visually-hidden">{project.title}</h1>
           {(() => {
             const props = { board, matches, openId: focusId, onOpen: (id: string) => setPanel({ mode: 'view', id }), sourceOf: sourceTitle };
             return view === 'list' ? <ListView {...props} /> : view === 'table' ? <TableView {...props} /> : <TimelineView {...props} />;
@@ -550,17 +552,37 @@ function ProjectTitle({ title, onDone }: { title: string; onDone: (next: string 
   );
 }
 
-/** Saved, saving, offline with changes waiting, or not saved: an icon and a word. */
+/**
+ * Saved, saving, offline with changes waiting, or not saved: an icon and a word. Going
+ * offline, failing to save, and saving again after either are read out (lot 13); saving a
+ * change on a good connection is not, or every keystroke would be.
+ */
 function SaveState({ snap }: { snap: SyncSnapshot }) {
+  const state = snap.save === 'offline' || snap.save === 'error' ? snap.save : snap.save === 'saving' || snap.pending ? 'saving' : 'saved';
+  // The trouble last read out and not yet over: a retry still under way is not "Saved".
+  const trouble = useRef(state === 'offline' || state === 'error' ? state : null);
+  useEffect(() => {
+    if (state === 'offline' || state === 'error') {
+      if (trouble.current === state) return;
+      trouble.current = state;
+      announce(state === 'offline' ? t('Offline. Changes are kept on this device and sent when the connection is back.') : t('Not saved. Your changes wait on this device.'));
+    } else if (trouble.current === 'offline') {
+      trouble.current = null;
+      announce(state === 'saving' ? t('Back online. Your changes are being sent.') : t('Back online.'));
+    } else if (trouble.current === 'error' && state === 'saved') {
+      trouble.current = null;
+      announce(t('Saved.'));
+    }
+  }, [state]);
   if (snap.save === 'offline') {
-    return <span className="sync-state sync-state--offline" title={t('Changes are kept on this device and sent when the connection is back.')}><CloudOff size={14} /> <span className="hide-sm">{t('Offline')}{snap.pending ? ` · ${t('{n} waiting', { n: snap.pending })}` : ''}</span></span>;
+    return <span className="sync-state sync-state--offline" title={t('Changes are kept on this device and sent when the connection is back.')}><CloudOff size={14} /> <span className="visually-hidden-sm">{t('Offline')}{snap.pending ? ` · ${t('{n} waiting', { n: snap.pending })}` : ''}</span></span>;
   }
   // Before "saving": changes held back by the server (lot 12) wait with the error showing.
   if (snap.save === 'error') return <span className="sync-state sync-state--error"><TriangleAlert size={14} /> {t('Not saved')}{snap.pending ? ` · ${t('{n} waiting', { n: snap.pending })}` : ''}</span>;
-  if (snap.save === 'saving' || snap.pending) return <span className="sync-state"><Spinner label={t('Saving')} /> <span className="hide-sm">{t('Saving…')}</span></span>;
+  if (snap.save === 'saving' || snap.pending) return <span className="sync-state"><Spinner label={t('Saving')} /> <span className="visually-hidden-sm">{t('Saving…')}</span></span>;
   return (
     <span className="sync-state sync-state--saved" title={snap.savedAt ? t('Saved {when}', { when: when(snap.savedAt) }) : t('Everything is saved')}>
-      <Cloud size={14} /> <span className="hide-sm">{t('Saved')}</span>
+      <Cloud size={14} /> <span className="visually-hidden-sm">{t('Saved')}</span>
     </span>
   );
 }

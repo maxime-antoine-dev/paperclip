@@ -17,6 +17,8 @@ p { margin: 0; }
 ::selection { background: var(--color-selection); }
 /* A blue ring on every interactive element, never the accent nor a state colour. */
 :focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+/* The main content takes the focus when what had it is gone (lot 13): no ring around a page. */
+main[tabindex="-1"]:focus-visible { outline: none; }
 [hidden] { display: none !important; }
 .visually-hidden {
   position: absolute; width: 1px; height: 1px; overflow: hidden;

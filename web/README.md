@@ -12,7 +12,7 @@ board has its own sync engine. The board's rules come from [core](../core/README
 |---|---|
 | `main.tsx`, `app.tsx`, `index.html` | The entry point, then the routes and the providers (query client, session, toasts). |
 | [`pages/`](src/pages) | One file per page: projects, a project (and `/s/:token` share links), the library, friends (`/friends`, lot 5), the search across projects (`/search`, lot 6), sign-in and sign-up, password reset, invitation, settings, an AI app's consent (`/consent`), the new-project dialog, and lot 7's landing page (`/` signed out), terms and privacy (`/terms`, `/privacy`), report form (`/report/:id`) and admin page (`/admin`). |
-| [`board/`](src/board) | The board, its other views (`Views.tsx`, lot 6: list, table, timeline), the capsule panel, the share dialog, the trash, and lot 5's comments (`Comments.tsx`), activity dialog and the marks on a card (`marks.ts`: comment counts and who has it open). |
+| [`board/`](src/board) | The board, its other views (`Views.tsx`, lot 6: list, table, timeline), moving a capsule with the keyboard (`moves.ts`, lot 13), the capsule panel, the share dialog, the trash, and lot 5's comments (`Comments.tsx`), activity dialog and the marks on a card (`marks.ts`: comment counts and who has it open). |
 | [`library/`](src/library) | The source library's pieces (lot 2): the source form and panel, the add-source dialog, the source picker of the capsule form, the import dialog with its preview, and `documents.ts`, which turns files and links brought to a board into sources and capsules. |
 | [`charts/`](src/charts) | Charts (lot 8): the graph maker and its steps editor, the chart in the capsule panel (`ChartView`), the small picture on a card (`ChartThumb`), ECharts loaded on demand (`echarts.ts`), the chart theme read from the tokens, and `dataset.ts`, which fetches a source's document and reads it. |
 | [`write/`](src/write) | Redact mode (lot 4): the piece beside its outline (`WriteView`), one block per capsule with its text editor and suggestions (`Block`), moving blocks (`moves.ts`), the prompts and writing settings dialogs, the exports (`export.ts`) and the print view (`PrintPiece`), `Markdown.tsx`, which renders core's Markdown tree, and publishing (lot 9): the dialog (`PublishDialog`) and the charts it sends (`publish.ts`). |
@@ -261,13 +261,51 @@ t(STATUS_LABEL[c.status])                      // a label core defines
   same key said two ways, or English left on screen outside `t()` (JSX text, an
   `aria-label`, `title`, `placeholder` or similar written as a literal, a toast). A name
   or a symbol that reads the same in both languages goes in its `SAME` list.
-- The language is the one chosen in Settings, else the browser's. It is kept in
-  `localStorage` (`paperclip-lang`, outside the `paperclip:` keys that signing out clears)
-  and changing it reloads the page, so `t()` can run anywhere, even in a module constant.
+- The interface opens in English, whatever the browser's language (lot 13; before, it
+  followed the browser). French is chosen in Settings and kept in `localStorage`
+  (`paperclip-lang`, outside the `paperclip:` keys that signing out clears; choosing
+  English removes it), and changing it reloads the page, so `t()` can run anywhere, even in a module constant.
   `document.documentElement.lang` follows it; dates, times and sorting use `Intl` with it.
 - What is not the interface keeps its own language: the piece (its exports, print view and
   published page follow the project's `writing.language` through core's `pieceTerms`),
   the user's content, and the server's messages, which are English.
+
+## Accessibility
+
+Lot 13 audited the app with axe (its pages and dialogs, light and dark, desktop and a
+phone's width), the keyboard and the browser's accessibility tree (STATUS.md says what was
+left out). What it set up, for new
+code to use rather than redo:
+
+- **Names.** Every control has one. A button that shows only an icon has an `aria-label`.
+  Words that a phone hides inside a control use `visually-hidden-sm`, which keeps them for
+  screen readers; `hide-sm` takes them away and is for decoration only. A card's title is
+  its button (inside the card's heading), and what the card shows around it (kind, status,
+  cited source, to check, date, tags) is the button's description (`aria-describedby`).
+- **Announcements.** `announce(text)` from [`components/ui.tsx`](src/components/ui.tsx)
+  says something politely: the page's region, or the open dialog's own one, since a modal
+  dialog hides the rest of the page. Toasts go through it, and stay while hovered or
+  focused. The save state is announced when it goes offline, fails, or comes back, not on
+  every save. The chat's answer is read once it is finished (`aria-busy` while it streams).
+  An error a person must fix is a `role="alert"`.
+- **Focus.** `useFocusReturn(open, panel)` gives focus back to what opened a panel when it
+  closes, or to `main` when that is gone (a deleted capsule). `SidePanel`, the capsule and
+  source panels and the chat use it; native dialogs do it themselves. `Menu` is a menu
+  button: arrow keys, Home and End, Escape and Tab close it and return to its button, and
+  `MenuSeparator` divides it.
+- **Arrow keys.** Radio groups drawn as buttons (`role="radio"` with `aria-checked`, never
+  `aria-pressed`) take one Tab stop and `onRadioKeys`; the phone's topic tabs are a tab list
+  with one stop too.
+- **Moving with the keyboard.** On a card, Alt and the arrow keys (Option on a Mac) move the
+  capsule up and down its topic or to the topic beside it (`board/moves.ts`, the same
+  `moveCapsule` as a drag), keep focus on it and announce where it went. The capsule
+  panel's menu has **Move up** and **Move down**; Write mode's blocks keep focus on their
+  move buttons across sections.
+- **Structure.** Every page has a `main` and one `h1` (the project page's is visually
+  hidden), headings in order, and the project's toolbar and filters are named regions.
+- **A guard test** ([`test/a11y.test.ts`](test/a11y.test.ts)) parses the app with the
+  TypeScript parser and fails on a button or link whose only content is an icon and has no
+  name, on `hide-sm` inside a control, and on a radio marked with `aria-pressed`.
 
 ## Generated types
 
@@ -304,6 +342,10 @@ check", six colours for people).
   `StatusSwatch`, `Mark` (AI, to check, unsure, hidden), `Menu`, `Dialog` and `SidePanel`.
 
 ## Lot notes
+
+- Lot 13 is the accessibility pass above. The interface now opens in English, and the
+  terms screen lets someone who will not accept export their projects and delete their
+  account (`DeleteAccount`, shared with Settings).
 
 - Lot 11 is the design pass: the tokens and fonts above, the header with the app's places
   (or a project's breadcrumb, with the project menu on its title), the project toolbar

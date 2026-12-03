@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Copy, Plug, Unplug } from 'lucide-react';
 import { AI_PROVIDERS, chatModels, type AiProviderId } from '@paperclip/core/ai';
-import { Button, Field, Spinner, useToast } from '../components/ui.tsx';
+import { Button, Field, onRadioKeys, Spinner, useToast } from '../components/ui.tsx';
 import { ago, when } from '../lib/format.ts';
 import { t } from '../lib/i18n.ts';
 import { errorText } from '../server/client.ts';
@@ -133,9 +133,9 @@ function AddConnection({ ollama, onDone, canCancel }: { ollama: boolean; onDone:
 
   return (
     <form className="form" onSubmit={submit}>
-      <div className="seg" role="radiogroup" aria-label={t('Provider')}>
+      <div className="seg" role="radiogroup" aria-label={t('Provider')} onKeyDown={onRadioKeys}>
         {offered.map((p) => (
-          <button key={p.id} type="button" role="radio" aria-checked={provider === p.id} aria-pressed={provider === p.id}
+          <button key={p.id} type="button" role="radio" aria-checked={provider === p.id} tabIndex={provider === p.id ? 0 : -1}
             onClick={() => { setProvider(p.id); setError(''); setModel(''); }}>{t(p.label)}</button>
         ))}
       </div>

@@ -97,7 +97,10 @@ version or run your own.
   Screen" on iPhone and iPad.
 - **Export**: any project downloads as JSON, with the sources it cites, and imports back.
   The library exports whole or in part, and your account export includes it.
-- **English or French**: the interface in either (Settings, by default the browser's).
+- **English or French**: the interface opens in English; French is a choice in Settings.
+- **Keyboard and screen readers**: every control has a name, Alt or Option with the arrow
+  keys moves a capsule, focus comes back where it was when a panel or dialog closes, and
+  saving, errors and moves are announced.
 - **Open it to others**: a storage quota per account, a cap on accounts, limits on
   sign-up and sign-in emails, a "Report this page" link on every published page, and an
   admin page where the operator removes or restores pages and suspends accounts. Terms of

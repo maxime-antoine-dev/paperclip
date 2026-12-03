@@ -3,7 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router';
 import { Download, LogOut, MoreHorizontal, Plus, Trash2, Upload, Users } from 'lucide-react';
 import { AppHeader } from '../components/AppHeader.tsx';
-import { Button, Dialog, Menu, MenuItem, Spinner, useToast } from '../components/ui.tsx';
+import { Button, Dialog, Menu, MenuItem, MenuSeparator, Spinner, useToast } from '../components/ui.tsx';
 import { errorText, NetworkError } from '../server/client.ts';
 import { removeProject, useProjects, type ProjectListItem } from '../server/projects.ts';
 import { ago } from '../lib/format.ts';
@@ -91,7 +91,8 @@ export function ProjectsPage() {
 function ProjectGrid({ title, projects, onRemove }: { title: string | null; projects: ProjectListItem[]; onRemove: (p: ProjectListItem) => void }) {
   return (
     <section className="project-section">
-      {title && <h2 className="section-title">{title}</h2>}
+      {/* Always a heading above the cards' own, said even where it is not shown (lot 13). */}
+      <h2 className={title ? 'section-title' : 'visually-hidden'}>{title ?? t('Your projects')}</h2>
       <div className="project-grid">
         {projects.map((p) => <ProjectCard key={p.id} p={p} onRemove={onRemove} />)}
       </div>
@@ -127,7 +128,7 @@ function ProjectCard({ p, onRemove }: { p: ProjectListItem; onRemove: (p: Projec
             <>
               <MenuItem onClick={() => { close(); navigate(`/p/${p.id}`); }}>{t('Open')}</MenuItem>
               <MenuItem onClick={() => { close(); location.href = `/api/projects/${p.id}/export`; }}><Download size={16} /> {t('Export as JSON')}</MenuItem>
-              <div className="menu__sep" />
+              <MenuSeparator />
               <MenuItem danger onClick={() => { close(); onRemove(p); }}>
                 {p.role === 'owner' ? <><Trash2 size={16} /> {t('Delete')}</> : <><LogOut size={16} /> {t('Leave')}</>}
               </MenuItem>

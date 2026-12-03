@@ -1,7 +1,8 @@
 // The interface's language (lot 6): English, the language the code is written in, or
 // French. Every sentence on screen goes through `t`, with the English text as its key; a
 // language is one dictionary file in `src/i18n/`, and `web/test/i18n.test.ts` fails when a
-// sentence has no translation. The choice is kept on the device and applied on reload.
+// sentence has no translation. The interface opens in English, whatever the browser's
+// language (lot 13); French is chosen in Settings, kept on the device and applied on reload.
 
 import { fr } from '../i18n/fr.ts';
 import { load, save } from './storage.ts';
@@ -14,15 +15,11 @@ const KEY = 'paperclip-lang';
 
 function initial(): Lang {
   const chosen = load<string>(KEY);
-  if (chosen === 'en' || chosen === 'fr') return chosen;
-  const browser = typeof navigator === 'undefined' ? [] : navigator.languages ?? [navigator.language];
-  return browser.some((l) => l?.toLowerCase().startsWith('fr')) ? 'fr' : 'en';
+  return chosen === 'fr' ? 'fr' : 'en';
 }
 
 /** The language of this page load. */
 export const lang: Lang = initial();
-/** Whether the language was chosen in Settings, rather than taken from the browser. */
-export const langChosen = load<string>(KEY) != null;
 
 const dict: Readonly<Record<string, string>> | null = lang === 'fr' ? fr : null;
 
@@ -44,8 +41,8 @@ const plural = new Intl.PluralRules(lang);
 export const tn = (n: number, one: string, many: string, vars?: Readonly<Record<string, string | number>>) =>
   t(plural.select(n) === 'one' ? one : many, { n, ...vars });
 
-/** Saves the choice (null: follow the browser) and reloads, so every screen takes it. */
-export function setLang(l: Lang | null) {
-  save(KEY, l ?? undefined);
+/** Saves the choice and reloads, so every screen takes it. English is the default, not stored. */
+export function setLang(l: Lang) {
+  save(KEY, l === 'en' ? undefined : l);
   location.reload();
 }

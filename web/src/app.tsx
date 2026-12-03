@@ -60,22 +60,22 @@ function Home() {
 
 function NotFound() {
   return (
-    <div className="center">
+    <main className="center">
       <h1>{t('Nothing here')}</h1>
       <p className="muted">{t('This page does not exist.')}</p>
       <Link className="btn" to="/">{t('Go to your projects')}</Link>
-    </div>
+    </main>
   );
 }
 
 function ErrorPage() {
   const err = useRouteError() as Error | undefined;
   return (
-    <div className="center">
+    <main className="center">
       <h1>{t('Something went wrong')}</h1>
       <p className="muted">{err?.message ?? t('An unexpected error happened.')}</p>
       <a className="btn" href="/">{t('Reload paperclip')}</a>
-    </div>
+    </main>
   );
 }
 

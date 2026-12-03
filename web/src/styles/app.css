@@ -98,6 +98,9 @@
 .auth__brand { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-6); color: var(--color-ink); text-decoration: none; font-weight: 650; font-size: var(--text-lg); }
 .auth h1 { font-size: var(--text-xl); font-weight: 650; }
 .auth__links { justify-content: space-between; margin: -4px -8px 0; }
+/* The terms screen's way out for someone who does not accept them (lot 13). */
+.terms-gate__leave { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--color-line); }
+.terms-gate__leave h2 { font-size: var(--text-md); font-weight: 600; }
 .auth__or { display: flex; align-items: center; gap: var(--space-3); color: var(--color-ink-faint); font-size: var(--text-xs); }
 .auth__or::before, .auth__or::after { content: ""; flex: 1; height: 1px; background: var(--color-line); }
 .auth__switch { text-align: center; color: var(--color-ink-muted); font-size: var(--text-sm); }
@@ -141,6 +144,8 @@
 @media (min-width: 640px) { .show-sm { display: none !important; } }
 @media (max-width: 639px) {
   .hide-sm { display: none !important; }
+  /* Words a phone has no room for, kept for screen readers: a control's name (lot 13). */
+  .visually-hidden-sm { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .app-header__name { display: none; }
   .page { padding: var(--space-4) var(--space-3) var(--space-12); }
   .page__head h1 { font-size: var(--text-xl); }

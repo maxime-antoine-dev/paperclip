@@ -14,16 +14,138 @@
 | 10 | An API and a web app, on CQRS: a NestJS API with commands and queries, TypeORM on SQLite, OpenAPI, and the React app typed from it; a refactor with no change for users | **Done**, not yet deployed anywhere |
 | 11 | The design pass: the design system's tokens, fonts and components, and the board, capsule panel, Write mode and library redrawn from its screens, in light and dark, on a phone too | **Done**, not yet deployed anywhere |
 | 12 | Abuse limits: a write rate per account, text and deleted projects in the quota, writes refused well over it, the MCP connector's registration limit, terms enforced by the API, a race-free quota | **Done**, not yet deployed anywhere |
-| 13 | Accessibility: an audit with axe, the keyboard and a screen reader, keyboard moves, focus and live regions | Proposed, before deploying |
+| 13 | Accessibility: an audit with axe, the keyboard and a screen reader, keyboard moves, focus and live regions | **Done**, not yet deployed anywhere; no screen reader was driven (see what was not verified) |
 | 14 | Lighter builds: routes loaded on demand, a smaller precache and API image | Proposed |
 | 15 | TypeORM 1 and an `npm audit` pass | Proposed |
 
-Lots 1 to 12 are done. Before deploying on the owner's server comes lot 13
-(accessibility), from the follow-up lists below; lots 14 and 15 do not block it, and
-lots 16 to 24 come after it (all in [docs/brainstorm.md](docs/brainstorm.md)). Decisions so far are listed in
+Lots 1 to 13 are done. Deploying on the owner's server is next; lots 14 and 15 do not
+block it, and lots 16 to 24 come after it (all in [docs/brainstorm.md](docs/brainstorm.md)). Decisions so far are listed in
 [docs/brainstorm.md](docs/brainstorm.md#decided).
 
 The scope of each proposed lot is in [docs/brainstorm.md](docs/brainstorm.md).
+
+## Lot 13: the boundary
+
+Accessibility, before deploying, from the row and the follow-ups that name lot 13. Branch
+`lot-13-accessibility`. The audit came first (axe in Chrome on every screen, the keyboard
+through each, and the accessibility tree Chrome gives a screen reader); what it found is
+what this lot fixes. In:
+
+- **Moving a capsule with the keyboard**: on a card, Alt (Option on a Mac) with the arrow
+  keys moves it up and down its topic, and to the topic before or after; **Move up** and
+  **Move down** in the capsule's menu do it too. Focus stays on the card and its new
+  place is read out. In Write mode, a block moved into another section keeps the focus on
+  its button, and its new place is read out.
+- **A name for every control**: words hidden on a phone stay for screen readers on
+  buttons and links (**Share**, **Projects**, **Import**, the save state, and the rest);
+  a card is named by its title, with its kind, status, marks, source and note as its
+  description, instead of a label that hid its text; the account button names who is
+  signed in; the outline's word counts say they are words.
+- **Focus**: back where it was when a panel closes (a capsule, a source, the chat, the
+  writing settings) and when a dialog opened from a menu closes; menus take the focus,
+  move with the arrow keys, Home and End, and close on Escape or Tab back to their
+  button; the phone's topic tabs and the radio groups (theme, AI provider, what an
+  import prompt asks for) move with the arrow keys; the chat takes the focus when it opens.
+- **Live regions**: one announcer that is heard under an open dialog too; toasts read
+  through it, and a toast with a button waits while it is hovered or focused; the save
+  state read out when it goes offline, fails, or recovers; the chat's answer read once
+  finished, not word by word; errors after a submit in Settings, and a topic's name
+  refused, as alerts.
+- **Structure**: one `h1` on each page and all content in landmarks (the project page and
+  its toolbar, the not-found page), headings in order on the projects page, cards as
+  headings under their topic's.
+- **The terms screen** (lot 12's follow-up) offers to export one's data and to delete the
+  account, which the API already allows before accepting.
+- **The interface opens in English** (the owner's decision during the lot): French only
+  when chosen in Settings, which no longer offers "Same as the browser".
+- **A guard test** (`web/test/a11y.test.ts`) for the classes of bug fixed: a button or
+  link with only an icon and no name, words hidden on a phone that were a control's only
+  name, and `aria-pressed` on a radio.
+
+## Follow-ups (out of lot 13)
+
+- **The status as the design's chip with a menu** (lot 11's follow-up): it stays a native
+  select, which every screen reader and keyboard already handles; a custom listbox would
+  be built and tested for looks alone.
+- **Dragging in Write mode's outline** has no keyboard of its own: the blocks' **Move up**
+  and **Move down** do the same, and keep the focus now.
+
+## Lot 13: what was verified
+
+- `npm run check` passes: type-check, lint, 323 tests, the build, and the OpenAPI file and
+  web types current (`api/openapi.json is current`).
+- `web/test/moves.test.ts`: a capsule moves up and down its topic and stops at either end,
+  moves to the topic beside it at the same place (or last, or into an empty topic), does
+  nothing for a missing capsule, and the place announced is the place the operation gives.
+- `web/test/a11y.test.ts` finds nothing in the app, and finds each of its three cases in a
+  file written to have them.
+- In Chrome against the dev server, with axe-core 4.14.1 injected (scratchpad scripts, not
+  committed), **no violation** on:
+  - the projects, library, friends, search and settings pages, a project's board, list,
+    table, timeline and Write mode, and the not-found page, in light and in dark;
+  - the same with the account menu, the filters, a capsule panel and its menu, and a
+    source panel open;
+  - the dialogs: new project, import a board, add a source, library import,
+    share, activity, trash, delete project, import a conversation, prompts, publish, and
+    the writing settings panel;
+  - a phone's width (a 390px frame): the board with its topic tabs, and Write mode;
+  - the terms screen with its delete form open (the dev server asks for no terms, so the
+    session's state was set in the page).
+- The keyboard, in Chrome on a Mac:
+  - Option+↓ and Option+→ on a card move the capsule, the focus stays on it in its new
+    column, and the announcer says "Moved: 2 of 3 in Unsorted." and "Moved: 2 of 2 in The
+    hook."; Option+→ does not leave the page.
+  - Enter opens a card's panel and Escape closes it with the focus back on the card;
+    deleting the capsule from its menu leaves the focus on the board, not on nothing.
+  - A menu opens on its first item, moves with ↓ and End, and Escape returns to its
+    button; a dialog opened from the project menu gives the focus back to **Project
+    options**.
+  - A source panel and the writing settings give the focus back when they close; the
+    chat opens on **Connect an AI** (no AI connected) and Escape returns to its button.
+  - In Write mode, **Move down** on the last block of a section moves it into the next and
+    keeps the focus on **Move down**: "Moved: 1 of 4 in Context."
+  - The phone's topic tabs are one Tab stop moved with the arrow keys; Settings' theme
+    moves with the arrow keys and Home.
+- Announcements: a toast is read through the page's region, or the open dialog's when one
+  is open; a toast stays while hovered (7 s) and leaves after; the save state says when
+  the board goes offline and when it is back (requests made to fail in the page).
+- The accessibility tree Chrome gives a screen reader (`read_page`): cards are headings
+  whose button is the title, the account button is "Account: <name>", the toolbar is the
+  region "Tools", and the project's `main` starts with its `h1`.
+- English by default: with French first among the browser's languages, the app opens in
+  English (`<html lang="en">`), and Settings offers English and Français only.
+- The review (`/code-review medium`) found seven problems, all fixed and tried again in
+  Chrome: toasts that could stay for good once a toast's button had been used (a browser
+  that fires no blur when the focused button goes); "Saved." read out while a refused save
+  was still being retried (now said once it is saved: with two 429s injected in the page,
+  "Not saved." then "Saved." only after the save went through); a keyboard move refused by
+  the server told to screen readers only (now a toast); Tab in a menu that stopped on the
+  menu's button (now goes on to the next control, and Shift+Tab to the one before);
+  focus going back to the card opened before after a click on another card's text (a
+  click now puts the focus on the card's title, and Escape comes back to it); the chat
+  taking the focus late from a field the person had moved to; and the drag's picture of a
+  card repeating its ids.
+
+## Lot 13: what was not verified
+
+- **A real screen reader**: no VoiceOver, NVDA or TalkBack was driven. Names,
+  descriptions and roles were read from Chrome's accessibility tree, and announcements
+  from the live regions' content, not heard.
+- **Other browsers**: Chrome only. Firefox and Safari were not tried; the announcer relies
+  on `:modal`, the toasts on the popover API.
+- **A phone**: only a 390px frame in desktop Chrome; no touch device, no zoom to 200%.
+- **The admin page** (it needs `ADMIN_EMAILS` on the server), the graph maker, and a
+  published page with charts were not audited.
+- **The chat with an AI answering**: the log is `aria-busy` while an answer streams, read
+  from the code; the chat was audited with no AI connected.
+- **Alt and the arrow keys on Windows and Linux**: tried on a Mac only, where it is
+  Option; the handler stops the browser's own Alt+← and Alt+→ (back and forward) only
+  while a card has the focus.
+- **A toast's button in Firefox and Safari**: the fix reads where the focus is instead of
+  waiting for a blur; it was tried in Chrome only.
+- **The terms screen's export and delete for real**: the screen was audited in a state set
+  in the page; the API's side (export open before accepting) is lot 12's test, and
+  deleting an account is Better Auth's own route.
 
 ## Lot 12: the boundary
 

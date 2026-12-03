@@ -5,7 +5,7 @@ import { t, tn } from '../lib/i18n.ts';
 import { useSession } from '../lib/session.tsx';
 import { promptInstall, useCanInstall } from '../lib/pwa.ts';
 import { useFriends } from '../server/friends.ts';
-import { Avatar, Logo, Menu, MenuItem } from './ui.tsx';
+import { Avatar, Logo, Menu, MenuItem, MenuSeparator } from './ui.tsx';
 
 /**
  * The bar at the top of every page (lot 11): the mark and the app's places (projects,
@@ -26,10 +26,10 @@ export function AppHeader({ crumb, actions }: { crumb?: ReactNode; actions?: Rea
       </Link>
       {crumb ? <div className="app-header__crumb">{crumb}</div> : me && (
         <nav className="app-nav" aria-label={t('Main')}>
-          <NavLink to="/" end><LayoutGrid size={16} /> <span className="hide-sm">{t('Projects')}</span></NavLink>
-          <NavLink to="/library" title={t('Your sources')}><LibraryBig size={16} /> <span className="hide-sm">{t('Library')}</span></NavLink>
+          <NavLink to="/" end><LayoutGrid size={16} /> <span className="visually-hidden-sm">{t('Projects')}</span></NavLink>
+          <NavLink to="/library" title={t('Your sources')}><LibraryBig size={16} /> <span className="visually-hidden-sm">{t('Library')}</span></NavLink>
           <NavLink to="/friends" title={asking ? tn(asking, '{n} friend request', '{n} friend requests') : t('Friends')}>
-            <Users size={16} /> <span className="hide-sm">{t('Friends')}</span>
+            <Users size={16} /> <span className="visually-hidden-sm">{t('Friends')}</span>
             {asking > 0 && <span className="count" aria-label={t('{n} waiting', { n: asking })}>{asking}</span>}
           </NavLink>
         </nav>
@@ -38,7 +38,7 @@ export function AppHeader({ crumb, actions }: { crumb?: ReactNode; actions?: Rea
       <div className="app-header__actions">
         {offline && (
           <span className="sync-state sync-state--offline" title={t('Changes are kept on this device and sent when the connection is back.')}>
-            <CloudOff size={14} /> <span className="hide-sm">{t('Offline')}</span>
+            <CloudOff size={14} /> <span className="visually-hidden-sm">{t('Offline')}</span>
           </span>
         )}
         {actions}
@@ -49,16 +49,17 @@ export function AppHeader({ crumb, actions }: { crumb?: ReactNode; actions?: Rea
           <NavLink to="/settings" className="icon-btn" title={t('Settings')} aria-label={t('Settings')}><Settings size={16} /></NavLink>
         )}
         {me ? (
-          <Menu label={t('Account')} icon={<Avatar name={me.name} email={me.email} size={30} me />}>
+          <Menu label={t('Account: {name}', { name: me.name || me.email })} icon={<Avatar name={me.name} email={me.email} size={30} me />}>
             {(close) => (
               <>
-                <div className="menu__label">{me.name ? <><strong>{me.name}</strong><br /></> : null}{me.email}</div>
-                <div className="menu__sep" />
+                {/* The button's name says who it is already. */}
+                <div className="menu__label" aria-hidden="true">{me.name ? <><strong>{me.name}</strong><br /></> : null}{me.email}</div>
+                <MenuSeparator />
                 <MenuItem onClick={() => { close(); navigate('/search'); }}><Search size={16} /> {t('Search all your projects')}</MenuItem>
                 <MenuItem onClick={() => { close(); navigate('/settings'); }}><Settings size={16} /> {t('Settings')}</MenuItem>
                 {me.admin && <MenuItem onClick={() => { close(); navigate('/admin'); }}><Shield size={16} /> {t('Admin')}</MenuItem>}
                 {canInstall && <MenuItem onClick={() => { close(); promptInstall(); }}><Download size={16} /> {t('Install the app')}</MenuItem>}
-                <div className="menu__sep" />
+                <MenuSeparator />
                 <MenuItem onClick={async () => { close(); await signOut(); navigate('/signin'); }}><LogOut size={16} /> {t('Sign out')}</MenuItem>
               </>
             )}
