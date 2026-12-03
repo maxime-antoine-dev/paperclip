@@ -94,7 +94,7 @@ describe('MCP connector', () => {
     mcp = await connect(token);
     expect((await mcp.listTools()).tools.map((x) => x.name)).toEqual([
       'list_projects', 'read_board', 'search_library', 'change_board', 'add_source', 'create_project',
-      'list_requests', 'finish_request', 'read_comments', 'add_comment', 'resolve_comment', 'rename_project', 'add_image', 'add_dataset', 'read_dataset', 'read_layout', 'set_layout', 'make_chart',
+      'read_piece', 'list_prompts', 'writing_brief', 'search_boards', 'list_requests', 'finish_request', 'read_comments', 'add_comment', 'resolve_comment', 'rename_project', 'add_image', 'add_dataset', 'read_dataset', 'read_layout', 'set_layout', 'make_chart',
     ]);
     const created = text(await mcp.callTool({ name: 'create_project', arguments: { title: 'Attention', template: 'article' } }));
     const pid = /id (\S+)\./.exec(created)![1];
@@ -257,6 +257,40 @@ describe('MCP connector', () => {
     expect(await refused('read_dataset', { sourceId: bobs })).toMatch(/not in your library/);
     const book = /id (\S+)\./.exec(await ok('add_source', { title: 'Birth of the Chess Queen', authors: ['Yalom, Marilyn'], year: 2004 }))![1];
     expect(await refused('read_dataset', { sourceId: book })).toMatch(/holds no table/);
+  });
+
+  it('gives an app the piece\'s settings, the piece as a text, the person\'s prompts as briefs, and the search (lot 32)', async () => {
+    const pid = (await t.call('POST', '/api/projects', { cookie: ann, body: { title: 'Briefs', template: 'article' } })).json.project.id;
+    const start = (await t.call('GET', `/api/projects/${pid}`, { cookie: ann })).json.version;
+    await t.call('POST', `/api/projects/${pid}/ops`, { cookie: ann, body: { since: start, ops: [
+      { id: 'b-1', op: { op: 'updateWriting', patch: { style: 'Short sentences.', length: 2000 } } },
+      { id: 'b-2', op: { op: 'addCapsule', capsule: { id: 'c-open', title: 'The opening', topic: 'hook', text: 'Few women play chess^[FIDE, 2024.].' } } },
+      { id: 'b-3', op: { op: 'addCapsule', capsule: { id: 'c-why', title: 'Why so few', topic: 'context', detail: 'Clubs, role models, dropout at 12.' } } },
+    ] } });
+    const head = text(await mcp.callTool({ name: 'read_board', arguments: { projectId: pid } }));
+    expect(head).toContain('The piece: article or essay, written in English, citations as notes; 4 words written of about 2000 aimed at. Style notes: Short sentences.');
+
+    const piece = text(await mcp.callTool({ name: 'read_piece', arguments: { projectId: pid } }));
+    expect(piece).toContain('# Briefs\n\n## The hook\n\n<!-- capsule c-open -->\n\nFew women play chess[^1].');
+    expect(piece).toContain('[^1]: FIDE, 2024.');
+    expect(text(await mcp.callTool({ name: 'read_piece', arguments: { projectId: pid, topicId: 'context' } }))).not.toContain('chess');
+
+    const custom = (await t.call('POST', '/api/prompts', { cookie: ann, body: { name: 'Punchier', body: 'Make it punchier.', scope: ['block'], answers: 'text' } })).json.prompt;
+    const prompts = JSON.parse(text(await mcp.callTool({ name: 'list_prompts', arguments: { projectId: pid } })));
+    expect(prompts.map((p: any) => p.id)).toEqual(expect.arrayContaining(['draft', 'check-sources', custom.id]));
+    expect(prompts.find((p: any) => p.id === custom.id)).toMatchObject({ name: 'Punchier', runsOn: ['block'], answers: 'text', whose: 'the person' });
+
+    const brief = text(await mcp.callTool({ name: 'writing_brief', arguments: { projectId: pid, promptId: 'draft', topicId: 'context', ask: 'Mention the dropout age.' } }));
+    expect(brief).toContain('# Draft, on the section “Context”');
+    expect(brief).toContain('[c-why] Why so few');
+    expect(brief).toContain('The writer adds:\n<<<\nMention the dropout age.\n>>>');
+    expect(brief).toContain('{"op": "updateCapsule", "id": "<capsule id>", "patch": {"text": "…"}}');
+    const wrong = await mcp.callTool({ name: 'writing_brief', arguments: { projectId: pid, promptId: custom.id, topicId: 'context' } });
+    expect(text(wrong)).toBe('“Punchier” runs on a block (capsuleId).');
+    expect(text(await mcp.callTool({ name: 'writing_brief', arguments: { projectId: pid, promptId: custom.id, capsuleId: 'c-open' } }))).toContain('Make it punchier.');
+
+    const found = JSON.parse(text(await mcp.callTool({ name: 'search_boards', arguments: { query: 'dropout' } })));
+    expect(found).toEqual([expect.objectContaining({ projectId: pid, capsuleId: 'c-why', link: `${APP}/p/${pid}?capsule=c-why` })]);
   });
 
   it('answers the requests left on capsules, and reads and writes comments credited to the app (lot 31)', async () => {

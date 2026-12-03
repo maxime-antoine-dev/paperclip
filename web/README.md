@@ -356,6 +356,8 @@ piece numbers the notes with the citations (`assemblePiece`), so `MarkdownBlocks
 block editor's **Note** button wraps the selection in `^[…]` (or leaves an empty one at the
 cursor), keeping the focus in the text. Word gets real footnotes and heading styles 2 and 3;
 the Markdown export writes the text back from the tree (`blocksMarkdown`), notes as `[^n]`.
+Since lot 32 the export's text is core's `pieceMarkdown`, which AI apps read too
+(`read_piece`); `toMarkdown` only writes the figures and their files.
 
 ## The paged preview
 

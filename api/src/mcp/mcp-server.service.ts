@@ -3,6 +3,7 @@ import { CommandBus, EventBus, QueryBus } from '@nestjs/cqrs';
 import { createMcpHandler, McpServer, type CallToolResult, type McpHttpHandler, type McpRequestContext } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { LAYOUT_GUIDE } from '@paperclip/core/layout';
+import { BUILT_IN_PROMPTS } from '@paperclip/core/prompts';
 import { PRESETS } from '@paperclip/core/writing';
 import { SOURCE_KINDS, type Source } from '@paperclip/core/sources';
 import { CHART_FORMAT, OPS_GUIDE } from '../ai/prompts';
@@ -15,6 +16,10 @@ import { CONFIG, type Config } from '../config/config';
 import { CreateProjectCommand } from '../projects/commands/create-project/create-project.command';
 import type { ProjectCreatedDto, ProjectListDto } from '../projects/dto/project.dto';
 import { RenameProjectCommand } from '../projects/commands/rename-project/rename-project.command';
+import { SearchCapsulesQuery } from '../search/queries/search-capsules/search-capsules.query';
+import type { SearchResult } from '../search/search.types';
+import { ListPromptsQuery } from '../writing/queries/list-prompts/list-prompts.query';
+import type { PromptDto } from '../writing/dto/prompt.dto';
 import { ListProjectsQuery } from '../projects/queries/list-projects/list-projects.query';
 import { AddSourceCommand } from '../sources/commands/add-source/add-source.command';
 import { AddDatasetCommand } from './commands/add-dataset/add-dataset.command';
@@ -30,6 +35,8 @@ import { ReadDatasetQuery } from './queries/read-dataset/read-dataset.query';
 import { ReadLayoutQuery } from './queries/read-layout/read-layout.query';
 import type { AppUser } from './queries/get-app-user/get-app-user.handler';
 import { ListRequestsQuery } from './queries/list-requests/list-requests.query';
+import { ReadPieceQuery } from './queries/read-piece/read-piece.query';
+import { WritingBriefQuery } from './queries/writing-brief/writing-brief.query';
 import { ReadBoardQuery } from './queries/read-board/read-board.query';
 import { SearchLibraryQuery } from './queries/search-library/search-library.query';
 
@@ -40,6 +47,7 @@ Start with list_projects, then read_board. Before changing a board, tell the per
 A capsule's written text (its "text") is Markdown: "## " and "### " make headings inside a section, and ^[the note's text] makes a numbered note at the foot of the page.
 The piece's look (fonts, sizes, colours of each type of text, the page, its numbers, header, footer and table of contents) is read with read_layout and changed with set_layout.
 A picture for a capsule goes in with add_image, a table (CSV, TSV or JSON) into the library with add_dataset: both take a file the person gave you in the conversation, or an https link. make_chart draws a chart on a capsule from a table of the library; read_dataset shows a table's columns first.
+To write or review the piece, read it with read_piece; list_prompts and writing_brief give the person's own writing prompts (drafts, checks, a change of tone...) filled for a block, a section or the piece, with how to save the answer. search_boards finds capsules across all their projects.
 The person leaves requests for you on capsules ("find a source", "write it up"): list_requests gives those waiting. Do each one, then finish_request with what you did. When the person asks for a review, prefer add_comment on the capsules concerned to rewriting them; read_comments shows what people said, and resolve_comment closes one you dealt with.`;
 
 const text = (t: string): CallToolResult => ({ content: [{ type: 'text', text: t }] });
@@ -212,6 +220,61 @@ export class McpServerService implements OnApplicationShutdown {
     }, ({ title, template }) => run(async () => {
       const r = await this.commands.execute<CreateProjectCommand, ProjectCreatedDto>(new CreateProjectCommand(user, title, template ?? 'blank'));
       return text(`Created “${r.project.title}”, id ${r.project.id}. See it in paperclip: ${linkTo(r.project.id)}`);
+    }));
+
+    // Lot 32: the writing brief.
+    server.registerTool('read_piece', {
+      title: 'Read the piece',
+      description: 'Reads a project\'s piece as a text, as its Markdown export writes it: the sections in order, each block after a comment naming its capsule, figures in words, citations and numbered notes, references. With topicId, one section. A long piece answers its sections, to read one by one.',
+      inputSchema: z.object({
+        projectId: z.string().describe('The project id, from list_projects.'),
+        topicId: z.string().optional().describe('Only this section (a topic id, from read_board).'),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    }, ({ projectId, topicId }) => run(async () => text(await this.queries.execute<ReadPieceQuery, string>(new ReadPieceQuery(user, projectId, topicId))), projectId));
+
+    server.registerTool('list_prompts', {
+      title: 'List writing prompts',
+      description: 'Lists the writing prompts the person can run on a project: paperclip\'s own (draft, introduction, conclusion, shorter, change of tone, check the sources, outline), theirs, and those shared with the project. Each says where it runs (a block, a section, the whole piece) and what it answers (text, notes to check, or a conversation). writing_brief fills one.',
+      inputSchema: z.object({ projectId: z.string().describe('The project id, from list_projects.') }),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    }, ({ projectId }) => run(async () => {
+      const own = await this.queries.execute<ListPromptsQuery, { prompts: PromptDto[] }>(new ListPromptsQuery(user, projectId));
+      const all = [
+        ...BUILT_IN_PROMPTS.map((p) => ({ id: p.id, name: p.name, help: p.help, runsOn: p.scope, answers: p.answers, whose: 'paperclip' })),
+        ...own.prompts.map((p) => ({ id: p.id, name: p.name, runsOn: p.scope, answers: p.answers, whose: p.mine ? 'the person' : p.owner.name })),
+      ];
+      return text(JSON.stringify(all, null, 1));
+    }, projectId));
+
+    server.registerTool('writing_brief', {
+      title: 'Fill a writing prompt',
+      description: 'Fills one of the person\'s writing prompts (from list_prompts) for a block (capsuleId), a section (topicId) or the whole piece (neither), from the board: the material, sources, text so far, outline, style and length, with the capsules\' ids and how to save your answer. Then do what it asks, and save with change_board.',
+      inputSchema: z.object({
+        projectId: z.string().describe('The project id, from list_projects.'),
+        promptId: z.string().describe('The prompt id, from list_prompts.'),
+        capsuleId: z.string().optional().describe('A block: the capsule id, from read_board.'),
+        topicId: z.string().optional().describe('A section: the topic id, from read_board.'),
+        ask: z.string().max(1000).optional().describe('What the person adds, in their words.'),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    }, ({ projectId, promptId, capsuleId, topicId, ask }) => run(async () => {
+      if (capsuleId && topicId) return failure('Give a block (capsuleId) or a section (topicId), not both.');
+      return text(await this.queries.execute<WritingBriefQuery, string>(new WritingBriefQuery(user, projectId, promptId, { capsuleId, topicId }, ask)));
+    }, projectId));
+
+    server.registerTool('search_boards', {
+      title: 'Search across projects',
+      description: 'Finds the capsules that hold some words, or #tags, in every project the person is a member of: each with its project, kind, status, topic and a few words of its text. Every word must be found (in the title, text, detail, notes, source or date).',
+      inputSchema: z.object({ query: z.string().min(1).max(200).describe('A few words, or #tags.') }),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    }, ({ query }) => run(async () => {
+      const r = await this.queries.execute<SearchCapsulesQuery, SearchResult>(new SearchCapsulesQuery(user.id, query));
+      if (!r.hits.length) return text('No capsule matches.');
+      return text(JSON.stringify(r.hits.map((h) => ({
+        projectId: h.project.id, project: h.project.title, capsuleId: h.capsule.id, title: h.capsule.title, kind: h.capsule.type, status: h.capsule.status,
+        topic: h.capsule.topic, words: h.snippet || undefined, link: linkTo(h.project.id, h.capsule.id),
+      })), null, 1) + (r.more ? '\n(More matched: search with more words.)' : ''));
     }));
 
     // Lot 31: requests left for an AI, and comments.

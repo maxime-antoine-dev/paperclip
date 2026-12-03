@@ -50,5 +50,8 @@ operation, so they sync and travel in an export like the rest of the board.
   runs; an unknown variable stays as written.
 - **Sharing gives running, not changing.** Members of the project run a shared prompt;
   only its owner edits or deletes it. Someone who copies it gets a prompt of their own.
+- **AI apps run them too** (lot 32): mcp's `list_prompts` and `writing_brief` give an app
+  the same prompts, filled the same way, and the app saves its answer through
+  `change_board`, credited to it.
 - **Nothing a prompt returns is saved by the server.** The AI's answers come back as
   suggestions; accepting one is an ordinary change to the board, made by the person.

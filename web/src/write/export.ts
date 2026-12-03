@@ -6,7 +6,8 @@
 import { drawChart } from '@paperclip/core/chart-option';
 import { sourceCaption, sourceLabel } from '@paperclip/core/charts';
 import { tableToCsv } from '@paperclip/core/data';
-import { blocksMarkdown, escapeMarkdown, parseInline, type Inline, type MdBlock } from '@paperclip/core/markdown';
+import { escapeMarkdown, parseInline, type Inline, type MdBlock } from '@paperclip/core/markdown';
+import { pieceMarkdown } from '@paperclip/core/piece-markdown';
 import { fontFile, fontOf, type FontId } from '@paperclip/core/fonts';
 import { layoutFonts, layoutOf, pageLine, PAGE_SIZES, PAPER_INK, type TextKind } from '@paperclip/core/layout';
 import type { Board } from '@paperclip/core/model';
@@ -159,43 +160,28 @@ function markdownTable(f: Extract<Figure, { kind: 'table' }>): string {
   ].join('\n');
 }
 
-/** The piece as Markdown, with its figures' files (figures/…) for the zip. */
+/**
+ * The piece as Markdown, with its figures' files (figures/…) for the zip. The text is
+ * core's `pieceMarkdown` (lot 32, shared with AI apps' read_piece); the figures are here.
+ */
 export function toMarkdown(piece: Piece, title: string, figures: ReadonlyMap<string, Figure>): { text: string; files: Record<string, Uint8Array> } {
-  const out: string[] = [`# ${mdHeading(title)}`];
   const files: Record<string, Uint8Array> = {};
   let n = 0;
-  for (const s of piece.sections) {
-    if (!s.blocks.length) continue;
-    out.push(`## ${mdHeading(sectionHeading(piece, s))}`);
-    for (const b of s.blocks) {
-      const f = figures.get(b.capsule.id);
-      if (f) {
-        if (f.kind === 'picture') {
-          const name = `figures/figure-${++n}`;
-          files[`${name}.${f.ext}`] = f.bytes;
-          if (f.csv != null) files[`${name}.csv`] = new TextEncoder().encode(f.csv);
-          out.push(`![${escapeMarkdown(f.alt)}](${name}.${f.ext})${f.caption ? `\n${f.caption}` : ''}${f.csv != null ? `\n[The data](${name}.csv)` : ''}`);
-        } else if (f.kind === 'link') out.push(`![${escapeMarkdown(f.alt)}](${f.href})${f.caption ? `\n${f.caption}` : ''}`);
-        else if (f.kind === 'table') out.push([f.title ? `**${mdHeading(f.title)}**` : '', markdownTable(f), f.caption].filter(Boolean).join('\n\n'));
-        else if (f.kind === 'number') out.push([f.title ? `**${mdHeading(f.title)}**` : '', `**${f.value}** ${escapeMarkdown(f.label)}`, f.caption].filter(Boolean).join('\n\n'));
-        else out.push(`*[${escapeMarkdown(f.alt)}: ${escapeMarkdown(f.reason)}]*`);
-      }
-      if (!b.blocks.length) continue;
-      // Written back from the assembled text: notes as [^n], numbered with the citations' (lot 27).
-      const text = blocksMarkdown(b.blocks, 1);
-      const cite = !b.cite ? '' : 'note' in b.cite ? `[^${b.cite.note}]` : ` ${b.cite.mark}`;
-      // The marker is a paragraph of its own, so a quote written as "> …" stays a quote.
-      if (piece.mode.script && b.readOut) out.push(`**[${pieceTerms(piece.writing.language).readOut}]**`);
-      out.push(`${text}${cite}`);
+  const text = pieceMarkdown(piece, title, (b) => {
+    const f = figures.get(b.capsule.id);
+    if (!f) return null;
+    if (f.kind === 'picture') {
+      const name = `figures/figure-${++n}`;
+      files[`${name}.${f.ext}`] = f.bytes;
+      if (f.csv != null) files[`${name}.csv`] = new TextEncoder().encode(f.csv);
+      return `![${escapeMarkdown(f.alt)}](${name}.${f.ext})${f.caption ? `\n${f.caption}` : ''}${f.csv != null ? `\n[The data](${name}.csv)` : ''}`;
     }
-  }
-  if (piece.references.length) out.push(`## ${pieceTerms(piece.writing.language).references}`, piece.references.map((r) => `- ${r}`).join('\n'));
-  if (piece.annex.length) {
-    const a = annexOf(piece);
-    out.push(`## ${a.title}`, a.entries.map((e) => `- ${e.entry} ${escapeMarkdown(e.where)}`).join('\n'));
-  }
-  if (piece.notes.length) out.push(piece.notes.map((note, i) => `[^${i + 1}]: ${note}`).join('\n'));
-  return { text: `${out.join('\n\n')}\n`, files };
+    if (f.kind === 'link') return `![${escapeMarkdown(f.alt)}](${f.href})${f.caption ? `\n${f.caption}` : ''}`;
+    if (f.kind === 'table') return [f.title ? `**${mdHeading(f.title)}**` : '', markdownTable(f), f.caption].filter(Boolean).join('\n\n');
+    if (f.kind === 'number') return [f.title ? `**${mdHeading(f.title)}**` : '', `**${f.value}** ${escapeMarkdown(f.label)}`, f.caption].filter(Boolean).join('\n\n');
+    return `*[${escapeMarkdown(f.alt)}: ${escapeMarkdown(f.reason)}]*`;
+  });
+  return { text, files };
 }
 
 // ---- Word ---------------------------------------------------------------------------------

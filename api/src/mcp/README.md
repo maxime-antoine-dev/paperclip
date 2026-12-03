@@ -36,6 +36,10 @@ Built per request for the person and the app the token names
 | `set_layout` | `ChangeBoardCommand` (an `updateWriting` of the layout) | Changes a part of the styles or page, checked by core's `cleanLayoutPatch` (lot 26). Editors only. |
 | `read_dataset` | `ReadDatasetQuery` | A table's columns, types, ranges and first rows (lot 25). |
 | `make_chart` | `MakeChartCommand` | A chart on a capsule from a table, checked against it (lot 25). Editors only. |
+| `read_piece` | `ReadPieceQuery` | The piece as Markdown, or one section, each block after its capsule's id, figures in words (lot 32). Members only. |
+| `list_prompts` | writing's `ListPromptsQuery` | The built-in prompts, the person's and those shared with the project (lot 32). Members only. |
+| `writing_brief` | `WritingBriefQuery` | A prompt filled for a block, a section or the piece, with how to give the answer back (lot 32). Members only. |
+| `search_boards` | search's `SearchCapsulesQuery` | Capsules across the person's projects, with a link to each (lot 32). |
 | `list_requests` | `ListRequestsQuery` | The requests waiting for an AI on capsules, in every project the person can edit (lot 31). |
 | `finish_request` | `FinishRequestCommand` | Marks a request done, with the app's answer as a comment on the capsule (lot 31). Editors only. |
 | `read_comments` | comments' `ListCommentsQuery` | A project's comments, open ones unless `resolved`, all or one capsule's (lot 31). Members only. |
@@ -79,6 +83,17 @@ fetches the link with common's `PublicFetch`
   counted. Applied as the person (`undo_<run>:<n>`); if that fails, the runs are released.
 - `ForgetAppRunsCommand` (lot 30): `npm run purge` deletes runs older than
   `PURGE_AFTER_DAYS`, which then can no longer be undone.
+- `ReadBoardQuery` (lot 32) starts the outline with the piece's preset, language, citation
+  style, words written and aimed at, and style notes.
+- `ReadPieceQuery` (lot 32): core's `pieceMarkdown` with each block after
+  `<!-- capsule <id> -->` and figures in words; a whole piece over 120,000 characters
+  answers its sections and their words instead, to read by `topicId`.
+- `WritingBriefQuery` (lot 32): the prompt resolved by writing's `WritingPromptsService`
+  (a built-in id, the person's own, or one shared with the project), checked for where it
+  runs, filled by core's `promptVariables` like the in-app AI's (`WriteAiCommand`), with the
+  capsules and their ids, what the person adds (1,000 characters), and how to answer: the
+  in-app AI's writing rules (`writeSystem`), saved with `change_board`. Nothing runs on the
+  server. A brief over 120,000 characters is refused, to ask section by section.
 - `ListRequestsQuery` (lot 31): the capsules marked waiting for an AI (`aiRequest`) in the
   live projects the person owns or edits, most recently changed first, each board in its
   order, with what was asked (`ask`); 100 at most, the rest counted.
@@ -154,6 +169,9 @@ whether MCP is on or off. This module reads and deletes rows of `oauthConsent`,
 - Left for later: read-only connections (scopes), browser-based MCP clients (CORS).
 - Lot 30 added the links, the warnings, the app on the board and the undo of its calls.
 - Lot 31 added requests (`list_requests`, `finish_request`) and comments for apps.
+- Lot 32 added the piece's settings in `read_board`, `read_piece`, the prompts as briefs
+  and the search across projects. Claude shows MCP prompts to its people; the briefs are
+  tools because ChatGPT does not, and the text would be the same.
 - Lot 27: the connector's instructions and `change_board`'s guide say how a text writes a
   note (`^[…]`) and headings (`##`, `###`); `read_board`'s outline counts a capsule's notes.
 - Lot 25 added renaming, pictures, tables and charts. Other documents from the conversation

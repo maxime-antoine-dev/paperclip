@@ -67,7 +67,10 @@ version or run your own.
   board shows the app while it works, and the project's activity undoes what it changed,
   keeping what you changed since. Leave it requests on capsules (**Ask an AI…**: "find a
   source for this", "write it up"), then ask it to do your paperclip requests: it answers
-  each in the capsule's comments. It reads and writes comments too, marked as the app's. Settings lists the connected apps and disconnects them.
+  each in the capsule's comments. It reads and writes comments too, marked as the app's.
+  It knows the piece's settings (preset, language, citations, style, length), reads the
+  piece as a text, runs your own writing prompts (and the built-in ones) on a block, a
+  section or the whole piece, and searches across your projects. Settings lists the connected apps and disconnects them.
   Needs the server on HTTPS.
 - **AI inside paperclip, on your own key** (optional): connect Claude, ChatGPT (an OpenAI
   key), OpenRouter, or the server's Ollama in Settings. **Ask your AI** on a board opens a

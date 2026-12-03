@@ -3,6 +3,7 @@ import { AiModule } from '../ai/ai.module';
 import { PublicFetch } from '../common/fetch/public-fetch';
 import { ProjectsModule } from '../projects/projects.module';
 import { SourcesModule } from '../sources/sources.module';
+import { WritingModule } from '../writing/writing.module';
 import { AppRunsController } from './app-runs.controller';
 import { AppsController } from './apps.controller';
 import { AddDatasetHandler } from './commands/add-dataset/add-dataset.handler';
@@ -20,17 +21,19 @@ import { ListAppsHandler } from './queries/list-apps/list-apps.handler';
 import { ListRequestsHandler } from './queries/list-requests/list-requests.handler';
 import { ReadDatasetHandler } from './queries/read-dataset/read-dataset.handler';
 import { ReadLayoutHandler } from './queries/read-layout/read-layout.handler';
+import { ReadPieceHandler } from './queries/read-piece/read-piece.handler';
+import { WritingBriefHandler } from './queries/writing-brief/writing-brief.handler';
 import { ReadBoardHandler } from './queries/read-board/read-board.handler';
 import { SearchLibraryHandler } from './queries/search-library/search-library.handler';
 
 /** AI apps connected over MCP (lot 3): the tools they get, and the apps you connected. */
 @Module({
-  imports: [ProjectsModule, AiModule, SourcesModule],
+  imports: [ProjectsModule, AiModule, SourcesModule, WritingModule],
   controllers: [AppsController, AppRunsController],
   providers: [
     McpServerService, PublicFetch, DatasetReader,
     AddDatasetHandler, AddImageHandler, ChangeBoardHandler, DisconnectAppHandler, FinishRequestHandler, ForgetAppRunsHandler, MakeChartHandler, UndoAppRunsHandler,
-    GetAppUserHandler, ListAppsHandler, ListRequestsHandler, ReadBoardHandler, ReadDatasetHandler, ReadLayoutHandler, SearchLibraryHandler,
+    GetAppUserHandler, ListAppsHandler, ListRequestsHandler, ReadBoardHandler, ReadDatasetHandler, ReadLayoutHandler, ReadPieceHandler, SearchLibraryHandler, WritingBriefHandler,
   ],
   exports: [McpServerService],
 })
