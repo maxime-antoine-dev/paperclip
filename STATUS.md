@@ -46,14 +46,16 @@ Verified, on the server:
   address, so `REAL_IP_FROM=172.16.0.0/12` is right for a proxy on the same machine.
 - The other sites on the machine answered 200 after each nginx reload.
 - The backup and purge timers, started once by hand, wrote their line to the journal.
-- The workflow, pushed before its secrets exist, ended green with its notice in 8 s.
+- The workflow, pushed before its secrets exist, ended green with its notice in 8 s. With
+  them, started by hand, it deployed in 26 s (17 s on the server); the key it uses is
+  limited to the deploy (the command it sends, `deploy`, ran the deploy script instead).
 
 Not verified:
 
-- **The workflow deploying for real**: it needs its three secrets and the server's
-  restricted key.
-- **Email**: no SMTP yet. Sign-ups stay closed (`SIGNUP=invite-only`) until the operator,
-  the terms, an admin address and email are set.
+- **A deploy started by a push** rather than by hand: the same job, on its first push
+  after this.
+- **Email**: no SMTP yet (the operator, the terms and the admin address are set). Sign-ups
+  stay closed (`SIGNUP=invite-only`) until it is.
 - **Backups off the machine**: they stay in the data volume, on the server's disk.
 
 ## Lot 13: the boundary
