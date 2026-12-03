@@ -35,4 +35,8 @@ export class CommentEntity {
 
   @Column('text', { name: 'resolved_by', nullable: true })
   resolvedBy!: string | null;
+
+  /** Lot 31: the AI app that wrote it for its author, by name; null when the person wrote it. */
+  @Column('text', { nullable: true })
+  via!: string | null;
 }

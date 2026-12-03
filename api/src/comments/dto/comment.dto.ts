@@ -10,6 +10,7 @@ export class CommentDto {
   @ApiProperty({ type: String, nullable: true }) editedAt!: string | null;
   @ApiProperty({ type: String, nullable: true }) resolvedAt!: string | null;
   @ApiProperty({ type: PersonDto, nullable: true }) resolvedBy!: PersonDto | null;
+  @ApiProperty({ type: String, nullable: true, description: 'The AI app that wrote it for its author (lot 31).' }) via!: string | null;
 }
 
 export class CommentListDto {

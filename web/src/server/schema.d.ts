@@ -1524,6 +1524,8 @@ export interface components {
             id: string;
             resolvedAt: string | null;
             resolvedBy: components["schemas"]["PersonDto"] | null;
+            /** @description The AI app that wrote it for its author (lot 31). */
+            via: string | null;
         };
         CommentListDto: {
             /** @description Oldest first. */

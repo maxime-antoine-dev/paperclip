@@ -36,6 +36,11 @@ Built per request for the person and the app the token names
 | `set_layout` | `ChangeBoardCommand` (an `updateWriting` of the layout) | Changes a part of the styles or page, checked by core's `cleanLayoutPatch` (lot 26). Editors only. |
 | `read_dataset` | `ReadDatasetQuery` | A table's columns, types, ranges and first rows (lot 25). |
 | `make_chart` | `MakeChartCommand` | A chart on a capsule from a table, checked against it (lot 25). Editors only. |
+| `list_requests` | `ListRequestsQuery` | The requests waiting for an AI on capsules, in every project the person can edit (lot 31). |
+| `finish_request` | `FinishRequestCommand` | Marks a request done, with the app's answer as a comment on the capsule (lot 31). Editors only. |
+| `read_comments` | comments' `ListCommentsQuery` | A project's comments, open ones unless `resolved`, all or one capsule's (lot 31). Members only. |
+| `add_comment` | comments' `AddCommentCommand` | A comment as the person, `via` the app (lot 31). Editors only. |
+| `resolve_comment` | comments' `ResolveCommentCommand` | Resolves a comment, or opens it again (lot 31). Editors only. |
 
 **Files from the conversation** (lot 25): `add_image` and `add_dataset` list their `file`
 argument in the tool's `_meta["openai/fileParams"]`, so ChatGPT passes a file the person
@@ -74,6 +79,13 @@ fetches the link with common's `PublicFetch`
   counted. Applied as the person (`undo_<run>:<n>`); if that fails, the runs are released.
 - `ForgetAppRunsCommand` (lot 30): `npm run purge` deletes runs older than
   `PURGE_AFTER_DAYS`, which then can no longer be undone.
+- `ListRequestsQuery` (lot 31): the capsules marked waiting for an AI (`aiRequest`) in the
+  live projects the person owns or edits, most recently changed first, each board in its
+  order, with what was asked (`ask`); 100 at most, the rest counted.
+- `FinishRequestCommand` (lot 31): the capsule must be waiting (`INVALID_REQUEST`
+  otherwise). The answer goes in first, as a comment `via` the app, so a comment refused
+  leaves the request waiting; then `ChangeBoardCommand` marks it `done` (a run the person
+  can undo, lot 30).
 - `ListAppsQuery`: the apps a person connected, and the address to give a new one.
 - `DisconnectAppCommand`: removes the app's consent and its tokens, in one transaction.
 
@@ -141,6 +153,7 @@ whether MCP is on or off. This module reads and deletes rows of `oauthConsent`,
   tests run the OAuth flow and the MCP client SDK end to end.
 - Left for later: read-only connections (scopes), browser-based MCP clients (CORS).
 - Lot 30 added the links, the warnings, the app on the board and the undo of its calls.
+- Lot 31 added requests (`list_requests`, `finish_request`) and comments for apps.
 - Lot 27: the connector's instructions and `change_board`'s guide say how a text writes a
   note (`^[…]`) and headings (`##`, `###`); `read_board`'s outline counts a capsule's notes.
 - Lot 25 added renaming, pictures, tables and charts. Other documents from the conversation

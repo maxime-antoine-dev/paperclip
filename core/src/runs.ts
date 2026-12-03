@@ -12,9 +12,9 @@ import { writingOf, type Writing } from './writing.ts';
 /** Every field a change can set (as undo.ts lists them), and what "none" is for those that may be absent. */
 const FIELDS: (keyof CapsuleFields)[] = [
   'title', 'type', 'status', 'detail', 'source', 'link', 'ref', 'image', 'next', 'check', 'optional', 'aiRequest',
-  'sourceId', 'locator', 'chart', 'text', 'tags', 'date',
+  'sourceId', 'locator', 'chart', 'text', 'tags', 'date', 'ask',
 ];
-const NONE: Partial<Record<keyof CapsuleFields, unknown>> = { chart: null, aiRequest: null, optional: false, tags: [], sourceId: '', locator: '', text: '', date: '' };
+const NONE: Partial<Record<keyof CapsuleFields, unknown>> = { chart: null, aiRequest: null, optional: false, tags: [], sourceId: '', locator: '', text: '', date: '', ask: '' };
 /** Fields a later lot adds are compared and put back too: they are read from the capsule as they are. */
 const fieldsOf = (c: object): Record<string, unknown> => {
   const out: Record<string, unknown> = {};

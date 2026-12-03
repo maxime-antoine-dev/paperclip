@@ -23,6 +23,7 @@ import { GraphMaker } from '../charts/GraphMaker.tsx';
 import { isDataSource, type Via } from '../charts/dataset.ts';
 import { CapsuleComments } from './Comments.tsx';
 import { useCapsuleMarks } from './marks.ts';
+import { AiRequest } from './AiRequest.tsx';
 
 export type PanelState = null | { mode: 'view' | 'edit'; id: string } | { mode: 'add'; topic: string };
 
@@ -176,15 +177,7 @@ function View({ c, board, projectId, share, canEdit, dispatch, setState, sources
         <dd>{added}{c.optional ? ` · ${t('optional')}` : ''}</dd>
       </dl>
 
-      {c.aiRequest === 'waiting' && anyAi && (
-        <div className="callout callout--ai">
-          <Mark kind="ai" bare />
-          <div>
-            <p>{t('Waiting for AI help. Nothing answers these requests yet: ask your AI about it in the chat.')}</p>
-            {canEdit && <Button size="sm" onClick={() => change({ op: 'updateCapsule', id: c.id, patch: { aiRequest: null } })}>{t('Withdraw the request')}</Button>}
-          </div>
-        </div>
-      )}
+      {anyAi && <AiRequest c={c} canEdit={canEdit} change={change} />}
       {c.check && (
         <div className="callout callout--check">
           <Mark kind="check" bare />

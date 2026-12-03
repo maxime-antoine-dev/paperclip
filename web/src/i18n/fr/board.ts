@@ -38,7 +38,6 @@ export const board: Readonly<Record<string, string>> = {
   'New capsule': 'Nouvelle capsule',
   'Close': 'Fermer',
   'Unsorted': 'À trier',
-  'Waiting for AI help. Nothing answers these requests yet: ask your AI about it in the chat.': 'En attente d’aide de l’IA. Rien ne traite encore ces demandes\u00a0: interrogez votre IA dans la discussion.',
   'Withdraw the request': 'Retirer la demande',
   'To check:': 'À vérifier :',
   'Status': 'Statut',
@@ -214,4 +213,18 @@ export const board: Readonly<Record<string, string>> = {
   'Puts back what {name} changed here, except what was changed again since.': 'Remet ce que {name} a changé ici, sauf ce qui a été modifié depuis.',
   'Undoing': 'Annulation',
   'Undo these changes': 'Annuler ces changements',
+
+  // board/AiRequest.tsx, board/Comments.tsx (lot 31)
+  'What should an AI do with it?': 'Que doit en faire une IA ?',
+  'Find a source for this, write it up, check the figures…': 'Trouver une source, le rédiger, vérifier les chiffres…',
+  'Your AI app finds it when you ask it to do your paperclip requests, and answers in the comments.': 'Votre application d’IA la trouve quand vous lui demandez de traiter vos demandes paperclip, et répond dans les commentaires.',
+  'Save the request': 'Enregistrer la demande',
+  'Done by an AI': 'Fait par une IA',
+  'Waiting for an AI': 'En attente d’une IA',
+  'Its answer is in the comments below.': 'Sa réponse est dans les commentaires ci-dessous.',
+  'Ask your AI app to do your paperclip requests.': 'Demandez à votre application d’IA de traiter vos demandes paperclip.',
+  'Ask again': 'Redemander',
+  'Change the request': 'Modifier la demande',
+  'Ask an AI…': 'Demander à une IA…',
+  'via {app}': 'via {app}',
 };

@@ -112,6 +112,10 @@ The mutation calls `run` later, so read what you need from the event (`e.target.
   **Reject**, `done` or `error` ends it. Stopping aborts the request, which stops the AI.
   The board's own sync brings applied changes in. The chat hides while a capsule or the
   trash is open, and comes back after.
+- **A request for an AI** (lot 31, `board/AiRequest.tsx`): in the capsule panel, when some
+  AI can take it, **Ask an AI…** writes what to do (`ask`, with `aiRequest: 'waiting'`);
+  then it shows waiting or done, to change, withdraw or clear. An AI app's comment says
+  "via" the app (`Comments.tsx`).
 - **Undoing an app's changes** (lot 30): the Activity dialog offers editors **Undo these
   changes** on an AI app's line that has `undo`; `undoAppRuns` posts them and says how many
   changes were kept because they were changed again since.

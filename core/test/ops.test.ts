@@ -193,6 +193,33 @@ describe('written text on a capsule (lot 4)', () => {
   });
 });
 
+describe('a request for the AI on a capsule (lot 31)', () => {
+  it('keeps what was asked with the request, says it once in the history, and removes it when cleared', () => {
+    let b = run(emptyBoard(), add('c-a', 'A'));
+    b = run(b, { op: 'updateCapsule', id: 'c-a', patch: { aiRequest: 'waiting', ask: '  Find a source for this.  ' } });
+    expect(b.capsules[0]).toMatchObject({ aiRequest: 'waiting', ask: 'Find a source for this.' });
+    expect(b.capsules[0].history.at(-1)?.note).toBe('Asked AI to enhance');
+    b = run(b, { op: 'updateCapsule', id: 'c-a', patch: { ask: 'Find two sources.' } });
+    expect(b.capsules[0].history.at(-1)?.note).toBe('Edited request to the AI');
+    b = run(b, { op: 'updateCapsule', id: 'c-a', patch: { aiRequest: 'done' } });
+    expect(b.capsules[0].history.at(-1)?.note).toBe('Enhanced by AI');
+    b = run(b, { op: 'updateCapsule', id: 'c-a', patch: { aiRequest: null, ask: '' } });
+    expect(b.capsules[0]).not.toHaveProperty('ask');
+    expect(b.capsules[0].aiRequest).toBeNull();
+    // A new capsule may come asked already; too long a request is refused.
+    b = run(b, { op: 'addCapsule', capsule: { id: 'c-b', title: 'B', aiRequest: 'waiting', ask: 'Write it up.' } });
+    expect(b.capsules.find((c) => c.id === 'c-b')).toMatchObject({ aiRequest: 'waiting', ask: 'Write it up.' });
+    expect(() => run(b, { op: 'updateCapsule', id: 'c-b', patch: { ask: 'x'.repeat(1001) } })).toThrow(/request to the AI is too long/);
+  });
+
+  it('replays to the same board, and is undone like any field', () => {
+    const log: Op[] = [add('c-a', 'A'), { op: 'updateCapsule', id: 'c-a', patch: { aiRequest: 'waiting', ask: 'Check the date.' } }];
+    const replay = () => log.reduce((acc, op, i) => applyOp(acc, op, { at: new Date(Date.UTC(2026, 11, 3, 8, i)).toISOString(), by: me }), emptyBoard());
+    expect(JSON.stringify(replay())).toBe(JSON.stringify(replay()));
+    expect(replay().capsules[0].ask).toBe('Check the date.');
+  });
+});
+
 describe('writing settings (lot 4)', () => {
   it('start from the defaults, change by updateWriting, and refuse what cannot be stored', () => {
     const b0 = emptyBoard();

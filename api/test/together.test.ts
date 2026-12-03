@@ -249,7 +249,7 @@ describe('working together', () => {
       expect(added.status).toBe(201);
       expect(added.json.comments).toEqual([{
         id: expect.any(String), capsuleId: 'c-1', author: { id: ids.bob, name: 'Bob' }, body: 'Source for *a third*?',
-        createdAt: expect.any(String), editedAt: null, resolvedAt: null, resolvedBy: null,
+        createdAt: expect.any(String), editedAt: null, resolvedAt: null, resolvedBy: null, via: null,
       }]);
       expect(heard).toContain('comments');
       stop();

@@ -65,7 +65,9 @@ version or run your own.
   answer links back to the project or capsule in paperclip, and says what a change leaves
   to put right (a capsule marked written with no text, a quote with no source...). The
   board shows the app while it works, and the project's activity undoes what it changed,
-  keeping what you changed since. Settings lists the connected apps and disconnects them.
+  keeping what you changed since. Leave it requests on capsules (**Ask an AI…**: "find a
+  source for this", "write it up"), then ask it to do your paperclip requests: it answers
+  each in the capsule's comments. It reads and writes comments too, marked as the app's. Settings lists the connected apps and disconnects them.
   Needs the server on HTTPS.
 - **AI inside paperclip, on your own key** (optional): connect Claude, ChatGPT (an OpenAI
   key), OpenRouter, or the server's Ollama in Settings. **Ask your AI** on a board opens a

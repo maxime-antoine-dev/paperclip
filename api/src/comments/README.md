@@ -20,7 +20,8 @@ groups it by capsule.
 ## Commands
 
 - `AddCommentCommand`: `{ capsuleId, body }`. The capsule must be on the board or in its
-  trash (`NOT_FOUND` otherwise).
+  trash (`NOT_FOUND` otherwise). Lot 31: an AI app's comment (mcp's `add_comment`,
+  `finish_request`) carries `via`, the app's name; the person is still its author.
 - `EditCommentCommand`: `{ body }`, by its author only (`NOT_AUTHOR`). Sets `edited_at`.
 - `ResolveCommentCommand`: `{ resolved }`. Any editor resolves a comment, or opens it again.
 - `DeleteCommentCommand`: by its author, or by the project's owner (`NOT_AUTHOR` otherwise).
@@ -36,7 +37,7 @@ Each publishes `CommentsChangedEvent`; [live-events](../live-events/README.md) s
 
 | Entity | Table | Notes |
 |---|---|---|
-| `CommentEntity` | `comment` | `capsule_id` is a board id, not a foreign key (capsules live in `project.state`). Cascades from `project` and from the author; `resolved_by` becomes null when that account goes. Indexed on `(project_id, created_at)`. |
+| `CommentEntity` | `comment` | `capsule_id` is a board id, not a foreign key (capsules live in `project.state`). Cascades from `project` and from the author; `resolved_by` becomes null when that account goes. Indexed on `(project_id, created_at)`. `via` (lot 31): the AI app that wrote it for its author, null otherwise. |
 
 ## Rules
 

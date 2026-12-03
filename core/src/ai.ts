@@ -104,6 +104,8 @@ function outline(board: Board, cites: ReadonlyMap<string, string>, detail: numbe
     for (const c of caps) {
       const marks = [KIND_LABEL[c.type] ?? c.type, STATUS_LABEL[c.status] ?? c.status];
       if (c.check) marks.push(`to check: ${cut(oneLine(c.check), 80)}`);
+      // Lot 31: what the person asks an AI to do with it, until an app finishes it.
+      if (c.aiRequest === 'waiting') marks.push(c.ask ? `request for the AI: ${cut(oneLine(c.ask), 200)}` : 'request for the AI: enhance it');
       if (c.optional) marks.push('optional');
       if (c.chart) marks.push(`${c.chart.kind} chart${c.chart.y.length ? ` of ${c.chart.y.join(', ')}` : ''}`);
       // Lot 25: a picture on the capsule, or one an imported board names but nobody uploaded.

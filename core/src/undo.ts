@@ -11,9 +11,9 @@ import { writingOf } from './writing.ts';
 /** Every field a change can set, and what "none" is for the ones that may be absent. */
 const FIELDS: (keyof CapsuleFields)[] = [
   'title', 'type', 'status', 'detail', 'source', 'link', 'ref', 'image', 'next', 'check', 'optional', 'aiRequest',
-  'sourceId', 'locator', 'chart', 'text', 'tags', 'date',
+  'sourceId', 'locator', 'chart', 'text', 'tags', 'date', 'ask',
 ];
-const NONE: Partial<Record<keyof CapsuleFields, unknown>> = { chart: null, aiRequest: null, optional: false, tags: [], sourceId: '', locator: '', text: '', date: '' };
+const NONE: Partial<Record<keyof CapsuleFields, unknown>> = { chart: null, aiRequest: null, optional: false, tags: [], sourceId: '', locator: '', text: '', date: '', ask: '' };
 const blank = (v: unknown) => (v == null || (Array.isArray(v) && v.length === 0) ? '' : v);
 
 /** The capsule after `id` in its topic, which a move or a restore puts it back before. */

@@ -48,6 +48,7 @@ describe('inverseOf (lot 6)', () => {
   const cases: [string, Op][] = [
     ['an edit, with fields that were absent', { op: 'updateCapsule', id: 'c-b', patch: { title: 'B2', tags: ['new'], date: '2020', detail: 'd' } }],
     ['an edit that removes a field', { op: 'updateCapsule', id: 'c-a', patch: { tags: [] } }],
+    ['a request for the AI, in words (lot 31)', { op: 'updateCapsule', id: 'c-b', patch: { aiRequest: 'waiting', ask: 'Find a source.' } }],
     ['text that marks it written', { op: 'updateCapsule', id: 'c-c', patch: { text: 'Words.' } }],
     ['a chart, where there was none', { op: 'updateCapsule', id: 'c-b', patch: { chart: { kind: 'bar', x: 'c', y: ['v'] } as unknown as Chart } }],
     ['an AI request, where there was none', { op: 'updateCapsule', id: 'c-b', patch: { aiRequest: 'waiting' } }],

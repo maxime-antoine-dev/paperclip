@@ -15,7 +15,7 @@ export const COMMENT_MAX = 4000;
 
 type Row = {
   id: string; capsule_id: string; author_id: string; author_name: string | null; body: string; created_at: string;
-  edited_at: string | null; resolved_at: string | null; resolved_by: string | null; resolver_name: string | null;
+  edited_at: string | null; resolved_at: string | null; resolved_by: string | null; resolver_name: string | null; via: string | null;
 };
 
 /** Comments on capsules (lot 5). Every change answers the project's whole list. */
@@ -40,7 +40,7 @@ export class CommentsService {
   async list(projectId: string): Promise<CommentList> {
     const rows = await this.dataSource.query<Row[]>(
       `select c.id, c.capsule_id, c.author_id, a.name as author_name, c.body, c.created_at, c.edited_at, c.resolved_at,
-              c.resolved_by, r.name as resolver_name
+              c.resolved_by, r.name as resolver_name, c.via
        from comment c left join "user" a on a.id = c.author_id left join "user" r on r.id = c.resolved_by
        where c.project_id = ? order by c.created_at, c.id`,
       [projectId],
@@ -86,4 +86,5 @@ const view = (r: Row): CommentView => ({
   editedAt: r.edited_at,
   resolvedAt: r.resolved_at,
   resolvedBy: r.resolved_by ? { id: r.resolved_by, name: r.resolver_name ?? 'Someone' } : null,
+  via: r.via,
 });

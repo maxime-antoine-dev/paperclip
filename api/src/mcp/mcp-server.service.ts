@@ -7,6 +7,10 @@ import { PRESETS } from '@paperclip/core/writing';
 import { SOURCE_KINDS, type Source } from '@paperclip/core/sources';
 import { CHART_FORMAT, OPS_GUIDE } from '../ai/prompts';
 import { ApiError } from '../common/api-error';
+import { AddCommentCommand } from '../comments/commands/add-comment/add-comment.command';
+import { ResolveCommentCommand } from '../comments/commands/resolve-comment/resolve-comment.command';
+import type { CommentList } from '../comments/comments.types';
+import { ListCommentsQuery } from '../comments/queries/list-comments/list-comments.query';
 import { CONFIG, type Config } from '../config/config';
 import { CreateProjectCommand } from '../projects/commands/create-project/create-project.command';
 import type { ProjectCreatedDto, ProjectListDto } from '../projects/dto/project.dto';
@@ -18,12 +22,14 @@ import type { AddedDataset } from './commands/add-dataset/add-dataset.handler';
 import { AddImageCommand } from './commands/add-image/add-image.command';
 import { ChangeBoardCommand } from './commands/change-board/change-board.command';
 import type { ChangeBoardResult } from './commands/change-board/change-board.handler';
+import { FinishRequestCommand } from './commands/finish-request/finish-request.command';
 import { MakeChartCommand } from './commands/make-chart/make-chart.command';
 import { AppAtWorkEvent } from './events/app-at-work.event';
 import type { FileRef } from './file-ref';
 import { ReadDatasetQuery } from './queries/read-dataset/read-dataset.query';
 import { ReadLayoutQuery } from './queries/read-layout/read-layout.query';
 import type { AppUser } from './queries/get-app-user/get-app-user.handler';
+import { ListRequestsQuery } from './queries/list-requests/list-requests.query';
 import { ReadBoardQuery } from './queries/read-board/read-board.query';
 import { SearchLibraryQuery } from './queries/search-library/search-library.query';
 
@@ -33,7 +39,8 @@ const INSTRUCTIONS = `paperclip is a research board for writing: each project is
 Start with list_projects, then read_board. Before changing a board, tell the person what you will change. To cite a source, find it with search_library first, or add it with add_source.
 A capsule's written text (its "text") is Markdown: "## " and "### " make headings inside a section, and ^[the note's text] makes a numbered note at the foot of the page.
 The piece's look (fonts, sizes, colours of each type of text, the page, its numbers, header, footer and table of contents) is read with read_layout and changed with set_layout.
-A picture for a capsule goes in with add_image, a table (CSV, TSV or JSON) into the library with add_dataset: both take a file the person gave you in the conversation, or an https link. make_chart draws a chart on a capsule from a table of the library; read_dataset shows a table's columns first.`;
+A picture for a capsule goes in with add_image, a table (CSV, TSV or JSON) into the library with add_dataset: both take a file the person gave you in the conversation, or an https link. make_chart draws a chart on a capsule from a table of the library; read_dataset shows a table's columns first.
+The person leaves requests for you on capsules ("find a source", "write it up"): list_requests gives those waiting. Do each one, then finish_request with what you did. When the person asks for a review, prefer add_comment on the capsules concerned to rewriting them; read_comments shows what people said, and resolve_comment closes one you dealt with.`;
 
 const text = (t: string): CallToolResult => ({ content: [{ type: 'text', text: t }] });
 const failure = (t: string): CallToolResult => ({ content: [{ type: 'text', text: t }], isError: true });
@@ -206,6 +213,71 @@ export class McpServerService implements OnApplicationShutdown {
       const r = await this.commands.execute<CreateProjectCommand, ProjectCreatedDto>(new CreateProjectCommand(user, title, template ?? 'blank'));
       return text(`Created “${r.project.title}”, id ${r.project.id}. See it in paperclip: ${linkTo(r.project.id)}`);
     }));
+
+    // Lot 31: requests left for an AI, and comments.
+    server.registerTool('list_requests', {
+      title: 'List requests for the AI',
+      description: 'Lists the requests the person left for an AI on capsules ("waiting for AI"), in every project they can edit: the project, the capsule, its topic and what they asked. Do each, then call finish_request.',
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    }, () => run(async () => text(await this.queries.execute<ListRequestsQuery, string>(new ListRequestsQuery(user)))));
+
+    server.registerTool('finish_request', {
+      title: 'Finish a request',
+      description: 'Marks a request on a capsule done, once you did what it asked (with change_board, add_source, add_image...), and leaves your answer as a comment on the capsule: what you did, or why you could not. Editors and owners only.',
+      inputSchema: z.object({
+        projectId: z.string().describe('The project id, from list_requests.'),
+        capsuleId: z.string().describe('The capsule id, from list_requests.'),
+        reply: z.string().min(1).max(4000).describe('What you did, for the person, in a few sentences (Markdown).'),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    }, ({ projectId, capsuleId, reply }) => run(async () =>
+      changed(await this.commands.execute<FinishRequestCommand, ChangeBoardResult>(new FinishRequestCommand(user, app, projectId, capsuleId, reply)), linkTo(projectId, capsuleId)), projectId));
+
+    server.registerTool('read_comments', {
+      title: 'Read comments',
+      description: 'Reads the comments people left on a project\'s capsules, oldest first: who wrote each (and the app, when an AI app wrote it for them), on which capsule, and whether it is resolved. Open ones only, unless resolved is true.',
+      inputSchema: z.object({
+        projectId: z.string().describe('The project id, from list_projects.'),
+        capsuleId: z.string().optional().describe('Only the comments on this capsule.'),
+        resolved: z.boolean().optional().describe('Also the comments resolved already.'),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    }, ({ projectId, capsuleId, resolved }) => run(async () => {
+      const r = await this.queries.execute<ListCommentsQuery, CommentList>(new ListCommentsQuery(projectId, { user, shareToken: null }));
+      const shown = r.comments.filter((c) => (!capsuleId || c.capsuleId === capsuleId) && (resolved || !c.resolvedAt));
+      if (!shown.length) return text(`No ${resolved ? '' : 'open '}comment${capsuleId ? ' on this capsule' : ''}.`);
+      return text(JSON.stringify(shown.map((c) => ({
+        id: c.id, capsuleId: c.capsuleId, author: c.author.name, via: c.via ?? undefined, body: c.body, createdAt: c.createdAt, resolved: Boolean(c.resolvedAt),
+      })), null, 1));
+    }, projectId));
+
+    server.registerTool('add_comment', {
+      title: 'Comment on a capsule',
+      description: 'Leaves a comment on a capsule, as the person, marked as written by this app: a remark, a question, a review note, without changing the capsule. Editors and owners only.',
+      inputSchema: z.object({
+        projectId: z.string().describe('The project id, from list_projects.'),
+        capsuleId: z.string().describe('The capsule id, from read_board.'),
+        body: z.string().min(1).max(4000).describe('The comment (Markdown, at most 4000 characters).'),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    }, ({ projectId, capsuleId, body }) => run(async () => {
+      await this.commands.execute(new AddCommentCommand(projectId, { user, shareToken: null }, capsuleId, body, app.name));
+      return text(`Commented. See it in paperclip: ${linkTo(projectId, capsuleId)}`);
+    }, projectId));
+
+    server.registerTool('resolve_comment', {
+      title: 'Resolve a comment',
+      description: 'Marks a comment resolved, once what it asked is done (or opens it again with resolved false). Editors and owners only.',
+      inputSchema: z.object({
+        projectId: z.string().describe('The project id, from list_projects.'),
+        commentId: z.string().describe('The comment id, from read_comments.'),
+        resolved: z.boolean().optional().describe('False opens it again. True by default.'),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    }, ({ projectId, commentId, resolved }) => run(async () => {
+      await this.commands.execute(new ResolveCommentCommand(projectId, { user, shareToken: null }, commentId, resolved ?? true));
+      return text(`${resolved === false ? 'Opened again' : 'Resolved'}. See it in paperclip: ${linkTo(projectId)}`);
+    }, projectId));
 
     // Lot 25: renaming, pictures, tables and charts.
     server.registerTool('rename_project', {

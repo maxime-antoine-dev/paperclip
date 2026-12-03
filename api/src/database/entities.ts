@@ -29,6 +29,7 @@ import { Publications1796428800000 } from '../migrations/1796428800000-Publicati
 import { Together1796515200000 } from '../migrations/1796515200000-Together';
 import { PublicServer1796601600000 } from '../migrations/1796601600000-PublicServer';
 import { AppRuns1796688000000 } from '../migrations/1796688000000-AppRuns';
+import { AppComments1796774400000 } from '../migrations/1796774400000-AppComments';
 
 export const ENTITIES = [
   UserEntity, ProjectEntity, ProjectMemberEntity, ShareLinkEntity, ProjectInviteEntity, OpLogEntryEntity,
@@ -38,4 +39,4 @@ export const ENTITIES = [
 ];
 
 export const MIGRATIONS = [Baseline1796169600000, AiChat1796256000000, WritingPrompts1796342400000, Publications1796428800000, Together1796515200000,
-  PublicServer1796601600000, AppRuns1796688000000];
+  PublicServer1796601600000, AppRuns1796688000000, AppComments1796774400000];

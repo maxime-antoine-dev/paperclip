@@ -322,3 +322,9 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
   .timeline__item { grid-template-columns: 1fr; gap: 2px; }
   .form__date { width: 7.5rem; }
 }
+
+/* A request for an AI on a capsule (lot 31). */
+.ai-request__body { flex: 1; min-width: 0; }
+.ai-request__body textarea { width: 100%; }
+.ai-request__body p { margin: 0; overflow-wrap: anywhere; }
+.comment__via { display: inline-flex; align-items: center; gap: 3px; color: var(--color-mark-ai); font-size: var(--text-xs); }

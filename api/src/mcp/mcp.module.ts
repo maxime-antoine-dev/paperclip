@@ -9,6 +9,7 @@ import { AddDatasetHandler } from './commands/add-dataset/add-dataset.handler';
 import { AddImageHandler } from './commands/add-image/add-image.handler';
 import { ChangeBoardHandler } from './commands/change-board/change-board.handler';
 import { DisconnectAppHandler } from './commands/disconnect-app/disconnect-app.handler';
+import { FinishRequestHandler } from './commands/finish-request/finish-request.handler';
 import { ForgetAppRunsHandler } from './commands/forget-app-runs/forget-app-runs.handler';
 import { MakeChartHandler } from './commands/make-chart/make-chart.handler';
 import { UndoAppRunsHandler } from './commands/undo-app-runs/undo-app-runs.handler';
@@ -16,6 +17,7 @@ import { DatasetReader } from './dataset-reader.service';
 import { McpServerService } from './mcp-server.service';
 import { GetAppUserHandler } from './queries/get-app-user/get-app-user.handler';
 import { ListAppsHandler } from './queries/list-apps/list-apps.handler';
+import { ListRequestsHandler } from './queries/list-requests/list-requests.handler';
 import { ReadDatasetHandler } from './queries/read-dataset/read-dataset.handler';
 import { ReadLayoutHandler } from './queries/read-layout/read-layout.handler';
 import { ReadBoardHandler } from './queries/read-board/read-board.handler';
@@ -27,8 +29,8 @@ import { SearchLibraryHandler } from './queries/search-library/search-library.ha
   controllers: [AppsController, AppRunsController],
   providers: [
     McpServerService, PublicFetch, DatasetReader,
-    AddDatasetHandler, AddImageHandler, ChangeBoardHandler, DisconnectAppHandler, ForgetAppRunsHandler, MakeChartHandler, UndoAppRunsHandler,
-    GetAppUserHandler, ListAppsHandler, ReadBoardHandler, ReadDatasetHandler, ReadLayoutHandler, SearchLibraryHandler,
+    AddDatasetHandler, AddImageHandler, ChangeBoardHandler, DisconnectAppHandler, FinishRequestHandler, ForgetAppRunsHandler, MakeChartHandler, UndoAppRunsHandler,
+    GetAppUserHandler, ListAppsHandler, ListRequestsHandler, ReadBoardHandler, ReadDatasetHandler, ReadLayoutHandler, SearchLibraryHandler,
   ],
   exports: [McpServerService],
 })

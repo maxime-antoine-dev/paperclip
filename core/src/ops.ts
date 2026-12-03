@@ -52,6 +52,7 @@ const FIELD_LABEL: Record<string, string> = {
   title: 'title', detail: 'detail', source: 'source', link: 'link', ref: 'reference', next: 'next step',
   check: 'what to check', image: 'image', type: 'kind', optional: 'optional flag',
   sourceId: 'library source', locator: 'locator', chart: 'chart', text: 'text', tags: 'tags', date: 'date',
+  ask: 'request to the AI',
 };
 
 const DATE_RE = /^(\d{4})(?:-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?)?$/;
@@ -113,7 +114,7 @@ export function cleanText(field: TextField, value: unknown): string {
 /** Validates the capsule fields present in `input`; returns only those. */
 export function cleanFields(input: Record<string, unknown>): CapsulePatch {
   const out: CapsulePatch = {};
-  for (const f of ['title', 'detail', 'source', 'link', 'ref', 'image', 'next', 'check', 'locator', 'text'] as const) {
+  for (const f of ['title', 'detail', 'source', 'link', 'ref', 'image', 'next', 'check', 'locator', 'text', 'ask'] as const) {
     if (f in input) out[f] = cleanText(f, input[f]);
   }
   if ('sourceId' in input) {
@@ -256,6 +257,7 @@ export function applyOp(board: Board, op: Op, ctx: { at: string; by: Actor }): B
         ...(f.text ? { text: f.text } : {}),
         ...(f.tags?.length ? { tags: f.tags } : {}),
         ...(f.date ? { date: f.date } : {}),
+        ...(f.ask ? { ask: f.ask } : {}),
         origin: by, createdAt: at, updatedAt: at, history: [],
       };
       b.capsules.push(c);
@@ -276,7 +278,9 @@ export function applyOp(board: Board, op: Op, ctx: { at: string; by: Actor }): B
       if (changed.includes('aiRequest')) {
         notes.push(patch.aiRequest === 'waiting' ? 'Asked AI to enhance' : patch.aiRequest === 'done' ? 'Enhanced by AI' : 'AI request withdrawn');
       }
-      const edited = changed.filter((k) => k !== 'status' && k !== 'aiRequest').map((k) => FIELD_LABEL[k] ?? k);
+      // Lot 31: the request's words go with the request, said once.
+      const asking = changed.includes('aiRequest');
+      const edited = changed.filter((k) => k !== 'status' && k !== 'aiRequest' && !(asking && k === 'ask')).map((k) => FIELD_LABEL[k] ?? k);
       if (edited.length) notes.push(`Edited ${edited.join(', ')}`);
       Object.assign(c, patch);
       // A removed chart or text leaves no trace, as on capsules that never had one.
@@ -284,6 +288,7 @@ export function applyOp(board: Board, op: Op, ctx: { at: string; by: Actor }): B
       if (!c.text) delete c.text;
       if (!c.tags?.length) delete c.tags;
       if (!c.date) delete c.date;
+      if (!c.ask) delete c.ask;
       const note = notes.join(' · ');
       const last = c.history?.at(-1);
       // Typing makes a change at every pause: the same person's text edits merge into one line.

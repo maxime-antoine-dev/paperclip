@@ -8,6 +8,8 @@ export type CommentView = {
   editedAt: string | null;
   resolvedAt: string | null;
   resolvedBy: { id: string; name: string } | null;
+  /** Lot 31: the AI app that wrote it for its author; null when they wrote it themselves. */
+  via: string | null;
 };
 
 export type CommentList = { comments: CommentView[] };

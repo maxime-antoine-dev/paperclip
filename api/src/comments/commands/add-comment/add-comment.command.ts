@@ -7,5 +7,7 @@ export class AddCommentCommand {
     readonly viewer: Viewer,
     readonly capsuleId: unknown,
     readonly body: unknown,
+    /** Lot 31: the AI app writing it for the person, by name. */
+    readonly via: string | null = null,
   ) {}
 }

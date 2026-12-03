@@ -838,6 +838,11 @@
             ],
             "nullable": true,
             "type": "object"
+          },
+          "via": {
+            "description": "The AI app that wrote it for its author (lot 31).",
+            "nullable": true,
+            "type": "string"
           }
         },
         "required": [
@@ -848,7 +853,8 @@
           "createdAt",
           "editedAt",
           "resolvedAt",
-          "resolvedBy"
+          "resolvedBy",
+          "via"
         ],
         "type": "object"
       },

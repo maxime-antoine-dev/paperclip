@@ -3,7 +3,7 @@
 // an editor resolves a thread or opens it again. Kept off the board: not an op, not exported.
 
 import { useState, type KeyboardEvent } from 'react';
-import { Check, Pencil, RotateCcw, Trash2 } from 'lucide-react';
+import { Bot, Check, Pencil, RotateCcw, Trash2 } from 'lucide-react';
 import { parseMarkdown } from '@paperclip/core/markdown';
 import { Avatar, Button, IconButton, useToast } from '../components/ui.tsx';
 import { ago } from '../lib/format.ts';
@@ -47,6 +47,8 @@ export function CapsuleComments({ projectId, share, capsuleId, canComment, meId,
       <div className="comment__head">
         <Avatar name={c.author.name} size={22} />
         <strong>{c.author.name}</strong>
+        {/* Lot 31: written for its author by an AI app. */}
+        {c.via && <span className="comment__via"><Bot size={13} aria-hidden="true" /> {t('via {app}', { app: c.via })}</span>}
         <time className="muted" dateTime={c.createdAt} title={new Date(c.createdAt).toLocaleString()}>{ago(c.createdAt)}{c.editedAt ? ` · ${t('edited')}` : ''}</time>
         <span className="grow" />
         {canComment && (

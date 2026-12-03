@@ -94,7 +94,7 @@ describe('MCP connector', () => {
     mcp = await connect(token);
     expect((await mcp.listTools()).tools.map((x) => x.name)).toEqual([
       'list_projects', 'read_board', 'search_library', 'change_board', 'add_source', 'create_project',
-      'rename_project', 'add_image', 'add_dataset', 'read_dataset', 'read_layout', 'set_layout', 'make_chart',
+      'list_requests', 'finish_request', 'read_comments', 'add_comment', 'resolve_comment', 'rename_project', 'add_image', 'add_dataset', 'read_dataset', 'read_layout', 'set_layout', 'make_chart',
     ]);
     const created = text(await mcp.callTool({ name: 'create_project', arguments: { title: 'Attention', template: 'article' } }));
     const pid = /id (\S+)\./.exec(created)![1];
@@ -257,6 +257,40 @@ describe('MCP connector', () => {
     expect(await refused('read_dataset', { sourceId: bobs })).toMatch(/not in your library/);
     const book = /id (\S+)\./.exec(await ok('add_source', { title: 'Birth of the Chess Queen', authors: ['Yalom, Marilyn'], year: 2004 }))![1];
     expect(await refused('read_dataset', { sourceId: book })).toMatch(/holds no table/);
+  });
+
+  it('answers the requests left on capsules, and reads and writes comments credited to the app (lot 31)', async () => {
+    const pid = (await t.call('POST', '/api/projects', { cookie: ann, body: { title: 'Requests', template: 'article' } })).json.project.id;
+    const start = (await t.call('GET', `/api/projects/${pid}`, { cookie: ann })).json.version;
+    await t.call('POST', `/api/projects/${pid}/ops`, { cookie: ann, body: { since: start, ops: [
+      { id: 'r-1', op: { op: 'addCapsule', capsule: { id: 'c-ask', title: 'Women in chess clubs', topic: 'context', aiRequest: 'waiting', ask: 'Find a source with the share of women in French clubs.' } } },
+      { id: 'r-2', op: { op: 'addCapsule', capsule: { id: 'c-quiet', title: 'Nothing asked', topic: 'context' } } },
+    ] } });
+    const listed = text(await mcp.callTool({ name: 'list_requests', arguments: {} }));
+    expect(JSON.parse(listed)).toEqual([{ projectId: pid, project: 'Requests', capsuleId: 'c-ask', title: 'Women in chess clubs', kind: 'Idea or question', topic: 'Context', ask: 'Find a source with the share of women in French clubs.' }]);
+    expect(text(await mcp.callTool({ name: 'read_board', arguments: { projectId: pid } }))).toContain('request for the AI: Find a source with the share');
+
+    const finished = await mcp.callTool({ name: 'finish_request', arguments: { projectId: pid, capsuleId: 'c-ask', reply: 'Added the FFE 2023 report as its source.' } });
+    expect(finished.isError).toBeFalsy();
+    expect(text(finished)).toContain(`See it in paperclip: ${APP}/p/${pid}?capsule=c-ask`);
+    const board = (await t.call('GET', `/api/projects/${pid}`, { cookie: ann })).json.board;
+    expect(board.capsules.find((c: any) => c.id === 'c-ask')).toMatchObject({ aiRequest: 'done', ask: 'Find a source with the share of women in French clubs.' });
+    expect(text(await mcp.callTool({ name: 'list_requests', arguments: {} }))).toBe('No request is waiting.');
+    const again = await mcp.callTool({ name: 'finish_request', arguments: { projectId: pid, capsuleId: 'c-quiet', reply: 'Done.' } });
+    expect(again.isError).toBe(true);
+    expect(text(again)).toMatch(/no request waiting/);
+
+    expect((await mcp.callTool({ name: 'add_comment', arguments: { projectId: pid, capsuleId: 'c-quiet', body: 'This needs a date.' } })).isError).toBeFalsy();
+    const comments = (await t.call('GET', `/api/projects/${pid}/comments`, { cookie: ann })).json.comments;
+    expect(comments.map((c: any) => [c.capsuleId, c.author.name, c.via, c.body])).toEqual([
+      ['c-ask', 'Ann', 'Test AI', 'Added the FFE 2023 report as its source.'],
+      ['c-quiet', 'Ann', 'Test AI', 'This needs a date.'],
+    ]);
+    const read = JSON.parse(text(await mcp.callTool({ name: 'read_comments', arguments: { projectId: pid, capsuleId: 'c-quiet' } })));
+    expect(read).toMatchObject([{ capsuleId: 'c-quiet', author: 'Ann', via: 'Test AI', body: 'This needs a date.', resolved: false }]);
+    expect((await mcp.callTool({ name: 'resolve_comment', arguments: { projectId: pid, commentId: read[0].id } })).isError).toBeFalsy();
+    expect(text(await mcp.callTool({ name: 'read_comments', arguments: { projectId: pid, capsuleId: 'c-quiet' } }))).toBe('No open comment on this capsule.');
+    expect(JSON.parse(text(await mcp.callTool({ name: 'read_comments', arguments: { projectId: pid, resolved: true } })))).toHaveLength(2);
   });
 
   it('says where to see a change and what it leaves to put right, shows the app on the board, and the person undoes it (lot 30)', async () => {

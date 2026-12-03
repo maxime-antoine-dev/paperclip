@@ -77,6 +77,8 @@ export class AiBoardService {
         locator: c.locator || null, text: c.text || null,
         // Lot 25: what an app put on the capsule, so it can check its work.
         picture: pictureOf(c.image), chart: c.chart ?? null,
+        // Lot 31: what the person asks an AI to do with it, and whether an AI did.
+        aiRequest: c.aiRequest ?? null, ask: c.ask || null,
       };
     });
     return JSON.stringify(out, null, 1);

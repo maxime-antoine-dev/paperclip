@@ -34,7 +34,10 @@ export type Actor = { kind: 'user' | 'ai'; id: string; name: string };
 
 export type HistoryEntry = { at: string; by: Actor; note: string };
 
-/** Set when someone asked an AI assistant to enhance the capsule (processed from lot 3 on). */
+/**
+ * Set when someone asked an AI to work on the capsule: `waiting`, then `done` once an AI
+ * app finished it (lot 31, `finish_request`). What was asked is `ask`.
+ */
 export type AiRequest = null | 'waiting' | 'done';
 
 export type CapsuleFields = {
@@ -80,6 +83,11 @@ export type CapsuleFields = {
    * `2019-05`, `2019-05-14`). Absent when there is none.
    */
   date?: string;
+  /**
+   * What the person asks an AI to do with the capsule (lot 31), with `aiRequest`. Absent
+   * when nothing was asked in words, which includes every capsule saved before lot 31.
+   */
+  ask?: string;
 };
 
 export type Capsule = CapsuleFields & {
@@ -113,7 +121,7 @@ export const INBOX = 'inbox';
 export const LIMITS = {
   text: {
     title: 160, detail: 20000, source: 1000, link: 1000, ref: 400, next: 2000, check: 2000, image: 400, blurb: 2000,
-    locator: 200, text: 20000,
+    locator: 200, text: 20000, ask: 1000,
   },
   /** Tags per capsule, and characters per tag (lot 6). */
   tags: 20,
