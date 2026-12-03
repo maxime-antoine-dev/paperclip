@@ -75,6 +75,9 @@ function inline(nodes: readonly Inline[]): string {
       case 'em': return `<em>${inline(n.c)}</em>`;
       case 'strong': return `<strong>${inline(n.c)}</strong>`;
       case 'link': return `<a href="${e(n.href)}" rel="nofollow ugc noopener">${inline(n.c)}</a>`;
+      // Lot 27: a note of the author's, called where it was written, listed with the others.
+      case 'ref': return `<sup class="note-call"><a href="#note-${n.n}" id="call-${n.n}" aria-label="Note ${n.n}">${n.n}</a></sup>`;
+      case 'note': return '';
     }
   }).join('');
 }
@@ -98,7 +101,8 @@ function blocks(list: readonly MdBlock[], after: string, st: Styler): string {
     const tail = i === list.length - 1 ? after : '';
     switch (b.t) {
       case 'p': return `<p${st('body')}>${inline(b.c)}${tail}</p>`;
-      case 'h': return `<h3${st('h3')}>${inline(b.c)}${tail}</h3>`;
+      // A heading 3 (lot 27) is an <h4>; pieces published before lot 27 have no level and keep their <h3>.
+      case 'h': return b.level === 3 ? `<h4${st('h3')}>${inline(b.c)}${tail}</h4>` : `<h3${st(b.level === 2 ? 'h2' : 'h3')}>${inline(b.c)}${tail}</h3>`;
       case 'quote': return `<blockquote${st('quote')}><p>${inline(b.c)}${tail}</p></blockquote>`;
       case 'list': {
         const tag = b.ordered ? 'ol' : 'ul';

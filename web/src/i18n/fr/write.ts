@@ -252,4 +252,6 @@ export const write: Readonly<Record<string, string>> = {
   'Top right': 'En haut à droite',
   'Top left': 'En haut à gauche',
   'US Letter': 'Lettre US',
+  // Lot 27: notes of one's own.
+  'A note at the foot of the page, written ^[like this]': 'Une note en bas de page, écrite ^[comme ceci]',
 };

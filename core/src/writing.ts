@@ -3,7 +3,7 @@
 // its capsules as blocks, in board order. The editor, the exports and the AI all read the
 // piece from here, so they agree on what is in it, in what order, and how it is cited.
 
-import { countWords, escapeMarkdown, parseMarkdown, plainText, type MdBlock } from './markdown.ts';
+import { countWords, escapeMarkdown, inlineMarkdown, parseMarkdown, plainText, type Inline, type MdBlock } from './markdown.ts';
 import { cleanLayoutPatch, LayoutError, type LayoutPatch } from './layout.ts';
 import { INBOX, byOrder, type Board, type Capsule, type Topic } from './model.ts';
 import { authorLine, cleanDoi, sourceHref, sourceTitle, type SourceFields } from './sources.ts';
@@ -340,7 +340,10 @@ export type Piece = {
   writing: Writing;
   mode: ExportMode;
   sections: PieceSection[];
-  /** Notes at the foot of the page (notes style), in order, Markdown. */
+  /**
+   * Notes at the foot of the page, in the order of the piece, Markdown: the author's own
+   * (^[…], lot 27, whatever the citation style) and, in the notes style, the citations.
+   */
   notes: string[];
   /** The list of references (other styles, when the preset has one), Markdown. */
   references: string[];
@@ -406,6 +409,19 @@ export function pieceWords(text: string | undefined): number {
  * order. `all` keeps capsules with nothing to show (the editor shows them as gaps); an
  * export leaves them out. `sources` holds the library sources the board cites.
  */
+/**
+ * A block's own notes numbered among the piece's (lot 27): each ^[note] becomes its number
+ * (a `ref`), and its text joins `notes`. The block's citation, numbered after, follows them.
+ */
+function numberNotes(blocks: MdBlock[], notes: string[]): MdBlock[] {
+  const swap = (nodes: Inline[]): Inline[] => nodes.map((n): Inline => {
+    if (n.t === 'note') { notes.push(inlineMarkdown(n.c)); return { t: 'ref', n: notes.length }; }
+    if (n.t === 'em' || n.t === 'strong' || n.t === 'link') return { ...n, c: swap(n.c) };
+    return n;
+  });
+  return blocks.map((b) => (b.t === 'list' ? { ...b, items: b.items.map(swap) } : { ...b, c: swap(b.c) }));
+}
+
 export function assemblePiece(board: Board, sources: ReadonlyMap<string, CiteSource>, opts: { all?: boolean } = {}): Piece {
   const writing = writingOf(board);
   const preset = presetOf(writing.preset);
@@ -427,11 +443,12 @@ export function assemblePiece(board: Board, sources: ReadonlyMap<string, CiteSou
     const heading = number ? `${number}. ${topic.title}` : topic.title;
     const blocks: PieceBlock[] = [];
     for (const capsule of board.capsules.filter((c) => c.topic === topic.id).sort(byOrder)) {
-      const parsed = capsule.text ? parseMarkdown(capsule.text) : [];
+      const written = capsule.text ? parseMarkdown(capsule.text) : [];
       // A bare file name from an imported board was never uploaded: there is nothing to show.
       const image = /^(file:|https:\/\/)/.test(capsule.image) ? capsule.image : '';
       const figureKind = capsule.chart && capsule.sourceId ? 'chart' : image ? 'image' : null;
-      if (!opts.all && !parsed.length && !figureKind) continue;
+      if (!opts.all && !written.length && !figureKind) continue;
+      const parsed = numberNotes(written, notes);
       const source = capsule.sourceId ? sources.get(capsule.sourceId) ?? null : null;
       const free = !source && capsule.source ? capsule.source : '';
       const locator = capsule.locator ?? '';

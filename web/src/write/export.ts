@@ -6,7 +6,7 @@
 import { drawChart } from '@paperclip/core/chart-option';
 import { sourceCaption, sourceLabel } from '@paperclip/core/charts';
 import { tableToCsv } from '@paperclip/core/data';
-import { escapeMarkdown, parseInline, type Inline, type MdBlock } from '@paperclip/core/markdown';
+import { blocksMarkdown, escapeMarkdown, parseInline, type Inline, type MdBlock } from '@paperclip/core/markdown';
 import { fontFile, fontOf, type FontId } from '@paperclip/core/fonts';
 import { layoutFonts, layoutOf, pageLine, PAGE_SIZES, PAPER_INK, type TextKind } from '@paperclip/core/layout';
 import type { Board } from '@paperclip/core/model';
@@ -180,8 +180,9 @@ export function toMarkdown(piece: Piece, title: string, figures: ReadonlyMap<str
         else if (f.kind === 'number') out.push([f.title ? `**${mdHeading(f.title)}**` : '', `**${f.value}** ${escapeMarkdown(f.label)}`, f.caption].filter(Boolean).join('\n\n'));
         else out.push(`*[${escapeMarkdown(f.alt)}: ${escapeMarkdown(f.reason)}]*`);
       }
-      const text = b.capsule.text?.trim();
-      if (!text || !b.blocks.length) continue;
+      if (!b.blocks.length) continue;
+      // Written back from the assembled text: notes as [^n], numbered with the citations' (lot 27).
+      const text = blocksMarkdown(b.blocks, 1);
       const cite = !b.cite ? '' : 'note' in b.cite ? `[^${b.cite.note}]` : ` ${b.cite.mark}`;
       // The marker is a paragraph of its own, so a quote written as "> …" stays a quote.
       if (piece.mode.script && b.readOut) out.push(`**[${pieceTerms(piece.writing.language).readOut}]**`);
@@ -261,6 +262,9 @@ async function toDocx(piece: Piece, title: string, figures: ReadonlyMap<string, 
       case 'em': return runs(n.c, { ...f, italics: true });
       case 'strong': return runs(n.c, { ...f, bold: true });
       case 'link': return [new d.ExternalHyperlink({ link: n.href, children: runs(n.c, { ...f, style: 'Hyperlink' }) as InstanceType<Docx['TextRun']>[] })];
+      // Lot 27: a note of the author's, numbered with the others, as a real Word footnote.
+      case 'ref': return [new d.FootnoteReferenceRun(n.n)];
+      case 'note': return [];
     }
   });
   const line = (md: string, f: Style = {}) => runs(parseInline(md), f);
@@ -271,7 +275,7 @@ async function toDocx(piece: Piece, title: string, figures: ReadonlyMap<string, 
     const start = i === 0 ? lead : [];
     switch (b.t) {
       case 'p': return [new d.Paragraph({ children: [...start, ...runs(b.c), ...end] })];
-      case 'h': return [new d.Paragraph({ heading: d.HeadingLevel.HEADING_3, children: [...start, ...runs(b.c), ...end] })];
+      case 'h': return [new d.Paragraph({ heading: b.level === 2 ? d.HeadingLevel.HEADING_2 : d.HeadingLevel.HEADING_3, children: [...start, ...runs(b.c), ...end] })];
       case 'quote': return [new d.Paragraph({ style: 'Quote', children: [...start, ...runs(b.c), ...end] })];
       case 'list': {
         const instance = ++lists;

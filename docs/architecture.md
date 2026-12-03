@@ -340,6 +340,11 @@ Lot 4 turns the board into the piece it becomes, without a second copy of the te
   and the Word export turns it into Word styles, with the page, its numbers, header, footer
   and contents, and the fonts embedded. Twelve free font families are served from
   `/doc-fonts/`, fetched by a page only when a style uses them.
+- **Notes and headings in the text** (lot 27): `^[…]` is a note at the foot of the page and
+  `##`, `###` headings inside a section, in core's Markdown. `assemblePiece` numbers the
+  author's notes and the citation notes together in reading order, swapping each note for
+  its number (`ref`), so every output (Write mode, Word's real footnotes, Markdown's
+  `[^n]`, the published page) shows the same numbers.
 - **The piece has its own language** (lot 6), apart from the interface's: the published
   page's `lang` and its own words ("Notes", "References", the dates; core's `pieceTerms`,
   English or French), the exports' headings, the numbers and dates of new charts, and the

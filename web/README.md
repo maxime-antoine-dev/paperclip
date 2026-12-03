@@ -330,6 +330,15 @@ panel ([`write/LayoutPanel.tsx`](src/write/LayoutPanel.tsx)) and by AI apps.
   browser ([`write/woff.ts`](src/write/woff.ts)). Word lays its pages out itself: numbers
   that start several pages into the text start on its second page there.
 
+## Notes and headings
+
+Lot 27: a capsule's text takes `^[…]` notes and `##`, `###` headings (core's Markdown). The
+piece numbers the notes with the citations (`assemblePiece`), so `MarkdownBlocks` shows a
+`ref` as its number; a note in a text read alone (a suggestion) shows in brackets. The
+block editor's **Note** button wraps the selection in `^[…]` (or leaves an empty one at the
+cursor), keeping the focus in the text. Word gets real footnotes and heading styles 2 and 3;
+the Markdown export writes the text back from the tree (`blocksMarkdown`), notes as `[^n]`.
+
 ## Generated types
 
 `npm run openapi:export` writes `api/openapi.json` from the API, then
@@ -365,6 +374,8 @@ check", six colours for people).
   `StatusSwatch`, `Mark` (AI, to check, unsure, hidden), `Menu`, `Dialog` and `SidePanel`.
 
 ## Lot notes
+
+- Lot 27 added notes of one's own and headings 2 and 3, above, and the Note button.
 
 - Lot 26 added the document styles above: the **Layout** panel and its button in Write
   mode's toolbar, the styles on Write mode's page, the print view and published pages, and

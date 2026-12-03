@@ -124,7 +124,8 @@ describe('publishing', () => {
   });
 
   it('says when the board changed since, and republishes at the same address', async () => {
-    await ops(bob, [{ op: 'updateCapsule', id: 'c-open', patch: { text: 'Rents rose, then fell.' } }]);
+    // Lot 27: a heading 2 and a note of the author's, numbered before the citation's.
+    await ops(bob, [{ op: 'updateCapsule', id: 'c-open', patch: { text: '## The trend\n\nRents rose, then fell.^[Over *ten* years.]' } }]);
     const status = (await t.call('GET', `/api/projects/${pid}/publication`, { cookie: bob })).json.publication;
     expect(status.stale).toBe(true);
     expect((await page(url)).html).toContain('Rents rose <em>fast</em>');
@@ -132,7 +133,10 @@ describe('publishing', () => {
     const r = await put({ audience: 'public', charts: [] });
     expect(r.json.publication).toMatchObject({ url, audience: 'public', stale: false });
     const { html, res } = await page(url);
-    expect(html).toContain('Rents rose, then fell.');
+    expect(html).toContain('Rents rose, then fell.<sup class="note-call"><a href="#note-1" id="call-1" aria-label="Note 1">1</a></sup>');
+    expect(html).toMatch(/<h3 style="[^"]*font-size:12\.5pt[^"]*">The trend<\/h3>/);
+    expect(html).toMatch(/<li id="note-1"[^>]*>Over <em>ten<\/em> years\./);
+    expect(html).toContain('<a href="#note-2" id="call-2"');
     expect(html).toContain('[Rent by city: it could not be drawn when the piece was published]');
     expect(html).not.toContain('noindex');
     expect(res.headers.get('x-robots-tag')).toBeNull();

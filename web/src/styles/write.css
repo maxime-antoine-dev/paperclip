@@ -219,3 +219,15 @@
 .layout__color input[type="color"] { width: 44px; height: var(--size-control-md); padding: 2px; border: 1px solid var(--color-line-strong); border-radius: var(--radius-sm); background: var(--color-surface); }
 .seg--icons button { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; }
 .field__label { font: 600 var(--text-sm)/var(--text-sm--line-height) var(--font-sans); color: var(--color-ink); margin: 0; }
+
+/* Notes at the foot of the page (lot 27): a note in a text read alone, and the editor's Note button,
+   shown while the text is being written. */
+.block__inline-note { font-size: 0.85em; color: var(--color-ink-muted); }
+.block__editor { position: relative; }
+.block__note-btn {
+  display: inline-flex; align-items: center; gap: 4px; margin-top: var(--space-1); padding: 2px 8px;
+  border: 1px solid var(--color-line); border-radius: var(--radius-sm); background: var(--color-surface);
+  color: var(--color-ink-muted); font: 500 var(--text-xs)/var(--text-xs--line-height) var(--font-sans); cursor: pointer;
+}
+.block__note-btn:hover { color: var(--color-ink); border-color: var(--color-line-strong); }
+.block__editor:not(:focus-within) .block__note-btn { visibility: hidden; }

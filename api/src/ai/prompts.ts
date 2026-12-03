@@ -24,7 +24,7 @@ export const OPS_GUIDE = `Changes are operations, applied in order:
 {"op":"addTopic","topic":{"id":"t-your-id","title":"...","blurb":"..."}}
 {"op":"updateTopic","id":"<topic id>","patch":{"title":"...","blurb":"..."}}
 {"op":"addCapsule","capsule":{"title":"...","type":"<kind>","topic":"<topic id, or inbox>","detail":"...","status":"new","sourceId":"<library source id>","locator":"p. 12","check":"...","before":null}}
-{"op":"updateCapsule","id":"<capsule id>","patch":{"status":"ready"}} (any of: title, type, status, detail, source, link, ref, next, check, optional, sourceId, locator, text: the capsule's written text in the piece, in Markdown)
+{"op":"updateCapsule","id":"<capsule id>","patch":{"status":"ready"}} (any of: title, type, status, detail, source, link, ref, next, check, optional, sourceId, locator, text: the capsule's written text in the piece, in Markdown, with "## " and "### " for headings inside a section and ^[a note] for a numbered note at the foot of the page)
 {"op":"moveCapsule","id":"<capsule id>","topic":"<topic id>","before":null}
 {"op":"deleteCapsule","id":"<capsule id>"} (goes to the trash)
 Kinds: event, quote, picture, study (a finding by others), external (a graph or data by others), analysis (own analysis), figure (own graph or table), text (something to write), idea (an idea or a question).
@@ -113,8 +113,8 @@ ${shape}
 Rules:
 - Answer only for the capsules you are given, by their ids. Leave out a capsule you have nothing for.
 ${answers === 'text'
-    ? `- A block's text is Markdown: paragraphs, *emphasis*, **strong**, [links](https://...), "> " for a quote, "- " for a list. No headings: the sections are the piece's headings.
-- Write only what the material and its source support. Never invent a quote, a figure, a date or a source. paperclip adds each block's citation itself: do not write references, footnotes or a bibliography.
+    ? `- A block's text is Markdown: paragraphs, *emphasis*, **strong**, [links](https://...), "> " for a quote, "- " for a list, "## " and "### " for a heading inside a section (the sections themselves are the piece's top headings), and ^[a note] for a note at the foot of the page. Keep the notes a text already has.
+- Write only what the material and its source support. Never invent a quote, a figure, a date or a source. paperclip adds each block's citation itself: do not write references or a bibliography, and do not put a citation in a note.
 - Write in the language of the material unless the style says otherwise.`
     : '- A note says what to verify and why, briefly. Do not rewrite the text.'}
 - "note" is one optional sentence for the writer about the whole answer.

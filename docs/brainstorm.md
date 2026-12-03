@@ -301,16 +301,15 @@ Left out, with reasons: the print view's page settings (lot 28 replaces it), num
 start several pages into the text in Word (Word paginates itself), non-Latin glyphs in Word
 (Latin subsets embedded), and a style library shared between projects.
 
-### Lot 27: Footnotes and headings in the text (proposed)
+### Lot 27: Footnotes and headings in the text (done)
 
-- **Notes of one's own**: `^[the note]` in a capsule's text, numbered with the citation
-  notes in the order of the piece; a **Note** button in the editor. Real notes in Word, at
-  the foot of their page in the preview and the PDF (lot 28), at the end of a published
-  page, `[^n]` notes in Markdown.
-- **Headings 2 and 3** in a capsule's text (`##`, `###`), which the table of contents lists.
-- **AI apps and the project chat** know the syntax (the connector's instructions and the
-  writing prompts): they add and change notes through the text, and `read_board` counts
-  them.
+`^[…]` notes of the author's own, numbered with the citations in the order of the piece, and
+`##`, `###` headings, in Write mode (a **Note** button), Word, Markdown, the print view and
+published pages; AI apps and the chat know the syntax. What was verified is in
+[STATUS.md](../STATUS.md).
+
+Left out, with reasons: notes at the foot of their page in print (lot 28), and underlined
+words inside a text (underlining is a style of a text type).
 
 ### Lot 28: A paged preview, and the PDF it prints (proposed)
 

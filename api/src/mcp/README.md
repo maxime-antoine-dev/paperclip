@@ -109,5 +109,7 @@ whether MCP is on or off. This module reads and deletes rows of `oauthConsent`,
 - The whole module is lot 3. Not verified against Claude's or ChatGPT's own connectors: the
   tests run the OAuth flow and the MCP client SDK end to end.
 - Left for later: read-only connections (scopes), browser-based MCP clients (CORS).
+- Lot 27: the connector's instructions and `change_board`'s guide say how a text writes a
+  note (`^[…]`) and headings (`##`, `###`); `read_board`'s outline counts a capsule's notes.
 - Lot 25 added renaming, pictures, tables and charts. Other documents from the conversation
   (a PDF into the library) are lot 21's; Claude sends no files to connectors, only links.

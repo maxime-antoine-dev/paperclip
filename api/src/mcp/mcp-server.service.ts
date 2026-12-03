@@ -29,6 +29,7 @@ const VERSION = '1';
 
 const INSTRUCTIONS = `paperclip is a research board for writing: each project is a piece of writing, its topics are the sections, and each capsule is one piece of material (a quote, an event, a study, a figure, an idea, a text to write) with a status. The person also keeps a library of sources that capsules cite.
 Start with list_projects, then read_board. Before changing a board, tell the person what you will change. To cite a source, find it with search_library first, or add it with add_source.
+A capsule's written text (its "text") is Markdown: "## " and "### " make headings inside a section, and ^[the note's text] makes a numbered note at the foot of the page.
 The piece's look (fonts, sizes, colours of each type of text, the page, its numbers, header, footer and table of contents) is read with read_layout and changed with set_layout.
 A picture for a capsule goes in with add_image, a table (CSV, TSV or JSON) into the library with add_dataset: both take a file the person gave you in the conversation, or an https link. make_chart draws a chart on a capsule from a table of the library; read_dataset shows a table's columns first.`;
 

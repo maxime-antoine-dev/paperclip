@@ -19,7 +19,7 @@
 | 15 | TypeORM 1 and an `npm audit` pass | Proposed |
 | 25 | AI apps bring files: a picture or a table from the conversation or a link, a chart made from a table, and projects renamed, through the connector | **Done**, deployed on the owner's server (asked after deploying, built before 14) |
 | 26 | Document styles: a style sheet per project (each text type's font, size, weight, italic, underline, colour, spacing; the page, page numbers, header and footer, table of contents), for Write mode, Word, the print view and published pages, set by AI apps too | **Done**, not yet deployed |
-| 27 | Footnotes and headings in the text: numbered notes of one's own, headings 2 and 3, for every output and for AI apps | Proposed |
+| 27 | Footnotes and headings in the text: numbered notes of one's own, headings 2 and 3, for every output and for AI apps | **Done**, not yet deployed |
 | 28 | A paged preview, and the PDF it prints: real pages, page numbers, notes at the foot of the page, the table of contents with its page numbers | Proposed, after 26 and 27 |
 
 Lots 1 to 13 are done, and paperclip runs on the owner's server (below), with sign-ups
@@ -28,6 +28,44 @@ it, and lots 16 to 24 come after it (all in [docs/brainstorm.md](docs/brainstorm
 [docs/brainstorm.md](docs/brainstorm.md#decided).
 
 The scope of each proposed lot is in [docs/brainstorm.md](docs/brainstorm.md).
+
+## Lot 27: the boundary
+
+In: `^[…]` notes of the author's own in a capsule's text, numbered with the citation notes
+in the order of the piece, whatever the citation style; `##` as a heading 2 and `###` as a
+heading 3; Write mode, Word (real footnotes, heading styles 2 and 3), the Markdown export
+(`[^n]`), the print view and published pages; a **Note** button in the block editor; the
+AI's writing prompt, the connector's instructions and `change_board`'s guide, and the
+outline's note count.
+
+## Follow-ups (out of lot 27)
+
+- **Notes at the foot of their page** in print: lot 28's paged preview; until then the
+  print view lists them at the end, as before.
+- **Underlined words inside a text**: underlining is a style of a whole text type (lot 26);
+  Markdown has no inline underline, and none was asked for words.
+- **Pieces published before lot 27** keep their headings as `<h3>`: their snapshot has no
+  heading levels.
+
+## Lot 27: what was verified
+
+- `npm run check` passes (342 tests). One run in two of the full check had lot 12's flaky
+  AI test fail; it passed on the next.
+- `core/test/notes.test.ts`: `^[…]` read with emphasis and links inside, never a note in a
+  note, empty, unclosed and escaped ones left as text; a note's words not counted; `#`,
+  `##` as heading 2 and `###`, `####` as heading 3; two notes and a citation numbered 1, 2,
+  3 and the next block's note 4; the text written back as `### Later` and `Then[^4].`; the
+  author's notes kept in the author-and-year style; the outline counting 2 notes.
+- `api/test/publishing.test.ts`: a published page calls the author's note 1 and the
+  citation 2, lists "Over *ten* years." with its emphasis, and styles the heading 2.
+- In a headless Chrome on the dev server: the Note button, with "the air of the past"
+  selected, makes `Ice cores keep ^[the air of the past].`, leaves the cursor in the note
+  and the focus in the text; once saved, the note is the piece's first.
+
+## Lot 27: what was not verified
+
+- **Word's footnotes and headings opened in Word**: the export uses the same footnote runs
+  as the citations' since lot 4, not opened here.
 
 ## Lot 26: the boundary
 
