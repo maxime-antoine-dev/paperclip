@@ -20,7 +20,7 @@
 | 25 | AI apps bring files: a picture or a table from the conversation or a link, a chart made from a table, and projects renamed, through the connector | **Done**, deployed on the owner's server (asked after deploying, built before 14) |
 | 26 | Document styles: a style sheet per project (each text type's font, size, weight, italic, underline, colour, spacing; the page, page numbers, header and footer, table of contents), for Write mode, Word, the print view and published pages, set by AI apps too | **Done**, not yet deployed |
 | 27 | Footnotes and headings in the text: numbered notes of one's own, headings 2 and 3, for every output and for AI apps | **Done**, not yet deployed |
-| 28 | A paged preview, and the PDF it prints: real pages, page numbers, notes at the foot of the page, the table of contents with its page numbers | Proposed, after 26 and 27 |
+| 28 | A paged preview, and the PDF it prints: real pages, page numbers, notes at the foot of the page, the table of contents with its page numbers | **Done**, not yet deployed |
 
 Lots 1 to 13 are done, and paperclip runs on the owner's server (below), with sign-ups
 closed until its operator, terms and email are set. Lots 14 and 15 do not block opening
@@ -28,6 +28,50 @@ it, and lots 16 to 24 come after it (all in [docs/brainstorm.md](docs/brainstorm
 [docs/brainstorm.md](docs/brainstorm.md#decided).
 
 The scope of each proposed lot is in [docs/brainstorm.md](docs/brainstorm.md).
+
+## Lot 28: the boundary
+
+In: a **Preview** in Write mode showing the piece as pages of the project's paper, with its
+styles, a title page, the contents and their page numbers, the header, footer and page
+numbers from the chosen page, and notes at the foot of their page; the PDF printed from
+those pages (**Export › PDF**), which replaces lot 4's print view; Paged.js (MIT) loaded
+on demand, its CSS through constructed style sheets so the app's CSP stays as it is.
+
+## Follow-ups (out of lot 28)
+
+- **Exact page breaks around long figures**: a figure is kept whole and goes to the next
+  page with the text after it, which can leave space at the foot of a page.
+- **A PDF made on the server**, without a browser: not needed while the browser prints.
+- **Word**: still paginates itself (decided).
+
+## Lot 28: what was verified
+
+- `npm run check` passes; `web/test/paged.test.ts`: the page's CSS (paper in millimetres,
+  margins, notes floated, the marker counter), numbers from page 3 in roman (–, –, i, ii,
+  iii), none when hidden, the header, footer and number in their places and joined where
+  they share one, nothing on the title page.
+- In a headless Chrome on the dev server, a piece with a title page, contents to heading 2,
+  numbers from page 3 in roman at the bottom right, a header with the title, Letter paper,
+  three notes of its own and citation notes: the preview showed the pages at 816 × 1056 px
+  (Letter), the title page bare, the contents page with only the header, then i, ii, iii;
+  the contents gave "The hook i, Context i, What the dust says ii"; each note at the foot of
+  its page. Chrome's own PDF of the preview (`printToPDF`) had the same pages, Letter, the
+  same contents and numbers, the pictures, and the notes numbered 1 to 12 in the piece's
+  order (a first run numbered every note on a page alike: the marker counter was wrong,
+  fixed). Two more bugs found and fixed there: text in the dark theme's ink on white paper
+  (the theme is light while the preview is open), and pictures freed before they were drawn
+  in development's double mount.
+- **The production build under the production CSP** (nginx's header, served by a local
+  proxy to the dev API): the preview made 7 pages, numbers i to v from page 3, notes at the
+  foot, the fonts loaded, and Chrome reported **no** CSP violation (a first run reported the
+  empty `<style>` Paged.js makes; it is now kept out of the page).
+
+## Lot 28: what was not verified
+
+- **Printing from the print dialog** by hand, and other browsers' print engines: the PDF
+  was made by Chrome's `printToPDF`, as its print dialog does.
+- **A long piece** (dozens of pages, many charts): Paged.js was run on seven pages.
+- **On a phone**: the preview shows real-size pages, which a phone scrolls sideways.
 
 ## Lot 27: the boundary
 

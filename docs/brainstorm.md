@@ -15,7 +15,7 @@ from the product owner, the others from the first brainstorm.
 ## How the lots depend on each other
 
 Build order: 10 in the middle of 2, then the rest of 2, then 3, then 8, then 4, then 9, then 5, then 6,
-then 7, then 11, then 12, then 13 (all done). "Leaves room for"
+then 7, then 11, then 12, then 13, then 25, then 26, 27 and 28 (all done). "Leaves room for"
 means the lot must not close the door on a later one. It does not mean building it.
 
 | Lot | Needs | Leaves room for |
@@ -311,16 +311,16 @@ published pages; AI apps and the chat know the syntax. What was verified is in
 Left out, with reasons: notes at the foot of their page in print (lot 28), and underlined
 words inside a text (underlining is a style of a text type).
 
-### Lot 28: A paged preview, and the PDF it prints (proposed)
+### Lot 28: A paged preview, and the PDF it prints (done)
 
-- **Preview** in Write mode: the piece cut into real pages with the project's style sheet,
-  by Paged.js (MIT), with page numbers from the chosen page, header and footer, the table
-  of contents with its page numbers, notes at the foot of their page, figures kept whole.
-- **The PDF is printed from those same pages**, so it is the preview. Today's print view
-  puts notes at the end, because browsers do not place notes at the foot of a page;
-  Paged.js does.
-- **Word follows the same styles** but lays its pages out itself: close to the preview,
-  not identical (decided).
+A **Preview** in Write mode shows the piece as pages of the project's paper (Paged.js, MIT),
+with its title page, contents and their page numbers, header, footer and numbers from the
+chosen page, and notes at the foot of their page; the PDF is those pages printed. The CSP is
+unchanged: Paged.js's CSS goes into constructed style sheets. What was verified is in
+[STATUS.md](../STATUS.md).
+
+Left out, with reasons: finer breaks around long figures, a PDF made on the server, and
+Word's own pagination (decided).
 
 ### Lot 14: Lighter builds
 

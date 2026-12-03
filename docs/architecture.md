@@ -330,12 +330,12 @@ Lot 4 turns the board into the piece it becomes, without a second copy of the te
   a suggestion, which is an ordinary `updateCapsule`. A prompt for the whole piece runs one
   section at a time from the browser, so each request stays small and can be stopped.
 - **Exports are built in the browser**: Word (the `docx` library, with real footnotes),
-  Markdown (a zip with its figures) and PDF (the browser's print of a print view). The
+  Markdown (a zip with its figures) and PDF (the paged preview's pages, printed, lot 28). The
   server does not render documents; it renders published pages (lot 9) as HTML.
 - **The document's styles** (lot 26): a style sheet per project, in the writing settings
   (`writing.layout`, only what differs from the preset's sheet, changed by `updateWriting`
   like the other settings). Core's `layout.ts` gives the whole sheet (`layoutOf`) and each
-  style as CSS (`styleCss`); Write mode, the print view and published pages set it inline
+  style as CSS (`styleCss`); Write mode, the paged preview and published pages set it inline
   (the Content-Security-Policies allow style attributes, not style sheets made at run time),
   and the Word export turns it into Word styles, with the page, its numbers, header, footer
   and contents, and the fonts embedded. Twelve free font families are served from
@@ -345,6 +345,10 @@ Lot 4 turns the board into the piece it becomes, without a second copy of the te
   author's notes and the citation notes together in reading order, swapping each note for
   its number (`ref`), so every output (Write mode, Word's real footnotes, Markdown's
   `[^n]`, the published page) shows the same numbers.
+- **The paged preview** (lot 28): Paged.js cuts the piece into pages of the chosen paper in
+  the browser, notes at the foot of their page; the app adds the header, footer, page
+  numbers and the contents' numbers. The PDF is those pages printed. Paged.js's CSS goes
+  into constructed style sheets, so the app's Content-Security-Policy stays as it was.
 - **The piece has its own language** (lot 6), apart from the interface's: the published
   page's `lang` and its own words ("Notes", "References", the dates; core's `pieceTerms`,
   English or French), the exports' headings, the numbers and dates of new charts, and the

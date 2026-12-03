@@ -7,7 +7,7 @@
 import { useContext, useMemo, useRef, useState, type DragEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router';
-import { BookOpen, CircleStop, Download, FileText, Globe, LayoutGrid, MoreHorizontal, Printer, Settings2, Sparkles, Type } from 'lucide-react';
+import { BookOpen, CircleStop, Download, Eye, FileText, Globe, LayoutGrid, MoreHorizontal, Printer, Settings2, Sparkles, Type } from 'lucide-react';
 import { layoutOf } from '@paperclip/core/layout';
 import type { Board } from '@paperclip/core/model';
 import type { Op } from '@paperclip/core/ops';
@@ -26,7 +26,7 @@ import { LayoutPanel } from './LayoutPanel.tsx';
 import { downloadPiece, exportedPiece, loadFigures, type ExportContext, type Figure } from './export.ts';
 import { MarkdownLine } from './Markdown.tsx';
 import { CAPSULE_DRAG, isCapsuleDrag } from './moves.ts';
-import { PrintPiece } from './PrintPiece.tsx';
+import { PreviewPiece } from './PreviewPiece.tsx';
 import { PromptsDialog } from './PromptsDialog.tsx';
 import { publishedCharts } from './publish.ts';
 import { PublishDialog } from './PublishDialog.tsx';
@@ -75,7 +75,8 @@ export function WriteView({ board, title, projectId, share, canEdit, canAsk, mem
   const [running, setRunning] = useState<null | { name: string; done: number; total: number }>(null);
   const [dialog, setDialog] = useState<null | 'prompts' | 'settings' | 'layout' | 'publish'>(null);
   const [exporting, setExporting] = useState(false);
-  const [printing, setPrinting] = useState<null | { piece: Piece; figures: Map<string, Figure> }>(null);
+  // The paged preview (lot 28); `print` opens the print dialog once the pages are made (the PDF).
+  const [preview, setPreview] = useState<null | { piece: Piece; figures: Map<string, Figure>; print: boolean }>(null);
   const [drop, setDropState] = useState<{ topic: string; before: string | null } | null>(null);
   // Also in a ref: a drop can come before the render of the last dragover.
   const dropAt = useRef<{ topic: string; before: string | null } | null>(null);
@@ -163,14 +164,19 @@ export function WriteView({ board, title, projectId, share, canEdit, canAsk, mem
 
   const exportContext = (): ExportContext => ({ board, title, cites, sources, projectId, share, via: (id) => viaOf(id) });
 
+  /** The pages as the PDF prints them (lot 28), printed at once for the PDF. */
+  async function openPreview(print: boolean) {
+    const ctx = exportContext();
+    const p = exportedPiece(ctx);
+    setPreview({ piece: p, figures: await loadFigures(p, ctx), print });
+  }
+
   async function exportAs(format: ExportFormat) {
     setExporting(true);
     const ctx = exportContext();
     try {
-      if (format === 'pdf') {
-        const p = exportedPiece(ctx);
-        setPrinting({ piece: p, figures: await loadFigures(p, ctx) });
-      } else await downloadPiece(format, ctx);
+      if (format === 'pdf') await openPreview(true);
+      else await downloadPiece(format, ctx);
     } catch (e) {
       toast(errorText(e));
     } finally {
@@ -237,6 +243,8 @@ export function WriteView({ board, title, projectId, share, canEdit, canAsk, mem
         <button type="button" className="icon-btn" aria-pressed={dialog === 'layout'} onClick={() => setDialog((d) => (d === 'layout' ? null : 'layout'))}
           title={t('Fonts, sizes, colours, the page and its numbers')} aria-label={t('Layout')}><Type size={16} /></button>
       )}
+      <Button className="hide-sm" variant="ghost" disabled={exporting} onClick={() => { setExporting(true); openPreview(false).catch((e) => toast(errorText(e))).finally(() => setExporting(false)); }}
+        title={t('The pages as the PDF prints them')}><Eye size={16} /> {t('Preview')}</Button>
       <span className="hide-sm">
         <Menu label={t('Export the piece')} icon={exporting ? <Spinner label={t('Exporting')} /> : <Download size={16} />} text={t('Export')} disabled={exporting}>
           {(close) => preset.export.formats.map((f) => {
@@ -389,7 +397,7 @@ export function WriteView({ board, title, projectId, share, canEdit, canAsk, mem
       </div>
 
       {canAsk && <PromptsDialog open={dialog === 'prompts'} onClose={() => setDialog(null)} projectId={projectId} canShare={canEdit} builtIn={BUILT_IN} custom={custom.data ?? []} />}
-      {printing && <PrintPiece piece={printing.piece} title={title} figures={printing.figures} onDone={() => setPrinting(null)} />}
+      {preview && <PreviewPiece piece={preview.piece} title={title} figures={preview.figures} print={preview.print} onClose={() => setPreview(null)} />}
       {member && (
         <PublishDialog open={dialog === 'publish'} onClose={() => setDialog(null)} projectId={projectId} status={publication.data}
           checking={publication.isFetching} boardVersion={boardVersion} pending={unsaved}

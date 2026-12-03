@@ -102,11 +102,14 @@ version or run your own.
   lists, captions, notes, references, header and footer (font among twelve, size, bold,
   italic, underline, colour, capitals, alignment, spacing), and sets its page (A4 or
   Letter, margins, a title page, page numbers from the page chosen, header and footer, a
-  table of contents). Write mode, the print view, Word (fonts embedded) and the published
+  table of contents). Write mode, the paged preview, Word (fonts embedded) and the published
   page follow it, and AI apps can read and change it.
 - **Notes and headings**: `^[a note]` in the text makes a numbered note at the foot of the
   page (a **Note** button writes it), numbered with the citations; `##` and `###` make
   headings inside a section, which the table of contents lists.
+- **A paged preview**: the piece as real pages (the paper, page numbers, header, footer,
+  title page, contents with its page numbers, notes at the foot of their page); the PDF is
+  those pages printed.
 - **English or French**: the interface opens in English; French is a choice in Settings.
 - **Keyboard and screen readers**: every control has a name, Alt or Option with the arrow
   keys moves a capsule, focus comes back where it was when a panel or dialog closes, and

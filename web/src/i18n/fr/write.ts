@@ -254,4 +254,15 @@ export const write: Readonly<Record<string, string>> = {
   'US Letter': 'Lettre US',
   // Lot 27: notes of one's own.
   'A note at the foot of the page, written ^[like this]': 'Une note en bas de page, écrite ^[comme ceci]',
+  // Lot 28: the paged preview.
+  'Preview': 'Aperçu',
+  'The pages as the PDF prints them': 'Les pages telles que le PDF les imprime',
+  'Preview of the pages': 'Aperçu des pages',
+  'Making the pages': 'Mise en pages',
+  'Making the pages…': 'Mise en pages…',
+  '{n} page, as the PDF prints it': '{n} page, telle que le PDF l’imprime',
+  '{n} pages, as the PDF prints them': '{n} pages, telles que le PDF les imprime',
+  'Print or save as PDF': 'Imprimer ou enregistrer en PDF',
+  'Close the preview': 'Fermer l’aperçu',
+  'The pages could not be made: {reason}': 'Les pages n’ont pas pu être faites\u00a0: {reason}',
 };
