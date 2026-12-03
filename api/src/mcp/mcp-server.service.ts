@@ -4,14 +4,21 @@ import { createMcpHandler, McpServer, type CallToolResult, type McpHttpHandler, 
 import { z } from 'zod';
 import { PRESETS } from '@paperclip/core/writing';
 import { SOURCE_KINDS, type Source } from '@paperclip/core/sources';
-import { OPS_GUIDE } from '../ai/prompts';
+import { CHART_FORMAT, OPS_GUIDE } from '../ai/prompts';
 import { ApiError } from '../common/api-error';
 import { CreateProjectCommand } from '../projects/commands/create-project/create-project.command';
 import type { ProjectCreatedDto, ProjectListDto } from '../projects/dto/project.dto';
+import { RenameProjectCommand } from '../projects/commands/rename-project/rename-project.command';
 import { ListProjectsQuery } from '../projects/queries/list-projects/list-projects.query';
 import { AddSourceCommand } from '../sources/commands/add-source/add-source.command';
+import { AddDatasetCommand } from './commands/add-dataset/add-dataset.command';
+import type { AddedDataset } from './commands/add-dataset/add-dataset.handler';
+import { AddImageCommand } from './commands/add-image/add-image.command';
 import { ChangeBoardCommand } from './commands/change-board/change-board.command';
 import type { ChangeBoardResult } from './commands/change-board/change-board.handler';
+import { MakeChartCommand } from './commands/make-chart/make-chart.command';
+import type { FileRef } from './file-ref';
+import { ReadDatasetQuery } from './queries/read-dataset/read-dataset.query';
 import type { AppUser } from './queries/get-app-user/get-app-user.handler';
 import { ReadBoardQuery } from './queries/read-board/read-board.query';
 import { SearchLibraryQuery } from './queries/search-library/search-library.query';
@@ -19,10 +26,37 @@ import { SearchLibraryQuery } from './queries/search-library/search-library.quer
 const VERSION = '1';
 
 const INSTRUCTIONS = `paperclip is a research board for writing: each project is a piece of writing, its topics are the sections, and each capsule is one piece of material (a quote, an event, a study, a figure, an idea, a text to write) with a status. The person also keeps a library of sources that capsules cite.
-Start with list_projects, then read_board. Before changing a board, tell the person what you will change. To cite a source, find it with search_library first, or add it with add_source.`;
+Start with list_projects, then read_board. Before changing a board, tell the person what you will change. To cite a source, find it with search_library first, or add it with add_source.
+A picture for a capsule goes in with add_image, a table (CSV, TSV or JSON) into the library with add_dataset: both take a file the person gave you in the conversation, or an https link. make_chart draws a chart on a capsule from a table of the library; read_dataset shows a table's columns first.`;
 
 const text = (t: string): CallToolResult => ({ content: [{ type: 'text', text: t }] });
 const failure = (t: string): CallToolResult => ({ content: [{ type: 'text', text: t }], isError: true });
+
+/** What a checked change of the board did, as change_board answers it. */
+const changed = (r: ChangeBoardResult): CallToolResult => {
+  if (!r.applied.length) return failure(`Nothing was changed:\n${r.problems.join('\n')}`);
+  const done = `Changed:\n${r.applied.map((l) => `- ${l}`).join('\n')}`;
+  return text(r.problems.length ? `${done}\nNot changed:\n${r.problems.map((l) => `- ${l}`).join('\n')}` : done);
+};
+
+/**
+ * A file the person gave the app in the conversation: ChatGPT passes the fields listed in
+ * the tool's `openai/fileParams` as an object with a short-lived download link (lot 25).
+ */
+const FILE_PARAM = z.object({
+  download_url: z.string().describe('Where the file can be downloaded.'),
+  file_id: z.string().optional(),
+  mime_type: z.string().optional(),
+  file_name: z.string().optional(),
+}).describe('A file the person gave you in the conversation.');
+const FILE_URL = z.string().max(2000).describe('An https link to the file on the web, when it is not a file of the conversation. Never invent one.');
+const FILE_META = { 'openai/fileParams': ['file'] };
+
+function fileRefOf(file: { download_url: string; file_name?: string } | undefined, fileUrl: string | undefined): FileRef | null {
+  if (file && fileUrl) throw new ApiError('INVALID_REQUEST', 'Give the file or a link to it, not both.');
+  if (file) return { link: file.download_url, ...(file.file_name ? { name: file.file_name } : {}) };
+  return fileUrl ? { link: fileUrl } : null;
+}
 
 /**
  * paperclip as an MCP server (lot 3): the tools an AI app (Claude, ChatGPT...) gets once
@@ -104,9 +138,7 @@ export class McpServerService implements OnApplicationShutdown {
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
     }, ({ projectId, changes }) => run(async () => {
       const r = await this.commands.execute<ChangeBoardCommand, ChangeBoardResult>(new ChangeBoardCommand(user, app, projectId, changes));
-      if (!r.applied.length) return failure(`Nothing was changed:\n${r.problems.join('\n')}`);
-      const done = `Changed:\n${r.applied.map((l) => `- ${l}`).join('\n')}`;
-      return text(r.problems.length ? `${done}\nNot changed:\n${r.problems.map((l) => `- ${l}`).join('\n')}` : done);
+      return changed(r);
     }));
 
     server.registerTool('add_source', {
@@ -145,6 +177,85 @@ export class McpServerService implements OnApplicationShutdown {
       const r = await this.commands.execute<CreateProjectCommand, ProjectCreatedDto>(new CreateProjectCommand(user, title, template ?? 'blank'));
       return text(`Created “${r.project.title}”, id ${r.project.id}.`);
     }));
+
+    // Lot 25: renaming, pictures, tables and charts.
+    server.registerTool('rename_project', {
+      title: 'Rename a project',
+      description: 'Gives a project a new title (editors and owners). The title is also the piece\'s title.',
+      inputSchema: z.object({
+        projectId: z.string().describe('The project id, from list_projects.'),
+        title: z.string().min(1).max(160),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    }, ({ projectId, title }) => run(async () => {
+      await this.commands.execute(new RenameProjectCommand(projectId, { user, shareToken: null }, title));
+      return text(`Renamed to “${title.trim()}”.`);
+    }));
+
+    server.registerTool('add_image', {
+      title: 'Put a picture on a capsule',
+      description: 'Puts a picture on a capsule: a PNG, JPEG, GIF, WebP or AVIF image the person gave you in the conversation (file), or one at an https link (fileUrl). It replaces the capsule\'s picture, if it had one. To add a new capsule for it, use change_board first (kind picture for an image by others, figure for one of the person\'s own graphs).',
+      inputSchema: z.object({
+        projectId: z.string().describe('The project id, from list_projects.'),
+        capsuleId: z.string().describe('The capsule id, from read_board.'),
+        file: FILE_PARAM.optional(),
+        fileUrl: FILE_URL.optional(),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+      _meta: FILE_META,
+    }, ({ projectId, capsuleId, file, fileUrl }) => run(async () => {
+      const ref = fileRefOf(file, fileUrl);
+      if (!ref) return failure('Give the image: file, from the conversation, or fileUrl, an https link.');
+      return changed(await this.commands.execute<AddImageCommand, ChangeBoardResult>(new AddImageCommand(user, app, projectId, capsuleId, ref)));
+    }));
+
+    server.registerTool('add_dataset', {
+      title: 'Add a table to the library',
+      description: 'Adds a table of data to the person\'s library, as a source of kind statistics holding the file: a CSV, TSV or JSON file the person gave you (file), one at an https link (fileUrl), or the table written out here (text: CSV with a header row). paperclip reads it first and answers its columns, to draw it with make_chart. Fill in what you know of where the data comes from (url, publishedIn, year, note); never invent it.',
+      inputSchema: z.object({
+        title: z.string().min(1).max(500).describe('What the table holds.'),
+        file: FILE_PARAM.optional(),
+        fileUrl: FILE_URL.optional(),
+        text: z.string().max(2_000_000).optional().describe('The table itself, as CSV text with a header row, when there is no file.'),
+        authors: z.array(z.string()).max(50).optional().describe('Who made the data, one per entry, like "Eurostat" or "Arendt, Hannah".'),
+        year: z.number().int().optional(),
+        publishedIn: z.string().optional().describe('The site, database or report the data comes from.'),
+        publisher: z.string().optional(),
+        url: z.string().optional().describe('Where the data is published, for a reader to check.'),
+        note: z.string().max(4000).optional().describe("The person's own note on the data."),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+      _meta: FILE_META,
+    }, ({ file, fileUrl, text: table, ...fields }) => run(async () => {
+      const ref = fileRefOf(file, fileUrl);
+      if (ref && table !== undefined) return failure('Give the table as a file, a link or text: only one.');
+      if (!ref && table === undefined) return failure('Give the table: file, from the conversation, fileUrl, an https link, or text.');
+      const r = await this.commands.execute<AddDatasetCommand, AddedDataset>(new AddDatasetCommand(user, fields, ref ? { file: ref } : { text: table! }));
+      return text(`Added “${r.source.title}”, id ${r.source.id}: use this id with make_chart.\n${r.table}`);
+    }));
+
+    server.registerTool('read_dataset', {
+      title: 'Read a table',
+      description: 'Reads a table of the library (a source whose file is a CSV, TSV or JSON table): its columns with their types and ranges, and its first rows, to choose a chart. With projectId, also a table that project cites from another member\'s library.',
+      inputSchema: z.object({
+        sourceId: z.string().describe('The source id, from search_library or add_dataset.'),
+        projectId: z.string().optional().describe('A project that cites the table, from list_projects.'),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    }, ({ sourceId, projectId }) => run(async () => text(await this.queries.execute<ReadDatasetQuery, string>(new ReadDatasetQuery(user, sourceId, projectId)))));
+
+    server.registerTool('make_chart', {
+      title: 'Draw a chart',
+      description: `Draws a chart on a capsule from a table of the library: the capsule then cites the table and shows the chart, which readers can explore. Read the table first (read_dataset, or what add_dataset answered). The chart is checked against the table: a column that does not exist or does not fit is refused with the reason and the columns there are, so correct it and try again. It replaces the capsule's chart, if it had one. A capsule of kind figure suits a chart made from the person's data; add one with change_board first if needed.\n\n${CHART_FORMAT}`,
+      inputSchema: z.object({
+        projectId: z.string().describe('The project id, from list_projects.'),
+        capsuleId: z.string().describe('The capsule id, from read_board.'),
+        sourceId: z.string().describe('The table\'s source id, from search_library or add_dataset.'),
+        chart: z.record(z.string(), z.unknown()).describe('The chart, in the format above.'),
+      }),
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    }, ({ projectId, capsuleId, sourceId, chart }) => run(async () =>
+      changed(await this.commands.execute<MakeChartCommand, ChangeBoardResult>(new MakeChartCommand(user, app, projectId, capsuleId, sourceId, chart)))));
 
     return server;
   }

@@ -1,23 +1,30 @@
 import { Module } from '@nestjs/common';
 import { AiModule } from '../ai/ai.module';
+import { PublicFetch } from '../common/fetch/public-fetch';
 import { ProjectsModule } from '../projects/projects.module';
+import { SourcesModule } from '../sources/sources.module';
 import { AppsController } from './apps.controller';
+import { AddDatasetHandler } from './commands/add-dataset/add-dataset.handler';
+import { AddImageHandler } from './commands/add-image/add-image.handler';
 import { ChangeBoardHandler } from './commands/change-board/change-board.handler';
 import { DisconnectAppHandler } from './commands/disconnect-app/disconnect-app.handler';
+import { MakeChartHandler } from './commands/make-chart/make-chart.handler';
+import { DatasetReader } from './dataset-reader.service';
 import { McpServerService } from './mcp-server.service';
 import { GetAppUserHandler } from './queries/get-app-user/get-app-user.handler';
 import { ListAppsHandler } from './queries/list-apps/list-apps.handler';
+import { ReadDatasetHandler } from './queries/read-dataset/read-dataset.handler';
 import { ReadBoardHandler } from './queries/read-board/read-board.handler';
 import { SearchLibraryHandler } from './queries/search-library/search-library.handler';
 
 /** AI apps connected over MCP (lot 3): the tools they get, and the apps you connected. */
 @Module({
-  imports: [ProjectsModule, AiModule],
+  imports: [ProjectsModule, AiModule, SourcesModule],
   controllers: [AppsController],
   providers: [
-    McpServerService,
-    ChangeBoardHandler, DisconnectAppHandler,
-    GetAppUserHandler, ListAppsHandler, ReadBoardHandler, SearchLibraryHandler,
+    McpServerService, PublicFetch, DatasetReader,
+    AddDatasetHandler, AddImageHandler, ChangeBoardHandler, DisconnectAppHandler, MakeChartHandler,
+    GetAppUserHandler, ListAppsHandler, ReadBoardHandler, ReadDatasetHandler, SearchLibraryHandler,
   ],
   exports: [McpServerService],
 })
