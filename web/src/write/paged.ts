@@ -72,6 +72,7 @@ export function pageCss(layout: Layout): string {
 .paged-contents { break-after: page; }
 .paged-piece h2, .paged-piece h3, .paged-piece h4 { break-after: avoid; }
 .paged-piece figure, .paged-piece .print-table { break-inside: avoid; }
+.paged-piece .paged-break { break-before: page; }
 ${layout.page.sectionBreak ? '.paged-piece .piece__section + .piece__section { break-before: page; }\n' : ''}`;
 }
 

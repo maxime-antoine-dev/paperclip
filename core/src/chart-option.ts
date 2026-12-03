@@ -784,7 +784,8 @@ class Drawer {
       series.push({
         type: 'scatter', name: 'events', symbol: 'diamond', symbolSize: still ? 6 : 11,
         data: events.map((i) => ({ value: [i.start, i.lane], name: i.name, range: range(i), extra: i.extra, itemStyle: { color: colorOf(i.lane) } })),
-        label: still ? { show: false } : { show: true, position: 'right', formatter: '{b}', color: theme.text, fontSize: 12 },
+        // Above the mark: a period on the same lane puts its own words on the right of its bar.
+        label: still ? { show: false } : { show: true, position: 'top', distance: 6, formatter: '{b}', color: theme.text, fontSize: 12 },
         labelLayout: { hideOverlap: true },
       });
     }
@@ -1071,7 +1072,8 @@ class Drawer {
     });
     bars.push({ i: bars.length, from: 0, to: running, change: running, kind: 'total' });
     const names = [...list.map((s) => s.name), TOTAL[chart.lang] ?? 'Total'];
-    const colors = { up: theme.diverging[2], down: theme.diverging[0], total: theme.palette[0] } as const;
+    // Rises and falls in the diverging pair, the total apart, in grey.
+    const colors = { up: theme.diverging[2], down: theme.diverging[0], total: theme.axis } as const;
     const lo = Math.min(0, ...bars.map((b) => Math.min(b.from, b.to)));
     const hi = Math.max(0, ...bars.map((b) => Math.max(b.from, b.to)));
     const valueAxis: Record<string, unknown> = { ...this.axisStyle(chart.yTitle), type: 'value', min: lo, max: hi === lo ? lo + 1 : hi, scale: false };

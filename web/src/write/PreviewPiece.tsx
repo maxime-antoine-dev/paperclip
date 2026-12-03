@@ -162,7 +162,7 @@ function PagedSource({ piece, title, figures, urls, layout }: { piece: Piece; ti
               ? <span className="paged-note" {...docProps(layout, 'note')}><MarkdownLine text={notes[b.cite.note - 1] ?? ''} /></span>
               : <span className="block__mark"> <MarkdownLine text={b.cite.mark} /></span>;
             return (
-              <div key={b.capsule.id} className="print-block" style={b.capsule.display?.breakBefore ? { breakBefore: 'page' } : undefined}>
+              <div key={b.capsule.id} className={`print-block${b.capsule.display?.breakBefore ? ' paged-break' : ''}`}>
                 {f && <PagedFigure figure={f} url={urls.get(b.capsule.id)} shown={figureDisplay(layout, b.capsule.display)} />}
                 {b.blocks.length > 0 && (
                   <div className="block__text block__text--read">
