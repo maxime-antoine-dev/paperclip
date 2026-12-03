@@ -224,6 +224,11 @@ describe('MCP connector', () => {
     const charted = await capsule(pid, 'c-share');
     expect(charted).toMatchObject({ sourceId: sid, chart: { kind: 'line', x: 'Year', y: ['Women', 'Men'], title: 'Share of players by sex' } });
     expect(charted.history.at(-1).by.name).toBe('Test AI');
+    // The app can check its work: the outline marks the picture and the chart, a full read gives both.
+    expect(await ok('read_board', { projectId: pid })).toContain('- c-share [Own graph or table · Not started · line chart of Women, Men · picture] Share of women');
+    const full = JSON.parse(await ok('read_board', { projectId: pid, capsuleIds: ['c-share'] }))[0];
+    expect(full.picture).toBe(`uploaded (${charted.image})`);
+    expect(full.chart).toMatchObject({ kind: 'line', x: 'Year', y: ['Women', 'Men'], title: 'Share of players by sex' });
     // Steps run before the check: a table sorted then cut is drawn.
     await ok('change_board', { projectId: pid, changes: [{ op: 'addCapsule', capsule: { id: 'c-countries', title: 'Where women play', type: 'figure' } }] });
     await ok('make_chart', { projectId: pid, capsuleId: 'c-countries', sourceId: sid2, chart: { kind: 'bar', x: 'Country', y: ['Players'], steps: [{ do: 'sort', column: 'Players', desc: true }, { do: 'top', n: 2 }] } });
