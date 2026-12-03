@@ -16,6 +16,7 @@ import { when } from '../lib/format.ts';
 import { addToBoard, carriesItems, documentProblem, droppedItems, watchPageDrags, type Brought } from '../library/documents.ts';
 import { ImportDialog } from '../library/ImportDialog.tsx';
 import { ChatPanel } from '../ai/ChatPanel.tsx';
+import { useAnyAi, useHasAi } from '../server/ai.ts';
 import { BoardView } from '../board/Board.tsx';
 import { CapsulePanel, type PanelState } from '../board/CapsulePanel.tsx';
 import { ShareDialog } from '../board/ShareDialog.tsx';
@@ -79,6 +80,9 @@ const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.isCo
 
 function ProjectView({ projectId, share, linkRole }: { projectId: string; share: string | null; linkRole?: 'editor' | 'viewer' }) {
   const { me, config } = useSession();
+  // Lot 29: the AI inside paperclip only for someone who connected one; requests for any AI.
+  const hasAi = useHasAi();
+  const anyAi = useAnyAi();
   const toast = useToast();
   const navigate = useNavigate();
   const actor = me ? { kind: 'user' as const, id: me.id, name: me.name || me.email.split('@')[0] } : null;
@@ -175,8 +179,8 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
   const marks = useMemo<CapsuleMarks>(() => {
     const here = new Map<string, string[]>();
     for (const p of others) if (p.capsuleId) here.set(p.capsuleId, [...(here.get(p.capsuleId) ?? []), p.name]);
-    return { comments: openCounts(comments.data), here };
-  }, [comments.data, others]);
+    return { comments: openCounts(comments.data), here, anyAi };
+  }, [comments.data, others, anyAi]);
   const focusId = panel && 'id' in panel ? panel.id : null;
   useEffect(() => sync.setFocus(focusId, view === 'write' ? 'write' : 'board'), [sync, focusId, view]);
 
@@ -215,7 +219,8 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
       if (filters.statuses.size && !filters.statuses.has(c.status)) return false;
       if (filters.tags.size && !c.tags?.some((tag) => filters.tags.has(tag.toLowerCase()))) return false;
       if (filters.marks.has('check') && !c.check) return false;
-      if (filters.marks.has('ai') && c.aiRequest !== 'waiting') return false;
+      // A filter kept from when an AI was connected does not hide the whole board.
+      if (anyAi && filters.marks.has('ai') && c.aiRequest !== 'waiting') return false;
       if (filters.marks.has('optional') && !c.optional) return false;
       if (filters.marks.has('mine') && c.origin.id !== me?.id) return false;
       if (!isEmptyQuery(query)) {
@@ -224,7 +229,7 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
       }
       return true;
     };
-  }, [filters, me?.id, sources]);
+  }, [filters, me?.id, sources, anyAi]);
 
   if (snap.phase === 'loading') return <><AppHeader /><div className="center"><Spinner /></div></>;
   if (snap.phase === 'gone' || snap.phase === 'error' || !snap.board || !snap.project) {
@@ -428,7 +433,7 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
           <div className="grow" />
           <SaveState snap={snap} />
           {view === 'write' && <div className="toolbar__slot" ref={setSlot} />}
-          {me && !share && view !== 'write' && (
+          {me && !share && hasAi && view !== 'write' && (
             <Button variant="ai" onClick={() => { setPanel(null); setChat((c) => (c === 'open' ? 'hidden' : 'open')); }} aria-pressed={chat === 'open'}
               title={t('Ask your AI about this board')}>
               <Sparkles size={16} /> <span className="visually-hidden-sm">{t('Ask your AI')}</span>
@@ -467,7 +472,7 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
               </button>
               <button type="button" className="chip" aria-pressed={filters.marks.has('optional')} onClick={() => toggle('marks', 'optional')}>{t('Optional')}</button>
               {me && <button type="button" className="chip" aria-pressed={filters.marks.has('mine')} onClick={() => toggle('marks', 'mine')}>{t('Added by me')}</button>}
-              {board.capsules.some((c) => c.aiRequest === 'waiting') && (
+              {anyAi && board.capsules.some((c) => c.aiRequest === 'waiting') && (
                 <button type="button" className="chip" aria-pressed={filters.marks.has('ai')} onClick={() => toggle('marks', 'ai')}>
                   <Mark kind="ai" bare /> {t('Waiting for AI')}
                 </button>
@@ -481,7 +486,7 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
       {view === 'write' ? (
         <main className="write-page">
           <WriteView board={board} title={project.title} projectId={projectId} share={share} canEdit={canEdit}
-            canAsk={canEdit && Boolean(me) && !share} member={Boolean(me) && !share}
+            canAsk={canEdit && Boolean(me) && !share && hasAi} member={Boolean(me) && !share}
             owner={project.role === 'owner'} boardVersion={snap.version} pending={snap.pending} dispatch={dispatch} sources={sources}
             onOpen={(id) => setPanel({ mode: 'view', id })}
             onChat={(text) => { setPanel(null); setChat('open'); setChatDraft((d) => ({ text, n: (d?.n ?? 0) + 1 })); }}
@@ -510,7 +515,7 @@ function ProjectView({ projectId, share, linkRole }: { projectId: string; share:
         <button type="button" className="fab show-sm" onClick={() => setPanel({ mode: 'add', topic: 'inbox' })}><Plus size={20} aria-hidden="true" /> {t('New capsule')}</button>
       )}
 
-      {chat !== 'closed' && me && !share && (
+      {chat !== 'closed' && me && !share && hasAi && (
         <ChatPanel projectId={projectId} canEdit={canEdit} hidden={chat === 'hidden' || panel !== null} onClose={() => setChat('hidden')} draft={chatDraft} />
       )}
       <CapsulePanel state={panel} setState={setPanel} board={board} projectId={projectId} share={share} canEdit={canEdit} dispatch={dispatch}

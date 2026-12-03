@@ -9,9 +9,11 @@ export type CapsuleMarks = {
   comments: ReadonlyMap<string, number>;
   /** The names of the others who have the capsule open. */
   here: ReadonlyMap<string, string[]>;
+  /** Lot 29: whether some AI can take up a request, so "waiting for AI" means something. */
+  anyAi: boolean;
 };
 
-const NONE: CapsuleMarks = { comments: new Map(), here: new Map() };
+const NONE: CapsuleMarks = { comments: new Map(), here: new Map(), anyAi: false };
 export const CapsuleMarksContext = createContext<CapsuleMarks>(NONE);
 export const useCapsuleMarks = () => useContext(CapsuleMarksContext);
 

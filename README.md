@@ -56,18 +56,20 @@ version or run your own.
   conversation, paste its answer back, and check everything in a preview before it lands
   in your library, a project or a new project. The format is published in
   [docs/import-format.md](docs/import-format.md).
-- **AI on your own key**: connect Claude, ChatGPT (an OpenAI key), OpenRouter, or the
-  server's Ollama in Settings. **Ask AI** on a board opens a chat that reads the board and
-  your library; the changes it suggests (new capsules, moves, statuses) show as a list you
-  apply or reject, credited to the AI in each capsule's history. **Fill in with AI** turns
-  a pasted reference into citation fields, and **Fix with AI** tidies a source's; you pick
-  the fields to keep. Keys are sealed on the server and never shown again.
-- **Use your boards from Claude or ChatGPT**: add paperclip as a connector (MCP) with the
-  address shown in Settings. The app signs in to your account, asks your consent, and can
-  then read your boards, search your library, add sources, create and rename projects,
-  change boards, put a picture on a capsule, add a table of data and draw a chart from it
-  (from a file you give it in the conversation, or a link), credited by name. Settings lists the connected apps and disconnects them. Needs
-  the server on HTTPS.
+- **Use your boards from Claude or ChatGPT**, the main way to work with AI here: add
+  paperclip as a connector (MCP) with the address shown in Settings, which says how for
+  each app. The app signs in to your account, asks your consent, and can then read your
+  boards, search your library, add sources, create and rename projects, change boards, put
+  a picture on a capsule, add a table of data and draw a chart from it (from a file you
+  give it in the conversation, or a link), and set the layout, credited by name. Settings
+  lists the connected apps and disconnects them. Needs the server on HTTPS.
+- **AI inside paperclip, on your own key** (optional): connect Claude, ChatGPT (an OpenAI
+  key), OpenRouter, or the server's Ollama in Settings. **Ask your AI** on a board opens a
+  chat that reads the board and your library; the changes it suggests (new capsules,
+  moves, statuses) show as a list you apply or reject, credited to the AI in each
+  capsule's history. **Fill in with AI** turns a pasted reference into citation fields, and
+  **Fix with AI** tidies a source's; you pick the fields to keep. Keys are sealed on the
+  server and never shown again. Without a connection, these buttons do not show.
 - **Charts from your data**: on a capsule, **Make a chart** from a CSV, TSV or JSON file,
   or a table pasted from a spreadsheet; the file joins your library and the capsule cites
   it. paperclip shows how it read the file (separator, decimal comma, dates, header) and

@@ -98,6 +98,13 @@ The mutation calls `run` later, so read what you need from the event (`e.target.
 
 [`src/server/ai.ts`](src/server/ai.ts) holds the AI's queries and calls.
 
+- **Only where it can run** (lot 29): `useHasAi()` is true when the person has a usable
+  connection (their own key, or the server's Ollama), and false until that is known, so no
+  button shows and then goes. Without it, the board's **Ask your AI** and its chat, Write
+  mode's AI menus and prompts, **Fill in with AI** and the graph maker's AI help are not
+  rendered. A connected AI app does not count: those buttons cannot reach it.
+  `useAnyAi()` also counts AI apps (`/api/apps`): it decides whether "waiting for AI" (the
+  card's mark, the filter, the panel's callout) shows, through `CapsuleMarksContext`.
 - **The chat** (`ChatPanel`) is a panel beside the board for members, one conversation per
   person and project. `sendChat` posts the question with `parseAs: 'stream'` and reads the
   Server-Sent Events itself (`EventSource` cannot post): `text` grows the answer, `tool`
@@ -105,9 +112,12 @@ The mutation calls `run` later, so read what you need from the event (`e.target.
   **Reject**, `done` or `error` ends it. Stopping aborts the request, which stops the AI.
   The board's own sync brings applied changes in. The chat hides while a capsule or the
   trash is open, and comes back after.
-- **Settings** (`AiConnectionsCard`, `#ai`): add a key per provider (checked by the API
-  before it is kept), pick a model, the default, remove. `ConnectedAppsCard` (`#apps`)
-  shows the address to give an AI app, the connected apps, and disconnects them.
+- **Settings**: `ConnectedAppsCard` (`#apps`) first, the main way since lot 29: the address
+  to give an AI app, how to connect ChatGPT and Claude, the connected apps (disconnect),
+  and a first thing to ask once one is. `AiConnectionsCard` (`#ai`) after it, marked
+  optional and folded while nothing is connected (open when the address asks for `#ai`):
+  add a key per provider (checked by the API before it is kept), pick a model, the
+  default, remove.
 - **Fill in with AI / Fix with AI** (`FormatWithAi`) shows each proposed field beside the
   current one, ticked when the current one is empty, and the form takes the ticked ones.
   Nothing is saved until the form is.

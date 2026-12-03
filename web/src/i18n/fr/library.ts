@@ -179,7 +179,6 @@ export const library: Readonly<Record<string, string>> = {
 
   // ai/AiSettings.tsx
   'AI': 'IA',
-  'Connect an AI with your own key to ask it about a board, have it propose changes, and format sources. Your key is checked with the provider, kept encrypted on this server, and never shown again.': 'Connectez une IA avec votre propre clé pour l’interroger sur un tableau, lui faire proposer des changements et mettre en forme des sources. Votre clé est vérifiée auprès du fournisseur, conservée chiffrée sur ce serveur, et ne s’affiche plus jamais.',
   'Connect another AI': 'Connecter une autre IA',
   'Default': 'Par défaut',
   'Not usable': 'Inutilisable',
@@ -213,10 +212,8 @@ export const library: Readonly<Record<string, string>> = {
   '{name} is disconnected.': '{name} est déconnecté.',
   'AI apps': 'Applications d’IA',
   'Connecting AI apps needs this server on an HTTPS address (APP_URL).': 'Pour connecter des applications d’IA, ce serveur doit avoir une adresse HTTPS (APP_URL).',
-  'Use your boards from Claude, ChatGPT or another app that takes MCP connectors: add a custom connector with this address, then sign in here when the app asks. It can then read your projects and library, and change the boards you can edit, as you.': 'Utilisez vos tableaux depuis Claude, ChatGPT ou une autre application qui accepte les connecteurs MCP : ajoutez un connecteur personnalisé avec cette adresse, puis connectez-vous ici quand l’application le demande. Elle pourra alors lire vos projets et votre bibliothèque, et changer les tableaux que vous pouvez modifier, en votre nom.',
   'Connector address': 'Adresse du connecteur',
   'Address copied.': 'Adresse copiée.',
-  'Select the address and copy it.': 'Sélectionnez l’adresse et copiez-la.',
   'Copy': 'Copier',
   'last signed in {ago}': 'dernière connexion {ago}',
   'Disconnect': 'Déconnecter',
@@ -282,4 +279,17 @@ export const library: Readonly<Record<string, string>> = {
   'Selected': 'Sélection',
   'Whose': 'À qui',
   'You': 'Vous',
+
+  // ai/AiSettings.tsx (lot 29)
+  'AI inside paperclip': 'L’IA dans paperclip',
+  'With your own key (Claude, OpenAI, OpenRouter) or this server’s Ollama, an AI also works inside paperclip: a chat on each board that proposes changes, drafts and checks in Write mode, help with charts and sources. Without one, those buttons stay hidden. Your key is checked with the provider, kept encrypted on this server, and never shown again.': 'Avec votre propre clé (Claude, OpenAI, OpenRouter) ou l’Ollama de ce serveur, une IA travaille aussi dans paperclip : une discussion sur chaque tableau qui propose des changements, des brouillons et des vérifications en mode Rédaction, de l’aide pour les graphiques et les sources. Sans elle, ces boutons restent cachés. Votre clé est vérifiée auprès du fournisseur, gardée chiffrée sur ce serveur et jamais réaffichée.',
+  'Connect an AI with a key': 'Connecter une IA avec une clé',
+  'List my paperclip projects, then read the board of the most recent one and tell me what is missing to finish it.': 'Liste mes projets paperclip, puis lis le tableau du plus récent et dis-moi ce qui manque pour le terminer.',
+  'Select the text and copy it.': 'Sélectionnez le texte et copiez-le.',
+  'Work on your boards from ChatGPT, Claude or another app that takes MCP connectors: it reads your projects and your library, and changes the boards you can edit, as you. Each change shows in the board’s history under the app’s name.': 'Travaillez sur vos tableaux depuis ChatGPT, Claude ou une autre application qui accepte les connecteurs MCP : elle lit vos projets et votre bibliothèque, et modifie les tableaux que vous pouvez modifier, en votre nom. Chaque changement apparaît dans l’historique du tableau sous le nom de l’application.',
+  'in Settings, Apps, turn on developer mode (in the advanced settings), then create an app with this address and OAuth, and sign in here when ChatGPT asks.': 'dans Paramètres, Applications, activez le mode développeur (dans les paramètres avancés), puis créez une application avec cette adresse et OAuth, et connectez-vous ici quand ChatGPT le demande.',
+  'in Settings, Connectors, add a custom connector with this address, then connect it and sign in here.': 'dans Paramètres, Connecteurs, ajoutez un connecteur personnalisé avec cette adresse, puis connectez-le et identifiez-vous ici.',
+  'When paperclip gains tools, refresh the connector in the app (or connect it again) so the app sees them.': 'Quand paperclip gagne des outils, actualisez le connecteur dans l’application (ou reconnectez-le) pour qu’elle les voie.',
+  'A first thing to ask it:': 'Une première chose à lui demander :',
+  'Copied.': 'Copié.',
 };

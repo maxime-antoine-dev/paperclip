@@ -151,9 +151,7 @@ export const write: Readonly<Record<string, string>> = {
   'Changing it changes the layout and the exports, not the board: add the sections you need on the board.': 'Le changer modifie la mise en page et les exports, pas le tableau : ajoutez sur le tableau les sections dont vous avez besoin.',
   'Citations': 'Citations',
   'Language': 'Langue',
-  'What the piece is written in: the published page, the exports, new charts’ numbers and dates, and what your AI writes in.': 'La langue dans laquelle le texte est écrit : celle de la page publiée, des exports, des nombres et des dates des nouveaux graphiques, et des réponses de votre IA.',
   'Style': 'Style',
-  'For your AI: who reads the piece, its tone, what to avoid.': 'Pour votre IA : qui lit le texte, son ton, ce qu’il faut éviter.',
   'For a general audience. Short sentences, no jargon.': 'Pour le grand public. Des phrases courtes, pas de jargon.',
   'Target length, in words': 'Longueur visée, en mots',
   'Leave empty for none.': 'Laissez vide pour aucune.',
@@ -265,4 +263,8 @@ export const write: Readonly<Record<string, string>> = {
   'Print or save as PDF': 'Imprimer ou enregistrer en PDF',
   'Close the preview': 'Fermer l’aperçu',
   'The pages could not be made: {reason}': 'Les pages n’ont pas pu être faites\u00a0: {reason}',
+
+  // write/WritingSettingsPanel.tsx (lot 29)
+  'What the piece is written in: the published page, the exports, new charts’ numbers and dates, and what AI apps write in.': 'La langue du texte : la page publiée, les exports, les nombres et dates des nouveaux graphiques, et la langue dans laquelle écrivent les applications d’IA.',
+  'For AI apps and your AI: who reads the piece, its tone, what to avoid.': 'Pour les applications d’IA et votre IA : qui lit le texte, son ton, ce qu’il faut éviter.',
 };

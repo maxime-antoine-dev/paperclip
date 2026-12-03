@@ -356,9 +356,10 @@ export function CapsuleCard({ c, dim, open, dragging, onOpen, cites, onMove, hin
   const id = useId();
   const comments = marks.comments.get(c.id) ?? 0;
   const here = marks.here.get(c.id) ?? [];
+  const waiting = marks.anyAi && c.aiRequest === 'waiting';
   const status = STATUS_LABEL[c.status];
   const flags = [
-    c.check && t('to check'), c.aiRequest === 'waiting' && t('waiting for AI'), c.optional && t('optional'),
+    c.check && t('to check'), waiting && t('waiting for AI'), c.optional && t('optional'),
     comments && tn(comments, '{n} open comment', '{n} open comments'), here.length && hereLabel(here),
   ].filter(Boolean);
   const cite = [cites, c.locator].filter(Boolean).join(', ');
@@ -385,7 +386,7 @@ export function CapsuleCard({ c, dim, open, dragging, onOpen, cites, onMove, hin
       {/* What this row shows is said in the button's description. */}
       <span className="capsule__top" aria-hidden="true">
         <KindBadge kind={c.type} label />
-        {c.aiRequest === 'waiting' && <span className="mark mark--ai"><Sparkles size={12} /> {t('AI')}</span>}
+        {waiting && <span className="mark mark--ai"><Sparkles size={12} /> {t('AI')}</span>}
         <span className="grow" />
         <span className="swatch" data-status={c.status} title={t(status)}><StatusIcon status={c.status} /></span>
       </span>

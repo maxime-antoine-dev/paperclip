@@ -415,7 +415,6 @@ export const pages: Readonly<Record<string, string>> = {
   'privacy policy': 'politique de confidentialité',
   'A board of capsules: quotes, facts, data and ideas, sorted by topic, each marked from idea to written.': 'Un tableau de capsules : citations, faits, données et idées, rangés par thème, chacun suivi de l’idée jusqu’au texte rédigé.',
   'A library of your sources and their documents, cited where you use them.': 'Une bibliothèque de vos sources et de leurs documents, cités là où vous vous en servez.',
-  'Write the piece beside the board, with your own AI if you want, and export it to Word, PDF or Markdown.': 'Rédigez le texte à côté du tableau, avec votre propre IA si vous le souhaitez, et exportez-le en Word, PDF ou Markdown.',
   'Work on it with others, and publish the finished piece at a link, with interactive charts.': 'Travaillez-y à plusieurs, et publiez le texte fini à une adresse, avec des graphiques interactifs.',
   'Gather what you need to write, then write it.': 'Rassemblez de quoi écrire, puis écrivez.',
   'Collect the material for a piece of writing, sort it by topic, track what is written, and share it.': 'Rassemblez le matériau d’un texte, rangez-le par thème, suivez ce qui est rédigé, et partagez-le.',
@@ -460,4 +459,8 @@ export const pages: Readonly<Record<string, string>> = {
   'Show the board as': 'Afficher le tableau en',
   'Columns, by topic': 'Colonnes, par thème',
   'Search, or #tag': 'Rechercher, ou #tag',
+
+  // pages/LandingPage.tsx (lot 29)
+  'Work on it from ChatGPT or Claude: they read your boards and sources, add material, pictures and charts, and write and lay out the piece with you.': 'Travaillez-y depuis ChatGPT ou Claude : ils lisent vos tableaux et vos sources, ajoutent de la matière, des images et des graphiques, et rédigent et mettent en page le texte avec vous.',
+  'Write the piece beside the board, laid out as you like, and export it to Word, PDF or Markdown.': 'Rédigez le texte à côté du tableau, mis en page comme vous le voulez, et exportez-le en Word, PDF ou Markdown.',
 };

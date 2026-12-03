@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { BookOpen, Globe, LayoutGrid, PenLine } from 'lucide-react';
+import { BookOpen, Bot, Globe, LayoutGrid, PenLine } from 'lucide-react';
 import { Logo } from '../components/ui.tsx';
 import { t } from '../lib/i18n.ts';
 import { useSession } from '../lib/session.tsx';
@@ -16,7 +16,8 @@ export function LandingPage() {
   const features = [
     { icon: <LayoutGrid size={20} />, text: t('A board of capsules: quotes, facts, data and ideas, sorted by topic, each marked from idea to written.') },
     { icon: <BookOpen size={20} />, text: t('A library of your sources and their documents, cited where you use them.') },
-    { icon: <PenLine size={20} />, text: t('Write the piece beside the board, with your own AI if you want, and export it to Word, PDF or Markdown.') },
+    { icon: <Bot size={20} />, text: t('Work on it from ChatGPT or Claude: they read your boards and sources, add material, pictures and charts, and write and lay out the piece with you.') },
+    { icon: <PenLine size={20} />, text: t('Write the piece beside the board, laid out as you like, and export it to Word, PDF or Markdown.') },
     { icon: <Globe size={20} />, text: t('Work on it with others, and publish the finished piece at a link, with interactive charts.') },
   ];
   return (

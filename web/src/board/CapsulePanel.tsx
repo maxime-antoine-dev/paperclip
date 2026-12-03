@@ -22,6 +22,7 @@ import { CitedChart } from '../charts/CitedChart.tsx';
 import { GraphMaker } from '../charts/GraphMaker.tsx';
 import { isDataSource, type Via } from '../charts/dataset.ts';
 import { CapsuleComments } from './Comments.tsx';
+import { useCapsuleMarks } from './marks.ts';
 
 export type PanelState = null | { mode: 'view' | 'edit'; id: string } | { mode: 'add'; topic: string };
 
@@ -77,6 +78,7 @@ export function CapsulePanel(props: Props) {
 
 function View({ c, board, projectId, share, canEdit, dispatch, setState, sources, library, signedIn, meId, owner }: Props & { c: Capsule }) {
   const toast = useToast();
+  const { anyAi } = useCapsuleMarks();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [making, setMaking] = useState(false);
   const cited = c.sourceId ? sources.get(c.sourceId) : undefined;
@@ -174,7 +176,7 @@ function View({ c, board, projectId, share, canEdit, dispatch, setState, sources
         <dd>{added}{c.optional ? ` · ${t('optional')}` : ''}</dd>
       </dl>
 
-      {c.aiRequest === 'waiting' && (
+      {c.aiRequest === 'waiting' && anyAi && (
         <div className="callout callout--ai">
           <Mark kind="ai" bare />
           <div>

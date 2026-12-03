@@ -4,7 +4,6 @@
 // data, never the file. Saving puts the chart on the capsule, citing the data.
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link } from 'react-router';
 import { Sparkles, Upload } from 'lucide-react';
 import {
   CHART_KINDS, CHART_LANGS, chartProblems, cleanChart, colorTargets, colorWarnings, emptyChart, kindFits, renameColumn, roleTypes, rolesOf, sourceCaption,
@@ -19,7 +18,7 @@ import type { Op } from '@paperclip/core/ops';
 import { Button, Dialog, Field, Spinner, useToast, Mark } from '../components/ui.tsx';
 import { t } from '../lib/i18n.ts';
 import { SourceLine } from '../library/SourceBits.tsx';
-import { chartAi, useAiSettings, type ChartIdea } from '../server/ai.ts';
+import { chartAi, useHasAi, type ChartIdea } from '../server/ai.ts';
 import { errorText } from '../server/client.ts';
 import { addDocument, type AnySource } from '../server/library.ts';
 import { ChartFigure } from './ChartView.tsx';
@@ -59,6 +58,8 @@ function startingChart(c: Capsule, language: ChartLang | undefined): Chart {
 
 function Maker({ onClose, capsule, projectId, share, dispatch, sources, library, signedIn, language }: Props) {
   const toast = useToast();
+  // Lot 29: the AI's help only for someone who connected an AI here.
+  const hasAi = useHasAi();
   const theme = useChartTheme();
   const [sourceId, setSourceId] = useState(() => {
     const cited = capsule.sourceId ? sources.get(capsule.sourceId) : undefined;
@@ -211,7 +212,7 @@ function Maker({ onClose, capsule, projectId, share, dispatch, sources, library,
                 <ColourFields draft={draft} table={table} set={set} palette={theme.palette} surface={theme.surface} />
               </Section>
             )}
-            {signedIn && <Section title={t('Ask your AI')}>
+            {hasAi && <Section title={t('Ask your AI')}>
               <AiHelp draft={draft} read={read.read} trying={trying} onTry={setTrying} onUse={(c) => { setDraft(c); setTrying(null); }} />
             </Section>}
           </>
@@ -613,18 +614,11 @@ type Idea = ChartIdea & { fitted: Chart; notes: string[] };
 function AiHelp({ draft, read, trying, onTry, onUse }: {
   draft: Chart; read: ReadResult; trying: Chart | null; onTry: (c: Chart | null) => void; onUse: (c: Chart) => void;
 }) {
-  const settings = useAiSettings();
   const [busy, setBusy] = useState<'suggest' | 'change' | null>(null);
   const [ask, setAsk] = useState('');
   const [ideas, setIdeas] = useState<Idea[]>([]);
   const [error, setError] = useState('');
   const [notes, setNotes] = useState<string[]>([]);
-  const usable = settings.data?.connections.some((c) => c.usable);
-
-  if (settings.isPending) return <Spinner />;
-  if (!usable) {
-    return <p className="panel__meta">{t('Connect your own AI in')} <Link to="/settings">{t('Settings')}</Link> {t('and it can suggest charts for this data, or change one as you ask.')}</p>;
-  }
 
   async function run(mode: 'suggest' | 'change') {
     setBusy(mode);

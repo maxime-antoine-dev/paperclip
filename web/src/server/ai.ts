@@ -7,6 +7,7 @@ import type { AiProviderId } from '@paperclip/core/ai';
 import { apiErrorOf, client, unwrap, NetworkError, type Schemas } from './client.ts';
 import { keys, queryClient } from './query-client.ts';
 import { t } from '../lib/i18n.ts';
+import { useSession } from '../lib/session.tsx';
 
 export type AiConnection = Schemas['AiConnectionDto'];
 export type AiSettings = Schemas['AiSettingsDto'];
@@ -18,7 +19,32 @@ export type ConnectedApps = Schemas['ConnectedAppsDto'];
 export type ChartIdea = Schemas['ChartIdeaDto'];
 
 export function useAiSettings(enabled = true) {
-  return useQuery({ queryKey: keys.aiSettings, enabled, queryFn: () => unwrap(client.GET('/api/ai/connections')) });
+  // Every change to the connections refetches it (settingsChanged), so it can be kept a while:
+  // the AI buttons of each block ask for it.
+  return useQuery({ queryKey: keys.aiSettings, enabled, staleTime: 5 * 60_000, queryFn: () => unwrap(client.GET('/api/ai/connections')) });
+}
+
+/**
+ * Lot 29: whether the AI inside paperclip can run for this person: they connected one that
+ * works (their own key, or this server's Ollama). False until that is known, so no AI button
+ * shows and then goes, and false for someone not signed in. An AI app connected over MCP
+ * does not count: these buttons cannot reach it.
+ */
+export function useHasAi(): boolean {
+  const { me } = useSession();
+  const settings = useAiSettings(Boolean(me));
+  return Boolean(me) && (settings.data?.connections ?? []).some((c) => c.usable);
+}
+
+/**
+ * Lot 29: whether some AI can take up a capsule's request: the one inside paperclip, or an
+ * AI app connected over MCP (lot 31 has apps answer requests).
+ */
+export function useAnyAi(): boolean {
+  const { me } = useSession();
+  const inApp = useHasAi();
+  const apps = useConnectedApps(Boolean(me));
+  return inApp || (Boolean(me) && (apps.data?.apps.length ?? 0) > 0);
 }
 
 const settingsChanged = () => queryClient.invalidateQueries({ queryKey: keys.aiSettings });
@@ -130,8 +156,9 @@ export async function clearChat(projectId: string) {
   queryClient.setQueryData<Chat>(keys.chat(projectId), { messages: [], proposals: [] });
 }
 
-export function useConnectedApps() {
-  return useQuery({ queryKey: keys.apps, queryFn: () => unwrap(client.GET('/api/apps')) });
+export function useConnectedApps(enabled = true) {
+  // An app is connected from the app itself, in another tab: coming back here refetches it.
+  return useQuery({ queryKey: keys.apps, enabled, staleTime: 60_000, queryFn: () => unwrap(client.GET('/api/apps')) });
 }
 
 export async function disconnectApp(clientId: string) {

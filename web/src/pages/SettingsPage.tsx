@@ -78,8 +78,8 @@ export function SettingsPage() {
           </Field>
         </section>
 
-        <AiConnectionsCard />
         <ConnectedAppsCard />
+        <AiConnectionsCard />
 
         <section className="card">
           <h2>{t('Install the app')}</h2>

@@ -62,12 +62,12 @@ export function WritingSettingsPanel({ open, onClose, writing, dispatch }: {
             </label>
           ))}
         </fieldset>
-        <Field label={t('Language')} htmlFor="ws-language" hint={t('What the piece is written in: the published page, the exports, new charts’ numbers and dates, and what your AI writes in.')}>
+        <Field label={t('Language')} htmlFor="ws-language" hint={t('What the piece is written in: the published page, the exports, new charts’ numbers and dates, and what AI apps write in.')}>
           <select id="ws-language" value={language} onChange={(e) => setLanguage(e.target.value as PieceLang)}>
             {PIECE_LANGS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
           </select>
         </Field>
-        <Field label={t('Style')} htmlFor="ws-style" hint={t('For your AI: who reads the piece, its tone, what to avoid.')}>
+        <Field label={t('Style')} htmlFor="ws-style" hint={t('For AI apps and your AI: who reads the piece, its tone, what to avoid.')}>
           <textarea id="ws-style" rows={3} value={style} maxLength={WRITING_LIMITS.style} onChange={(e) => setStyle(e.target.value)}
             placeholder={t('For a general audience. Short sentences, no jargon.')} />
         </Field>
