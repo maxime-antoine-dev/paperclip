@@ -18,6 +18,9 @@
 | 14 | Lighter builds: routes loaded on demand, a smaller precache and API image | Proposed |
 | 15 | TypeORM 1 and an `npm audit` pass | Proposed |
 | 25 | AI apps bring files: a picture or a table from the conversation or a link, a chart made from a table, and projects renamed, through the connector | **Done**, deployed on the owner's server (asked after deploying, built before 14) |
+| 26 | Document styles: a style sheet per project (each text type's font, size, weight, italic, underline, colour, spacing; the page, page numbers, header and footer, table of contents), for Write mode, Word, the print view and published pages, set by AI apps too | Proposed |
+| 27 | Footnotes and headings in the text: numbered notes of one's own, headings 2 and 3, for every output and for AI apps | Proposed |
+| 28 | A paged preview, and the PDF it prints: real pages, page numbers, notes at the foot of the page, the table of contents with its page numbers | Proposed, after 26 and 27 |
 
 Lots 1 to 13 are done, and paperclip runs on the owner's server (below), with sign-ups
 closed until its operator, terms and email are set. Lots 14 and 15 do not block opening

@@ -30,6 +30,9 @@ means the lot must not close the door on a later one. It does not mean building 
 | 6 Everyday comfort | 4 for the piece's language, 9 for the published page's words | More interface languages: one dictionary file each, checked by the same test. Undo across tabs: inverses are plain operations, computed by core. A read-only public board: the list and table views render without editing. |
 | 7 Public server | 9 for the pages it lets readers report, 5 for quotas that follow `owner_id` | More than one server: quotas, reports, suspensions and terms are rows, and the in-memory limits all go through one `RateLimiter`. An error-reporting service: every error goes through one logger. Emailing friend requests: the per-address mail limit is there. Per-account AI limits, should the server ever pay for AI. |
 | 11 Design pass | 1 to 10 | Tailwind: the tokens carry its names, so its theme file can replace `tokens.css`. Lot 13: one `SidePanel`, one `Menu`, one `Mark` to fix for the keyboard and screen readers. |
+| 26 Document styles | 4 (writing settings, exports), 11 (fonts and tokens) | Lot 28: the style sheet the preview paginates. More fonts: one entry each in the list. A style library shared between projects: a sheet is one object to copy. |
+| 27 Footnotes and headings | 4 (the Markdown tree and its outputs) | Lot 28: notes placed at the foot of their page. |
+| 28 Paged preview and PDF | 26 and 27 | A PDF made on the server, should one ever be needed without a browser. |
 | 12 Abuse limits | 7 | A shared limiter with more than one server: the budget and the cached usages are one service each. Paid storage, should it ever come: the quota reads one number per account. Lot 22's per-account fetch limits: `WriteBudget` is the shape of one. |
 
 ## Lot 1: Foundation (done)
@@ -283,6 +286,54 @@ What was verified is in [STATUS.md](../STATUS.md).
 
 Left out, with reasons: other documents from the conversation (lot 21's library intake),
 and files from Claude, which sends none to connectors.
+
+### Lot 26: Document styles (proposed)
+
+Asked by the owner on 2026-12-03: a layout as customisable as a word processor's, set by
+the person or by an AI app. Each project gets a style sheet, in a **Layout** panel of Write
+mode:
+
+- **Text types**: title, heading 1 (the sections), headings 2 and 3 (in a capsule's text,
+  lot 27), body, quote, list, caption (under a figure, with its source), note, references,
+  header and footer. For each: the font, size, bold, italic, underline, colour, capitals,
+  alignment, line height, space before and after, indent.
+- **The page**: A4 or Letter, margins, page numbers (on or off, the page they start from,
+  where, 1 or i), the header and footer's text (title, author, date), and a table of
+  contents (on or off, how deep, its title).
+- **Kept in the board's writing settings**, changed by `updateWriting` as the others are:
+  in the history, undone, live for everyone, replayed the same everywhere. Core checks it
+  (`cleanLayout`); each preset brings its own sheet (a thesis numbered, an article plain).
+- **One sheet for every output**: Write mode's page, the print view, Word (its own styles,
+  page numbers from the chosen page, a table of contents Word fills on opening, the fonts
+  embedded) and published pages (fonts, sizes and colours, not the page). Markdown keeps
+  the structure only.
+- **Fonts**: about twelve free families (serif, sans and mono, under the OFL), served by
+  paperclip since the Content-Security-Policy allows no other, WOFF2 for pages and TTF to
+  embed in Word, fetched only when a project uses them and not precached (lot 14).
+- **AI apps**: `read_layout` and `set_layout`, a part at a time ("heading 1 in Source
+  Serif, 20 pt, dark blue"), checked like a person's change and credited.
+
+### Lot 27: Footnotes and headings in the text (proposed)
+
+- **Notes of one's own**: `^[the note]` in a capsule's text, numbered with the citation
+  notes in the order of the piece; a **Note** button in the editor. Real notes in Word, at
+  the foot of their page in the preview and the PDF (lot 28), at the end of a published
+  page, `[^n]` notes in Markdown.
+- **Headings 2 and 3** in a capsule's text (`##`, `###`), which the table of contents lists.
+- **AI apps and the project chat** know the syntax (the connector's instructions and the
+  writing prompts): they add and change notes through the text, and `read_board` counts
+  them.
+
+### Lot 28: A paged preview, and the PDF it prints (proposed)
+
+- **Preview** in Write mode: the piece cut into real pages with the project's style sheet,
+  by Paged.js (MIT), with page numbers from the chosen page, header and footer, the table
+  of contents with its page numbers, notes at the foot of their page, figures kept whole.
+- **The PDF is printed from those same pages**, so it is the preview. Today's print view
+  puts notes at the end, because browsers do not place notes at the foot of a page;
+  Paged.js does.
+- **Word follows the same styles** but lays its pages out itself: close to the preview,
+  not identical (decided).
 
 ### Lot 14: Lighter builds
 
@@ -578,6 +629,17 @@ server's messages in the interface's language.
     read through it rather than being a live region themselves.
   - **The status stays a native select**, not the design's chip with a menu.
 
+- **2026-12-03, document layout (lots 26 to 28)**, the owner's choices:
+  - **The preview is the PDF, exactly; Word is close.** The PDF is printed from the
+    preview's pages. Word lays its pages out itself, so its line and page breaks may
+    differ; making Word exact would mean converting on the server (LibreOffice on the
+    VPS), too heavy for what it brings.
+  - **About twelve font families**, chosen, free and served by paperclip, rather than a
+    large catalogue to host and keep up.
+  - **Published pages take the fonts, sizes and colours** of the style sheet, not the
+    page settings, which mean nothing on the web.
+  - **Word gets its fonts embedded**: the document shows as styled on any machine, for a
+    few hundred kilobytes more.
 - **2026-12-03, AI apps bring files (lot 25)**:
   - **A file reaches the server as a link it fetches**, never as bytes written into a
     tool's arguments, which an AI cannot do for a real file: ChatGPT's file inputs give a
