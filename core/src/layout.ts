@@ -12,6 +12,11 @@ import { cssFamily, isFontId, type FontId } from './fonts.ts';
 
 export const TEXT_KINDS = [
   { id: 'title', label: 'Title', help: 'The title of the piece.' },
+  // Lot 37: the front matter under the title.
+  { id: 'subtitle', label: 'Subtitle', help: 'The line under the title.' },
+  { id: 'authors', label: 'Authors', help: 'The authors’ names under the title.' },
+  { id: 'affiliation', label: 'Affiliations', help: 'Where the authors work or study, under their names.' },
+  { id: 'abstract', label: 'Abstract', help: 'The abstract’s text (its heading is a Heading 1).' },
   { id: 'h1', label: 'Heading 1', help: 'The heading of each section.' },
   { id: 'h2', label: 'Heading 2', help: 'A heading in a capsule’s text, written ## Heading.' },
   { id: 'h3', label: 'Heading 3', help: 'A smaller heading, written ### Heading.' },
@@ -147,6 +152,11 @@ const style = (over: Partial<TextStyle> = {}): TextStyle => ({
 const BASE: Layout = {
   styles: {
     title: style({ size: 26, lineHeight: 1.15, spaceAfter: 18 }),
+    // Lot 37: boards from before have none stored, and take these.
+    subtitle: style({ size: 15, italic: true, lineHeight: 1.3, spaceBefore: 0, spaceAfter: 12 }),
+    authors: style({ size: 12, lineHeight: 1.35, spaceAfter: 2 }),
+    affiliation: style({ size: 9.5, italic: true, lineHeight: 1.3, spaceAfter: 2 }),
+    abstract: style({ size: 10, lineHeight: 1.45, spaceAfter: 6 }),
     h1: style({ font: 'instrument-sans', size: 15, bold: true, lineHeight: 1.25, spaceBefore: 22, spaceAfter: 8 }),
     h2: style({ font: 'instrument-sans', size: 12.5, bold: true, lineHeight: 1.3, spaceBefore: 14, spaceAfter: 6 }),
     h3: style({ font: 'instrument-sans', size: 11, bold: true, lineHeight: 1.3, spaceBefore: 10, spaceAfter: 4 }),
@@ -527,5 +537,5 @@ export const LAYOUT_GUIDE = `A project's layout has two parts.
 "figures": how pictures and charts sit: width (percent of the text width, ${LAYOUT_LIMITS.figureWidth.join(' to ')}), align (left, center, right), caption (below or above), numbered ("Figure 1." before each caption), label (the word before the number, "" for "Figure" in the piece's language), border (a thin line around pictures).
 A text style's firstLine (points, ${LAYOUT_LIMITS.firstLine.join(' to ')}) sets the first line of each paragraph further in.
 One figure's own width and alignment, a page break before any block, and keeping a figure on the same page as its text are set on its capsule with change_board: {"op": "updateCapsule", "id": "<capsule id>", "patch": {"display": {"width": 40, "align": "right", "wrap": true, "breakBefore": true, "keep": true}}}; "wrap" lets the text run beside a figure on the left or the right (at most 70% wide); "display": null takes them away. A figure's caption is the capsule's "caption" field.
-A section starts a new page with {"op": "updateTopic", "id": "<topic id>", "patch": {"newPage": true}}. The subtitle, authors and abstract shown under the title are writing settings: {"op": "updateWriting", "patch": {"subtitle": "...", "authors": "...", "abstract": "..."}}.
+A section starts a new page with {"op": "updateTopic", "id": "<topic id>", "patch": {"newPage": true}}. The subtitle, authors and abstract shown under the title are writing settings: {"op": "updateWriting", "patch": {"subtitle": "...", "authors": [{"name": "Ada Lovelace", "affiliation": "University of London"}, {"name": "Charles Babbage"}], "abstract": "..."}}; the authors in order, an affiliation shared by several written once, numbered when there are more than one. Their look is the subtitle, authors, affiliation and abstract text types.
 A change gives only what changes, as nested objects; null puts a setting back to the preset's.`;

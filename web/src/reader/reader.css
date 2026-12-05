@@ -80,12 +80,16 @@ li:target { background: var(--color-accent-soft); border-radius: var(--radius-sm
 .figure img, .chart__still { margin-left: inherit; margin-right: inherit; }
 .figure[data-border] img { border: 1px solid currentColor; border-radius: 0; }
 .figure > figcaption:first-child, .chart > figcaption:first-child { margin: 0 0 var(--space-2); }
-/* Lot 36: the front matter under the title; a block holds its figure and text, so text
-   wrapped around a figure ends with the block; a long link in a caption wraps. */
+/* Lot 36: the front matter under the title; a long link in a caption wraps (lot 37: text
+   after a figure on a side runs beside it from the blocks that follow). */
 .reader__subtitle { margin: var(--space-2) 0 0; color: var(--color-ink-muted); }
 .reader__authors { margin: var(--space-2) 0 0; font-family: var(--font-sans); font-size: var(--text-md); }
+.reader__affiliation { margin: 0; font-size: var(--text-sm); color: var(--color-ink-muted); }
+.reader__authors sup, .reader__affiliation sup { font-size: 0.7em; line-height: 0; }
 .piece__abstract { margin: var(--space-6) 0; }
-.piece__block { display: flow-root; }
+/* Lot 37: the text after a figure on a side runs beside it until the next figure or the section's end. */
+.piece__section { display: flow-root; }
+.piece__block--figure { clear: both; }
 .piece--published figcaption { overflow-wrap: anywhere; }
 @media (max-width: 560px) {
   .piece__block > figure[style*="float"] { float: none !important; width: 100% !important; margin: var(--space-6) 0 !important; }

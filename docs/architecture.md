@@ -139,7 +139,8 @@ A project is one **board**, stored as a JSON document in `project.state`:
   the blank preset with notes. One saved before lot 6 has no language until one is chosen:
   it reads as English, and its AI still writes in the language of the material. Changing
   another setting, undoing, or importing such a board keeps it that way. Lot 36 added the
-  front matter, `subtitle`, `authors` and `abstract`, each absent until set.
+  front matter, `subtitle`, `authors` and `abstract`, each absent until set; since lot 37
+  `authors` is a list of `{name, affiliation}` (a lot 36 line of text reads as one author).
 - **trash**: deleted capsules, kept so they can be restored.
 
 Limits on sizes and counts are in `LIMITS` (`core/src/model.ts`). A board is capped at
@@ -364,7 +365,10 @@ Lot 4 turns the board into the piece it becomes, without a second copy of the te
   `piece.checks`, what the checks found (cross-references that point nowhere, figures
   referred to while unnumbered, written blocks with no link to the one before). A figure
   may be kept with its text and have the text wrapped around it (`display.keep`, `wrap`):
-  a float in Write mode, the preview and published pages, a floating table in Word. An
+  a float in Write mode, the preview and published pages, a floating table in Word; since
+  lot 37 the text of the blocks after it runs beside it too, outside Write mode. Lot 37 also
+  gives the byline (`bylineOf`: authors with the numbers of their affiliations) and the front
+  matter's text types (subtitle, authors, affiliation, abstract). An
   open preview makes its pages again when the board changes, drawing only the figures
   that changed.
 - **The piece has its own language** (lot 6), apart from the interface's: the published

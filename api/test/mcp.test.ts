@@ -243,7 +243,7 @@ describe('MCP connector', () => {
     const read = JSON.parse(await ok('read_layout', { projectId: pid }));
     expect(read.layout.styles.h1).toMatchObject({ font: 'instrument-sans', bold: true });
     expect(read.fonts.map((f: any) => f.id)).toContain('source-serif-4');
-    expect(read.textTypes.map((k: any) => k.id)).toEqual(['title', 'h1', 'h2', 'h3', 'body', 'quote', 'list', 'caption', 'note', 'references', 'header', 'footer']);
+    expect(read.textTypes.map((k: any) => k.id)).toEqual(['title', 'subtitle', 'authors', 'affiliation', 'abstract', 'h1', 'h2', 'h3', 'body', 'quote', 'list', 'caption', 'note', 'references', 'header', 'footer']);
     expect(await ok('set_layout', { projectId: pid, layout: { styles: { h1: { font: 'source-serif-4', size: 20, color: '#1F3A5F' } }, page: { numbers: { place: 'bottom-right' }, contents: { show: true } } } }))
       .toContain('Change the writing settings: layout (heading 1), layout (page numbers), layout (table of contents)');
     const after = JSON.parse(await ok('read_layout', { projectId: pid })).layout;

@@ -105,7 +105,8 @@ version or run your own.
   Export to Word (with real footnotes), PDF or Markdown, laid out as the preset says: an
   annex of sources for an investigation, a script with timings and show notes for a
   podcast.
-- **Shape the piece**: a subtitle, the authors and an abstract under the title; a section's
+- **Shape the piece**: a subtitle, the authors and co-authors with their affiliations, and
+  an abstract under the title, each styled on its own; a section's
   own title in the piece, a hidden heading, a new page; sections moved anywhere; "see
   {fig:…}" and "{sec:…}" references that read "Figure 3" and "Section 4" in the real order;
   a caption per figure; "Ibid." and short forms in the notes; a figure on a side with the

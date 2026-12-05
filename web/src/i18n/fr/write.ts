@@ -219,6 +219,12 @@ export const write: Readonly<Record<string, string>> = {
   // The text types, their capitals and alignments, and where page numbers go (core's layout.ts).
   'Title': 'Titre',
   'The title of the piece.': 'Le titre de la pièce.',
+  // Lot 37: the front matter's text types.
+  'The line under the title.': 'La ligne sous le titre.',
+  'The authors’ names under the title.': 'Les noms des auteurs sous le titre.',
+  'Affiliations': 'Affiliations',
+  'Where the authors work or study, under their names.': 'Où les auteurs travaillent ou étudient, sous leurs noms.',
+  'The abstract’s text (its heading is a Heading 1).': 'Le texte du résumé (son titre est un Titre 1).',
   'Heading 1': 'Titre 1',
   'The heading of each section.': 'Le titre de chaque section.',
   'Heading 2': 'Titre 2',
@@ -314,7 +320,13 @@ export const write: Readonly<Record<string, string>> = {
   'Start the section on a new page': 'Commencer la section sur une nouvelle page',
   'Copy a reference to this section': 'Copier un renvoi à cette section',
   'Under the title': 'Sous le titre',
-  'As they should read, like “Ada Lovelace and Charles Babbage”.': 'Tels qu’ils doivent apparaître, comme «\u00a0Ada Lovelace et Charles Babbage\u00a0».',
+  // Lot 37: the authors, each with an affiliation.
+  'In the order they should read. Authors who share an affiliation give it the same way: it is written once, numbered when there are several.': 'Dans l’ordre où ils doivent apparaître. Les auteurs qui partagent une affiliation l’écrivent de la même façon\u00a0: elle n’apparaît qu’une fois, numérotée s’il y en a plusieurs.',
+  'Name of author {n}': 'Nom de l’auteur {n}',
+  'Affiliation of author {n}': 'Affiliation de l’auteur {n}',
+  'Affiliation (optional)': 'Affiliation (facultative)',
+  'Add a co-author': 'Ajouter un co-auteur',
+  'Add an author': 'Ajouter un auteur',
   'Abstract': 'Résumé',
   'Shown before the first section, under its own heading. Markdown, like a capsule’s text.': 'Affiché avant la première section, sous son propre titre. En Markdown, comme le texte d’une capsule.',
 };

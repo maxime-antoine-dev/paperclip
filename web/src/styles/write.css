@@ -268,7 +268,14 @@
 /* Lot 36: the front matter under the title; a section's hidden heading; a block's connector
    and what the checks found; the cross-reference button beside the note button. */
 .piece__subtitle { margin: 0 0 var(--space-2); color: var(--color-ink-muted); }
-.piece__authors { margin: 0 0 var(--space-2); font-family: var(--font-sans); font-size: var(--text-sm); }
+.piece__authors { margin: 0 0 var(--space-1); }
+/* Lot 37: an affiliation's mark; the authors' rows in the writing settings. */
+.piece__authors sup, .piece__affiliation sup { font-size: 0.7em; line-height: 0; }
+.authors-edit { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.authors-edit legend { font-weight: 500; font-size: var(--text-sm); margin-bottom: 6px; }
+.authors-edit__row { display: grid; grid-template-columns: 1fr 1fr auto auto auto; gap: var(--space-1); align-items: center; }
+.authors-edit__row input { min-width: 0; }
+.authors-edit > .btn { align-self: flex-start; }
 .piece__abstract { margin: var(--space-4) 0; }
 .piece__section--hidden > .piece__head h2 { color: var(--color-ink-faint); }
 .block__connector { display: flex; gap: 4px; align-items: baseline; margin: 0 0 var(--space-1); font-family: var(--font-sans); font-size: var(--text-xs); color: var(--color-ink-muted); font-style: italic; }
@@ -276,8 +283,9 @@
 .block__ref-btn { display: inline-block; margin-left: var(--space-1); }
 .block__ref-btn > .menu > button { padding: 2px 8px; font-size: var(--text-xs); }
 .block__editor:not(:focus-within) .block__ref-btn { visibility: hidden; }
-/* Lot 36: a block holds the text wrapped around its figure; a long link in a caption wraps. */
-.block__body, .paged-piece .print-block { display: flow-root; }
+/* Lot 36: in Write mode a block holds the text wrapped around its figure (the preview, Word
+   and published pages run the next blocks beside it too, lot 37); a long link in a caption wraps. */
+.block__body { display: flow-root; }
 .block__caption { overflow-wrap: anywhere; }
 @media (max-width: 640px) {
   .block__figure--wrap { float: none !important; width: 100% !important; margin: 18px 0 22px !important; }

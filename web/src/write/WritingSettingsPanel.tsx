@@ -4,9 +4,10 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import type { Op } from '@paperclip/core/ops';
-import { CITATION_STYLES, PIECE_LANGS, PRESETS, WRITING_LIMITS, presetOf, type CitationStyle, type PieceLang, type PresetId, type Writing } from '@paperclip/core/writing';
+import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import { authorsOf, CITATION_STYLES, PIECE_LANGS, PRESETS, WRITING_LIMITS, presetOf, type Author, type CitationStyle, type PieceLang, type PresetId, type Writing } from '@paperclip/core/writing';
 import { t } from '../lib/i18n.ts';
-import { Button, Field, SidePanel } from '../components/ui.tsx';
+import { Button, Field, IconButton, SidePanel } from '../components/ui.tsx';
 
 export function WritingSettingsPanel({ open, onClose, writing, dispatch }: {
   open: boolean; onClose: () => void; writing: Writing; dispatch: (op: Op) => string | null;
@@ -18,7 +19,8 @@ export function WritingSettingsPanel({ open, onClose, writing, dispatch }: {
   const [language, setLanguage] = useState<PieceLang>(writing.language);
   // Lot 36: the front matter.
   const [subtitle, setSubtitle] = useState(writing.subtitle ?? '');
-  const [authors, setAuthors] = useState(writing.authors ?? '');
+  // Lot 37: the authors in order, each with an affiliation; an empty row is dropped on saving.
+  const [authors, setAuthors] = useState<Author[]>(authorsOf(writing));
   const [abstract, setAbstract] = useState(writing.abstract ?? '');
   const [error, setError] = useState('');
 
@@ -30,7 +32,7 @@ export function WritingSettingsPanel({ open, onClose, writing, dispatch }: {
     setLength(writing.length == null ? '' : String(writing.length));
     setLanguage(writing.language);
     setSubtitle(writing.subtitle ?? '');
-    setAuthors(writing.authors ?? '');
+    setAuthors(authorsOf(writing));
     setAbstract(writing.abstract ?? '');
     setError('');
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -40,7 +42,7 @@ export function WritingSettingsPanel({ open, onClose, writing, dispatch }: {
     const n = length.trim() === '' ? null : Number(length);
     // The language only when it changed: a board from before lot 6 that never chose one keeps
     // its AI writing in the language of the material.
-    const err = dispatch({ op: 'updateWriting', patch: { preset, citations, style, length: n, ...(language !== writing.language ? { language } : {}), subtitle, authors, abstract } });
+    const err = dispatch({ op: 'updateWriting', patch: { preset, citations, style, length: n, ...(language !== writing.language ? { language } : {}), subtitle, authors: authors.filter((a) => a.name.trim() || a.affiliation?.trim()), abstract } });
     if (err) { setError(err); return; }
     onClose();
   }
@@ -54,9 +56,24 @@ export function WritingSettingsPanel({ open, onClose, writing, dispatch }: {
           <Field label={t('Subtitle')} htmlFor="ws-subtitle">
             <input id="ws-subtitle" value={subtitle} maxLength={WRITING_LIMITS.subtitle} onChange={(e) => setSubtitle(e.target.value)} />
           </Field>
-          <Field label={t('Authors')} htmlFor="ws-authors" hint={t('As they should read, like “Ada Lovelace and Charles Babbage”.')}>
-            <input id="ws-authors" value={authors} maxLength={WRITING_LIMITS.authors} onChange={(e) => setAuthors(e.target.value)} />
-          </Field>
+          <fieldset className="authors-edit">
+            <legend>{t('Authors')}</legend>
+            <p className="muted">{t('In the order they should read. Authors who share an affiliation give it the same way: it is written once, numbered when there are several.')}</p>
+            {authors.map((a, i) => (
+              <div key={i} className="authors-edit__row">
+                <input aria-label={t('Name of author {n}', { n: i + 1 })} placeholder={t('Name')} value={a.name} maxLength={WRITING_LIMITS.author}
+                  onChange={(e) => setAuthors(authors.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
+                <input aria-label={t('Affiliation of author {n}', { n: i + 1 })} placeholder={t('Affiliation (optional)')} value={a.affiliation ?? ''} maxLength={WRITING_LIMITS.affiliation}
+                  onChange={(e) => setAuthors(authors.map((x, j) => (j === i ? { ...x, affiliation: e.target.value } : x)))} />
+                <IconButton label={t('Move up')} disabled={i === 0} onClick={() => setAuthors(swap(authors, i, i - 1))}><ArrowUp size={15} /></IconButton>
+                <IconButton label={t('Move down')} disabled={i === authors.length - 1} onClick={() => setAuthors(swap(authors, i, i + 1))}><ArrowDown size={15} /></IconButton>
+                <IconButton label={t('Remove')} onClick={() => setAuthors(authors.filter((_, j) => j !== i))}><Trash2 size={15} /></IconButton>
+              </div>
+            ))}
+            {authors.length < WRITING_LIMITS.authorCount && (
+              <Button size="sm" onClick={() => setAuthors([...authors, { name: '' }])}><Plus size={15} /> {authors.length ? t('Add a co-author') : t('Add an author')}</Button>
+            )}
+          </fieldset>
           <Field label={t('Abstract')} htmlFor="ws-abstract" hint={t('Shown before the first section, under its own heading. Markdown, like a capsule’s text.')}>
             <textarea id="ws-abstract" rows={5} value={abstract} maxLength={WRITING_LIMITS.abstract} onChange={(e) => setAbstract(e.target.value)} />
           </Field>
@@ -102,3 +119,9 @@ export function WritingSettingsPanel({ open, onClose, writing, dispatch }: {
     </SidePanel>
   );
 }
+
+const swap = <T,>(list: readonly T[], i: number, j: number): T[] => {
+  const out = [...list];
+  [out[i], out[j]] = [out[j], out[i]];
+  return out;
+};

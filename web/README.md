@@ -381,6 +381,11 @@ panel ([`write/LayoutPanel.tsx`](src/write/LayoutPanel.tsx)) and by AI apps.
   those whose capsule or data changed. Word writes a wrapped picture as a floating table on
   its side, a kept figure with `keepNext`, a hidden heading as none, and the front matter
   under the title.
+- **Front matter** (lot 37): the writing settings list the authors as rows (name and
+  affiliation, moved and removed); `FrontMatter.tsx` writes the subtitle, the byline and the
+  abstract in their own text types for Write mode and the preview, and Word has styles of
+  the same names. In the preview the text after a figure on a side runs beside it until the
+  next figure or the section's end (`print-block--figure` clears).
 
 ## Notes and headings
 

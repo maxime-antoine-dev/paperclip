@@ -416,7 +416,7 @@ export function applyOp(board: Board, op: Op, ctx: { at: string; by: Actor }): B
       const now = writingOf(b);
       const next: Partial<Writing> = { ...now, ...patch };
       // Lot 36: an emptied front matter field leaves no trace, as on boards that never set it.
-      for (const k of FRONT_KEYS) if (!next[k]) delete next[k];
+      for (const k of FRONT_KEYS) if (!next[k] || (Array.isArray(next[k]) && !next[k].length)) delete next[k];
       // Lot 26: a layout change is merged into what the board stores, not put in its place.
       if (patch.layout) {
         const layout = storedLayout(now.layout, patch.layout);

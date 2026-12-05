@@ -11,7 +11,7 @@ import { pieceMarkdown } from '@paperclip/core/piece-markdown';
 import { fontFile, fontOf, type FontId } from '@paperclip/core/fonts';
 import { figureDisplay, layoutFonts, layoutOf, pageLine, PAGE_SIZES, PAPER_INK, type CapsuleDisplay, type TextKind } from '@paperclip/core/layout';
 import type { Board } from '@paperclip/core/model';
-import { annexOf, assemblePiece, figureLabel, figureNumbers, numberedCaption, pieceTerms, sectionHeading, type CiteSource, type Piece, type PieceBlock } from '@paperclip/core/writing';
+import { annexOf, assemblePiece, bylineOf, figureLabel, figureNumbers, numberedCaption, pieceTerms, sectionHeading, type CiteSource, type Piece, type PieceBlock } from '@paperclip/core/writing';
 import { isDataSource, loadDocumentBytes, prepare, type Via } from '../charts/dataset.ts';
 import { download, pngOf, svgOf } from '../charts/echarts.ts';
 import { lightChartTheme } from '../charts/theme.ts';
@@ -264,8 +264,9 @@ async function toDocx(piece: Piece, title: string, figures: ReadonlyMap<string, 
     named('Header', 'header', 'header'), named('Footer', 'footer', 'footer'),
     // The contents' own title: a heading's look, without being listed in the contents.
     named('ContentsTitle', 'Contents Title', 'h1'),
-    // Lot 36: the front matter's subtitle, in a heading 2's look, not listed in the contents.
-    named('Subtitle', 'Subtitle', 'h2'),
+    // Lots 36 and 37: the front matter, each part in its own text type.
+    named('Subtitle', 'Subtitle', 'subtitle'), named('Authors', 'Authors', 'authors'),
+    named('Affiliation', 'Affiliation', 'affiliation'), named('Abstract', 'Abstract', 'abstract'),
   ];
 
   const runs = (nodes: readonly Inline[], f: Style = {}): Child[] => nodes.flatMap((n): Child[] => {
@@ -285,11 +286,12 @@ async function toDocx(piece: Piece, title: string, figures: ReadonlyMap<string, 
   const line = (md: string, f: Style = {}) => runs(parseInline(md), f);
   let lists = 0;
 
-  const blocksOf = (blocks: readonly MdBlock[], tail: Child[], lead: Child[]): Part[] => blocks.flatMap((b, i): Part[] => {
+  // Lot 37: `para` is the style of its paragraphs (the abstract's), Normal otherwise.
+  const blocksOf = (blocks: readonly MdBlock[], tail: Child[], lead: Child[], para?: string): Part[] => blocks.flatMap((b, i): Part[] => {
     const end = i === blocks.length - 1 ? tail : [];
     const start = i === 0 ? lead : [];
     switch (b.t) {
-      case 'p': return [new d.Paragraph({ children: [...start, ...runs(b.c), ...end] })];
+      case 'p': return [new d.Paragraph({ ...(para ? { style: para } : {}), children: [...start, ...runs(b.c), ...end] })];
       case 'h': return [new d.Paragraph({ heading: b.level === 2 ? d.HeadingLevel.HEADING_2 : d.HeadingLevel.HEADING_3, children: [...start, ...runs(b.c), ...end] })];
       case 'quote': return [new d.Paragraph({ style: 'Quote', children: [...start, ...runs(b.c), ...end] })];
       case 'list': {
@@ -368,15 +370,26 @@ async function toDocx(piece: Piece, title: string, figures: ReadonlyMap<string, 
 
   // Lot 36: the front matter goes with the title: its subtitle and authors under it.
   const front = piece.front;
+  const byline = bylineOf(front.authors);
   const titleParas: Part[] = [
     new d.Paragraph({ heading: d.HeadingLevel.TITLE, children: [new d.TextRun(title)] }),
     ...(front.subtitle ? [new d.Paragraph({ style: 'Subtitle', children: [new d.TextRun(front.subtitle)] })] : []),
-    ...(front.authors ? [new d.Paragraph({ children: [new d.TextRun(front.authors)] })] : []),
+    ...(byline.names.length ? [new d.Paragraph({
+      style: 'Authors',
+      children: byline.names.flatMap((n, i) => [
+        ...(i === 0 ? [] : [new d.TextRun(i === byline.names.length - 1 ? ` ${terms.and} ` : ', ')]),
+        new d.TextRun(n.name), ...(n.mark ? [new d.TextRun({ text: n.mark, superScript: true })] : []),
+      ]),
+    })] : []),
+    ...byline.affiliations.map((a) => new d.Paragraph({
+      style: 'Affiliation',
+      children: [...(a.mark ? [new d.TextRun({ text: a.mark, superScript: true }), new d.TextRun(' ')] : []), new d.TextRun(a.text)],
+    })),
   ];
   const body: Part[] = [];
   // The abstract opens the text, under a heading the contents do not list.
   if (front.abstract.length) {
-    body.push(new d.Paragraph({ style: 'ContentsTitle', children: [new d.TextRun(terms.abstract)] }), ...blocksOf(front.abstract, [], []));
+    body.push(new d.Paragraph({ style: 'ContentsTitle', children: [new d.TextRun(terms.abstract)] }), ...blocksOf(front.abstract, [], [], 'Abstract'));
   }
   let opened = 0;
   for (const s of piece.sections) {

@@ -28,7 +28,8 @@
 | 33 | Sources' text: the text of PDF, Word, OpenDocument, EPUB and text documents read when stored, searched in the library, and read by AI apps page by page | **Done**, not yet deployed |
 | 34 | Figure and paragraph display: figures' width, alignment, caption above or below, numbering and border; a first-line indent; sections from a new page; per-figure width, alignment and a page break, for every output and AI apps | **Done**, not yet deployed |
 | 35 | More chart kinds: a chronology (events and periods on a time line, in lanes), and a treemap, a radar, a box plot, flows (Sankey) and a waterfall, in the graph maker, every output and for AI apps | **Done**, not yet deployed |
-| 36 | The piece's structure: sections reordered anywhere (and by AI apps), front matter (subtitle, author, abstract) on the title page, cross-references to figures and sections, a caption per figure, Ibid. and short notes, a section's title in the piece and a hidden heading, a section from a new page, a connector per capsule and a flow check, a figure kept with its text, text wrapped around a figure, a preview that follows changes | **Done**, on its branch, not yet deployed |
+| 36 | The piece's structure: sections reordered anywhere (and by AI apps), front matter (subtitle, author, abstract) on the title page, cross-references to figures and sections, a caption per figure, Ibid. and short notes, a section's title in the piece and a hidden heading, a section from a new page, a connector per capsule and a flow check, a figure kept with its text, text wrapped around a figure, a preview that follows changes | **Done**, deployed 2026-12-05 |
+| 37 | The front matter as a system: authors and co-authors in order with their affiliations (numbered when several), and the subtitle, authors, affiliations and abstract as text types of their own; the text after a figure on a side runs beside it | **Done**, on its branch, not yet deployed |
 
 Lots 1 to 13 and 25 to 28 are done and run on the owner's server (below), open to
 sign-ups since its operator, terms and email were set. Lots 29 to 35 (AI apps first, the
@@ -38,6 +39,52 @@ after (all in [docs/brainstorm.md](docs/brainstorm.md)). Decisions so far are li
 [docs/brainstorm.md](docs/brainstorm.md#decided).
 
 The scope of each proposed lot is in [docs/brainstorm.md](docs/brainstorm.md).
+
+## Lot 37: the boundary
+
+Asked on 2026-12-05 by the owner, writing the chess piece with an AI app: authors and
+co-authors put in properly, the title area styled, and a picture on the right of the text
+that comes before it in the board.
+
+- **Authors as a list** (`writing.authors`): each with a name and an optional affiliation,
+  in order. An affiliation shared by several authors is written once; with more than one,
+  each is numbered and the names carry its number. A lot 36 line of text reads as one author,
+  and a change may still give text (one author per line or after ";") or a list of names.
+  The writing settings edit them as rows (add, move, remove); AI apps set them with
+  `updateWriting`; `read_board` says them.
+- **Text types for the front matter**: subtitle, authors, affiliation and abstract (its
+  text; its heading stays a Heading 1), in the layout panel and `set_layout`, read by Write
+  mode, the preview and PDF, Word (styles of those names) and published pages. Snapshots
+  from before keep lot 36's look.
+- **Text beside a figure on a side, from the blocks after it**: in the preview, the PDF,
+  Word (already so) and published pages, the text after a wrapped figure runs beside it until
+  the next figure or the section's end. Write mode keeps it inside the figure's block.
+
+## Follow-ups (out of lot 37)
+
+- **Other front matter** (keywords, a date, a corresponding author's address, ORCID): asked
+  as "etc." and left out until a piece needs one; keywords can stay the abstract's last line.
+- **Write mode running later blocks beside a figure**: each block there has its editor and
+  its tools, which a float across blocks would cover; the preview shows the real page.
+
+## Lot 37: what was verified
+
+- `npm run check` passes (412 tests). `core/test/front-matter.test.ts`: the forms a change may
+  give the authors in (a list with affiliations, names, text by line or ";"), the ones
+  refused; affiliations numbered only when several, each once; a lot 36 line of text as one
+  author; undone by hand and in an app's run, from none and from some; the byline in Markdown
+  and a snapshot; the four text types in every sheet and changeable.
+- In a headless Chrome on the dev server, a project made through the API (three authors, two
+  affiliations, the authors' style in bold small capitals, each section on a new page, a
+  picture on the right at 40% before two text blocks): the preview's first page showed the
+  subtitle, the names with their numbers and the two affiliations, the abstract; the second
+  page started the section, with the next block's text beside the picture and then under it.
+
+## Lot 37: what was not verified
+
+- **Word and the published page** with the byline and the text beside a figure from later
+  blocks: built from the same code paths as lot 36's, not opened.
+- **The authors' rows in the writing settings**: type-checked and translated, not clicked.
 
 ## Lot 36: the boundary
 
