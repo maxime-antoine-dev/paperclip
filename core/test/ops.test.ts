@@ -351,7 +351,8 @@ describe('tags and a date on a capsule (lot 6)', () => {
 
   it('keeps the front matter in the writing settings, an emptied one leaving no trace (lot 36)', () => {
     let b = run(emptyBoard(), { op: 'updateWriting', patch: { subtitle: ' A  study ', authors: 'Ada', abstract: 'We *asked*.\n\nTwice.' } });
-    expect(b.writing).toMatchObject({ subtitle: 'A study', authors: 'Ada', abstract: 'We *asked*.\n\nTwice.' });
+    // Lot 37: the authors are a list; a line of text is read as one author.
+    expect(b.writing).toMatchObject({ subtitle: 'A study', authors: [{ name: 'Ada' }], abstract: 'We *asked*.\n\nTwice.' });
     expect(applyOp(b, { op: 'updateWriting', patch: { authors: 'Ada' } }, ctx())).toBe(b);
     b = run(b, { op: 'updateWriting', patch: { subtitle: '' } });
     expect(b.writing).not.toHaveProperty('subtitle');

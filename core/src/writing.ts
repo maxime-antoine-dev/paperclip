@@ -183,14 +183,91 @@ export type Writing = {
    * The abstract is Markdown. Absent when unset, which includes every board from before lot 36.
    */
   subtitle?: string;
-  authors?: string;
+  /**
+   * Lot 37: the authors in order, each with an optional affiliation. A board from lot 36 may
+   * keep them as one line of text: `authorsOf` reads both.
+   */
+  authors?: Author[] | string;
   abstract?: string;
 };
+
+/** An author of the piece (lot 37): a name as it should read, and where they work or study. */
+export type Author = { name: string; affiliation?: string };
 
 /** The writing settings that are front matter (lot 36), each absent when unset. */
 export const FRONT_KEYS = ['subtitle', 'authors', 'abstract'] as const;
 
-export const WRITING_LIMITS = { style: 2000, length: 200_000, subtitle: 300, authors: 300, abstract: 5000 } as const;
+export const WRITING_LIMITS = { style: 2000, length: 200_000, subtitle: 300, authors: 300, abstract: 5000, authorCount: 30, author: 160, affiliation: 300 } as const;
+
+/** The authors of a board's settings, as a list (lot 37): a lot 36 line of text is one author. */
+export function authorsOf(w: Pick<Writing, 'authors'>): Author[] {
+  if (!w.authors) return [];
+  if (typeof w.authors === 'string') return [{ name: w.authors }];
+  return w.authors;
+}
+
+/** The authors as one line: "Ada Lovelace and Charles Babbage", "A, B and C". */
+export const authorNames = (authors: readonly Author[], and = 'and'): string => {
+  const names = authors.map((a) => a.name);
+  return names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} ${and} ${names.at(-1)}`;
+};
+
+/**
+ * The byline (lot 37): each author with the marks of their affiliation, and the affiliations
+ * once each in order of first mention. With one affiliation or none there are no marks.
+ */
+export type Byline = { names: { name: string; mark: string }[]; affiliations: { mark: string; text: string }[] };
+export function bylineOf(authors: readonly Author[]): Byline {
+  const places: string[] = [];
+  for (const a of authors) if (a.affiliation && !places.includes(a.affiliation)) places.push(a.affiliation);
+  const marked = places.length > 1;
+  return {
+    names: authors.map((a) => ({ name: a.name, mark: marked && a.affiliation ? String(places.indexOf(a.affiliation) + 1) : '' })),
+    affiliations: places.map((text, i) => ({ mark: marked ? String(i + 1) : '', text })),
+  };
+}
+
+const SUPERSCRIPT = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+/** "12" as "¹²", for a byline written as plain text (Markdown, a link preview). */
+export const superscript = (n: string): string => [...n].map((c) => SUPERSCRIPT[Number(c)] ?? c).join('');
+
+/** The byline as plain lines: the names with their marks, then each affiliation (lot 37). */
+export function bylineLines(authors: readonly Author[], and: string): string[] {
+  const b = bylineOf(authors);
+  if (!b.names.length) return [];
+  const names = b.names.map((n) => `${n.name}${superscript(n.mark)}`);
+  const line = names.length < 2 ? names[0] : `${names.slice(0, -1).join(', ')} ${and} ${names.at(-1)}`;
+  return [line, ...b.affiliations.map((a) => `${a.mark ? `${superscript(a.mark)} ` : ''}${a.text}`)];
+}
+
+/**
+ * Authors as a change gives them (lot 37): a list of {name, affiliation} or of names, or text
+ * with one author per line or separated by ";" (lot 36 gave one line; it stays one author).
+ */
+function cleanAuthors(raw: unknown): Author[] {
+  const one = (s: unknown, what: string, max: number): string => {
+    if (s != null && typeof s !== 'string') throw new WritingError(`An author's ${what} must be text.`);
+    const v = String(s ?? '').replace(/\s+/g, ' ').trim();
+    if (v.length > max) throw new WritingError(`An author's ${what} is at most ${max} characters.`);
+    return v;
+  };
+  let list: unknown[];
+  if (raw == null) list = [];
+  else if (typeof raw === 'string') list = raw.split(/\r?\n|;/);
+  else if (Array.isArray(raw)) list = raw;
+  else throw new WritingError('The authors are a list, like [{"name": "Ada Lovelace", "affiliation": "University of London"}].');
+  const out: Author[] = [];
+  for (const x of list) {
+    const r = typeof x === 'object' && x !== null && !Array.isArray(x) ? x as Record<string, unknown> : { name: x };
+    for (const k of Object.keys(r)) if (k !== 'name' && k !== 'affiliation') throw new WritingError(`An author has a name and an affiliation, not "${k}".`);
+    const name = one(r.name, 'name', WRITING_LIMITS.author);
+    const affiliation = one(r.affiliation, 'affiliation', WRITING_LIMITS.affiliation);
+    if (!name) { if (affiliation) throw new WritingError('An author with an affiliation needs a name.'); continue; }
+    out.push(affiliation ? { name, affiliation } : { name });
+  }
+  if (out.length > WRITING_LIMITS.authorCount) throw new WritingError(`At most ${WRITING_LIMITS.authorCount} authors.`);
+  return out;
+}
 
 export function defaultWriting(preset?: string, language?: string): Writing {
   const p = presetOf(preset);
@@ -234,6 +311,7 @@ export function cleanWriting(raw: unknown): Partial<Writing> {
   // Lot 36: the front matter. An empty one is unset.
   for (const k of FRONT_KEYS) {
     if (!(k in r)) continue;
+    if (k === 'authors') { out.authors = cleanAuthors(r.authors); continue; }
     if (r[k] != null && typeof r[k] !== 'string') throw new WritingError(`The ${k} must be text.`);
     const v = String(r[k] ?? '').replace(/\r\n/g, '\n').trim();
     const one = k === 'abstract' ? v : v.replace(/\s+/g, ' ');
@@ -401,7 +479,7 @@ export type Piece = {
   /** Capsules still in Unsorted, which are not part of the piece. */
   unsorted: number;
   /** The front matter (lot 36): the subtitle, the authors, and the abstract, parsed. */
-  front: { subtitle: string; authors: string; abstract: MdBlock[] };
+  front: { subtitle: string; authors: Author[]; abstract: MdBlock[] };
   /** What the piece's checks found (lot 36), in the order of the piece. */
   checks: PieceCheck[];
 };
@@ -437,6 +515,8 @@ export type PieceTerms = {
   abstract: string; section: string; ibid: string;
   /** Lot 36: a section's title quoted, when sections are not numbered. */
   quote: (s: string) => string;
+  /** Lot 37: the word between the last two authors. */
+  and: string;
   /** The table of contents' title (lot 26). */
   contents: string;
   /** The word before a figure's number (lot 34). */
@@ -446,13 +526,13 @@ export type PieceTerms = {
 };
 const TERMS: Record<'en' | 'fr', PieceTerms> = {
   en: {
-    abstract: 'Abstract', section: 'Section', ibid: 'Ibid.', quote: (s) => `“${s}”`,
+    abstract: 'Abstract', section: 'Section', ibid: 'Ibid.', quote: (s) => `“${s}”`, and: 'and',
     notes: 'Notes', references: 'References', showNotes: 'Show notes', annex: 'Annex: the sources', citedIn: 'Cited in', readOut: 'Read out', contents: 'Contents', figure: 'Figure',
     by: 'By', minRead: 'min read', published: 'Published', updated: 'Updated', publishedWith: 'Published with', chart: 'Chart', backToText: 'Back to the text',
     months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
   },
   fr: {
-    abstract: 'Résumé', section: 'Section', ibid: '*Ibid.*', quote: (s) => `«\u00a0${s}\u00a0»`,
+    abstract: 'Résumé', section: 'Section', ibid: '*Ibid.*', quote: (s) => `«\u00a0${s}\u00a0»`, and: 'et',
     notes: 'Notes', references: 'Références', showNotes: 'Notes de l’épisode', annex: 'Annexe : les sources', citedIn: 'Cité dans', readOut: 'À lire', contents: 'Sommaire', figure: 'Figure',
     by: 'Par', minRead: 'min de lecture', published: 'Publié le', updated: 'mis à jour le', publishedWith: 'Publié avec', chart: 'Graphique', backToText: 'Retour au texte',
     months: ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
@@ -713,7 +793,7 @@ export function assemblePiece(board: Board, sources: ReadonlyMap<string, CiteSou
     annex: annexed ? ordered.map((c) => ({ n: c.n, entry: entry(c), sections: c.sections })) : [],
     words: sections.reduce((s, x) => s + x.words, 0),
     unsorted: board.capsules.filter((c) => c.topic === INBOX).length,
-    front: { subtitle: writing.subtitle ?? '', authors: writing.authors ?? '', abstract },
+    front: { subtitle: writing.subtitle ?? '', authors: authorsOf(writing), abstract },
     checks,
   };
 }

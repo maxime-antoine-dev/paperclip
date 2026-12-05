@@ -31,9 +31,15 @@ first page of each section are the printed piece's, not the page's.
 **Structure** (lot 36): the snapshot keeps the front matter (`front`, absent when there is
 none and on pieces published before), and a section with a hidden heading has `heading:
 ''`, which the page leaves without one. Each block is a `piece__block` holding its figure
-and its text, so text wrapped around a figure ends with the block; on a narrow screen a
+and its text (lot 37: the text after it runs on beside a wrapped figure); on a narrow screen a
 wrapped figure takes the whole width. The link preview's description is the abstract's
 opening words when there is one.
+
+**Lot 37**: the snapshot's `front.authors` is a list of `{name, affiliation}` (a lot 36
+snapshot's line of text reads as one author); the page writes the names with the numbers of
+their affiliations, then the affiliations, each in its text type. The text after a figure
+on a side runs beside it until the next figure (`piece__block--figure` clears) or the
+section's end.
 
 ## Routes
 

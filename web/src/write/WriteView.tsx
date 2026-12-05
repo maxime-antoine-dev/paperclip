@@ -24,7 +24,8 @@ import { Block, type PromptChoice, type Suggestion, type XrefTarget } from './Bl
 import { DocLayoutContext, docProps } from './doc-style.tsx';
 import { LayoutPanel } from './LayoutPanel.tsx';
 import { downloadPiece, exportedPiece, loadFigures, type ExportContext, type Figure, type FigureCache } from './export.ts';
-import { MarkdownBlocks, MarkdownLine } from './Markdown.tsx';
+import { Abstract, Byline } from './FrontMatter.tsx';
+import { MarkdownLine } from './Markdown.tsx';
 import { CAPSULE_DRAG, isCapsuleDrag } from './moves.ts';
 import { PreviewPiece } from './PreviewPiece.tsx';
 import { PromptsDialog } from './PromptsDialog.tsx';
@@ -393,15 +394,11 @@ export function WriteView({ board, title, projectId, share, canEdit, canAsk, mem
         <article className="piece piece--styled" lang={piece.writing.language}>
           <h1 className="piece__title" {...docProps(layout, 'title')}>{title}</h1>
           {/* Lot 36: the front matter, as the piece prints it. */}
-          {piece.front.subtitle && <p className="piece__subtitle" {...docProps(layout, 'h2')}>{piece.front.subtitle}</p>}
-          {piece.front.authors && <p className="piece__authors">{piece.front.authors}</p>}
+          <Byline subtitle={piece.front.subtitle} authors={piece.front.authors} and={terms.and} />
           <p className="piece__meta">{settingsLine}</p>
           {pieceChecks.map((c, i) => <p key={i} className="block__check" role="note">{checkText(c)}</p>)}
           {piece.front.abstract.length > 0 && (
-            <section className="piece__abstract" aria-label={terms.abstract}>
-              <h2 {...docProps(layout, 'h1')}>{terms.abstract}</h2>
-              <MarkdownBlocks blocks={piece.front.abstract} />
-            </section>
+            <Abstract blocks={piece.front.abstract} title={terms.abstract} heading={(props) => <h2 {...props}>{terms.abstract}</h2>} />
           )}
           {/* The outline is hidden on narrow screens: the reminder shows here instead. */}
           <div className="write__narrow">{unsorted}</div>

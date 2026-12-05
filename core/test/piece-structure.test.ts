@@ -158,7 +158,8 @@ describe('front matter (lot 36)', () => {
     expect(piece.notes[0]).toBe('In 2026.');
     const md = pieceMarkdown(piece, 'Piece', () => null);
     expect(md.startsWith('# Piece\n\n*A study*\n\nAda Lovelace\n\n## Abstract\n\nWe *asked*.[^1]')).toBe(true);
-    expect(snapshotOf(piece, 'Piece', () => null).front?.authors).toBe('Ada Lovelace');
+    // Lot 37: a lot 36 line of text is one author.
+    expect(snapshotOf(piece, 'Piece', () => null).front?.authors).toEqual([{ name: 'Ada Lovelace' }]);
     expect(snapshotOf(assemblePiece(board(), sources), 'Piece', () => null)).not.toHaveProperty('front');
   });
 });

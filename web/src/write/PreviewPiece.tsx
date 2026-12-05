@@ -17,6 +17,7 @@ import { Button, Spinner } from '../components/ui.tsx';
 import { t, tn } from '../lib/i18n.ts';
 import { DocLayoutContext, docProps, reactStyle, useDocProps } from './doc-style.tsx';
 import type { Figure } from './export.ts';
+import { Abstract, Byline } from './FrontMatter.tsx';
 import { MarkdownBlocks, MarkdownLine, NotesInlineContext } from './Markdown.tsx';
 import { decoratePages, loadPaged, pageCss } from './paged.ts';
 
@@ -147,8 +148,7 @@ function PagedSource({ piece, title, figures, urls, layout }: { piece: Piece; ti
   const heading = (
     <>
       <h1 className="piece__title" {...docProps(layout, 'title')}>{title}</h1>
-      {front.subtitle && <p className="piece__subtitle" {...docProps(layout, 'h2')}>{front.subtitle}</p>}
-      {front.authors && <p className="piece__authors" {...docProps(layout, 'body')}>{front.authors}</p>}
+      <Byline subtitle={front.subtitle} authors={front.authors} and={terms.and} />
     </>
   );
   return (
@@ -169,10 +169,7 @@ function PagedSource({ piece, title, figures, urls, layout }: { piece: Piece; ti
       )}
       {!page.titlePage && !page.contents.show && heading}
       {front.abstract.length > 0 && (
-        <section className="piece__abstract">
-          <p {...docProps(layout, 'h1')}>{terms.abstract}</p>
-          <MarkdownBlocks blocks={front.abstract} />
-        </section>
+        <Abstract blocks={front.abstract} title={terms.abstract} heading={(props) => <p {...props}>{terms.abstract}</p>} />
       )}
       {sections.map((s) => (
         <section key={s.topic.id} className={`piece__section${s.newPage ? ' paged-break' : ''}${s.hidden ? ' piece__section--hidden' : ''}`}>
@@ -183,7 +180,7 @@ function PagedSource({ piece, title, figures, urls, layout }: { piece: Piece; ti
               ? <span className="paged-note" {...docProps(layout, 'note')}><MarkdownLine text={notes[b.cite.note - 1] ?? ''} /></span>
               : <span className="block__mark"> <MarkdownLine text={b.cite.mark} /></span>;
             return (
-              <div key={b.capsule.id} className={`print-block${b.capsule.display?.breakBefore ? ' paged-break' : ''}${f && b.capsule.display?.keep ? ' paged-keep' : ''}`}>
+              <div key={b.capsule.id} className={`print-block${f ? ' print-block--figure' : ''}${b.capsule.display?.breakBefore ? ' paged-break' : ''}${f && b.capsule.display?.keep ? ' paged-keep' : ''}`}>
                 {f && <PagedFigure figure={f} url={urls.get(b.capsule.id)} shown={figureDisplay(layout, b.capsule.display)} />}
                 {b.blocks.length > 0 && (
                   <div className="block__text block__text--read">

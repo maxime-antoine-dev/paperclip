@@ -15,7 +15,8 @@ export type DocProps = { style?: CSSProperties; 'data-colored'?: '' };
 const camel = (k: string) => k.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
 
 export function docProps(layout: Layout | null, kind: TextKind, extra?: CSSProperties): DocProps {
-  if (!layout) return extra ? { style: extra } : {};
+  // A published sheet from before a text type was added (lot 37) has no style for it.
+  if (!layout?.styles[kind]) return extra ? { style: extra } : {};
   const css = styleCss(layout.styles[kind], kind);
   const style = Object.fromEntries(Object.entries(css).map(([k, v]) => [camel(k), v])) as CSSProperties;
   return { style: { ...style, ...extra }, ...(layout.styles[kind].color ? { 'data-colored': '' as const } : {}) };

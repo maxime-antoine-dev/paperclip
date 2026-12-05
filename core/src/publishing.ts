@@ -8,7 +8,7 @@ import { layoutOf, type CapsuleDisplay, type Layout } from './layout.ts';
 import { rolesOf, type Chart } from './charts.ts';
 import { DATA_LIMITS, type Cell, type Column, type Table } from './data.ts';
 import { plainText, type MdBlock } from './markdown.ts';
-import { annexOf, figureLabel, figureNumbers, numberedCaption, sectionHeading, type Piece, type PieceBlock, type PieceLang } from './writing.ts';
+import { annexOf, type Author, figureLabel, figureNumbers, numberedCaption, sectionHeading, type Piece, type PieceBlock, type PieceLang } from './writing.ts';
 
 export const AUDIENCES = [
   { id: 'link', label: 'Anyone with the link', help: 'Search engines are asked not to list it.' },
@@ -143,7 +143,8 @@ export type Snapshot = {
    */
   layout?: Layout;
   /** The front matter (lot 36). Absent when there is none, and on pieces published before. */
-  front?: { subtitle: string; authors: string; abstract: MdBlock[] };
+  /** Lot 37: the authors as a list; a snapshot from lot 36 keeps them as one line of text. */
+  front?: { subtitle: string; authors: Author[] | string; abstract: MdBlock[] };
 };
 
 /** The opening words of the piece, cut at a word, for a link preview. */
@@ -199,7 +200,7 @@ export function snapshotOf(piece: Piece, title: string, figure: (b: PieceBlock) 
     image: image ?? firstPicture,
     lang: piece.writing.language,
     layout: layoutOf(piece.writing),
-    ...(piece.front.subtitle || piece.front.authors || piece.front.abstract.length ? { front: piece.front } : {}),
+    ...(piece.front.subtitle || piece.front.authors.length || piece.front.abstract.length ? { front: piece.front } : {}),
   };
 }
 

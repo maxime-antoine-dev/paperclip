@@ -9,7 +9,7 @@ import { drawChart, escapeHtml, type ChartTheme } from '@paperclip/core/chart-op
 import { cssText, figureCss, figureDisplay, styleCss, type CapsuleDisplay, type Layout, type TextKind } from '@paperclip/core/layout';
 import { parseInline, type Inline, type MdBlock } from '@paperclip/core/markdown';
 import { readingMinutes, type Audience, type PublishedBlock, type PublishedFigure, type Snapshot } from '@paperclip/core/publishing';
-import { pieceTerms } from '@paperclip/core/writing';
+import { bylineOf, pieceTerms } from '@paperclip/core/writing';
 
 export type PageContext = {
   appUrl: string;
@@ -95,7 +95,8 @@ const line = (md: string) => inline(parseInline(md));
 type Styler = (kind: TextKind) => string;
 function stylerOf(layout: Layout | undefined): Styler {
   if (!layout) return () => '';
-  return (kind) => ` style="${e(cssText(styleCss(layout.styles[kind], kind)))}"${layout.styles[kind].color ? ' data-colored' : ''}`;
+  // A text type added later (lot 37: the front matter's) is missing from older snapshots' sheets.
+  return (kind) => (!layout.styles[kind] ? '' : ` style="${e(cssText(styleCss(layout.styles[kind], kind)))}"${layout.styles[kind].color ? ' data-colored' : ''}`);
 }
 
 function blocks(list: readonly MdBlock[], after: string, st: Styler): string {
@@ -219,19 +220,31 @@ export function renderPage(snap: Snapshot, page: PageContext): string {
       const text = b.blocks.length
         ? `<div class="block${b.readOut ? ' block--readout' : ''}">${b.readOut ? `<p class="block__readout">${e(w.readOut)}</p>` : ''}${blocks(b.blocks, citeOf(b), st)}</div>`
         : '';
-      // Lot 36: a block holds its figure and its text, so text wrapped around a figure stops at the block's end.
-      return `<div class="piece__block">${fig}${text}</div>`;
+      // Lot 37: a block with a figure starts below the one before, and the text after a figure
+      // on a side runs beside it until the next figure or the section's end.
+      return `<div class="piece__block${fig ? ' piece__block--figure' : ''}">${fig}${text}</div>`;
     }).join('');
     // Lot 36: a hidden heading leaves the section without one.
     return `<section class="piece__section">${s.heading ? `<h2${st('h1')}>${e(s.heading)}</h2>` : ''}${body}</section>`;
   }).join('');
   // Lot 36: the front matter, under the title.
   const fr = snap.front;
-  const front = fr
-    ? `${fr.subtitle ? `<p class="reader__subtitle"${st('h2')}>${e(fr.subtitle)}</p>` : ''}${fr.authors ? `<p class="reader__authors">${e(fr.authors)}</p>` : ''}`
+  // Lot 37: the authors with the marks of their affiliations, each in its own text type; a
+  // snapshot from before lot 37 has no style for them, and falls back on lot 36's.
+  const has = (k: TextKind) => Boolean(snap.layout?.styles[k]);
+  const sty = (k: TextKind, old: TextKind) => st(has(k) ? k : old);
+  const byline = fr ? bylineOf(typeof fr.authors === 'string' ? (fr.authors ? [{ name: fr.authors }] : []) : fr.authors) : null;
+  const sup = (m: string) => (m ? `<sup>${e(m)}</sup>` : '');
+  const names = byline?.names.length
+    ? `<p class="reader__authors"${sty('authors', 'body')}>${byline.names.map((n, i) => `${i === 0 ? '' : i === byline.names.length - 1 ? ` ${e(w.and)} ` : ', '}<span class="reader__author">${e(n.name)}${sup(n.mark)}</span>`).join('')}</p>`
+      + byline.affiliations.map((a) => `<p class="reader__affiliation"${sty('affiliation', 'body')}>${sup(a.mark)}${a.mark ? ' ' : ''}${e(a.text)}</p>`).join('')
     : '';
+  const front = fr
+    ? `${fr.subtitle ? `<p class="reader__subtitle"${sty('subtitle', 'h2')}>${e(fr.subtitle)}</p>` : ''}${names}`
+    : '';
+  const abstractSt: Styler = (k) => st(k === 'body' && has('abstract') ? 'abstract' : k);
   const abstract = fr?.abstract.length
-    ? `<section class="piece__abstract"><h2${st('h1')}>${e(w.abstract)}</h2>${blocks(fr.abstract, '', st)}</section>`
+    ? `<section class="piece__abstract"><h2${st('h1')}>${e(w.abstract)}</h2>${blocks(fr.abstract, '', abstractSt)}</section>`
     : '';
 
   const notes = snap.notes.length

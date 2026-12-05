@@ -98,7 +98,8 @@ export function inverseOf(before: Board, op: Op, after: Board): Op[] {
       const patch: Record<string, unknown> = {};
       for (const k of Object.keys(was) as (keyof typeof was)[]) if (k !== 'layout' && !(FRONT_KEYS as readonly string[]).includes(k) && was[k] !== now[k]) patch[k] = was[k];
       // Lot 36: the front matter, which a board may not have had (an unset one goes back to '').
-      for (const k of FRONT_KEYS) if ((was[k] ?? '') !== (now[k] ?? '')) patch[k] = was[k] ?? '';
+      // Lot 37: the authors are a list, compared as written.
+      for (const k of FRONT_KEYS) if (JSON.stringify(was[k] ?? '') !== JSON.stringify(now[k] ?? '')) patch[k] = was[k] ?? '';
       // Lot 26: a layout change is merged into what the board keeps, so its undo takes out what
       // it added and puts back what it changed.
       const layout = layoutUndo(was.layout, now.layout);

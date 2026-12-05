@@ -3,7 +3,7 @@
 // their files beside the text, the connector names them in words.
 
 import { blocksMarkdown, escapeMarkdown } from './markdown.ts';
-import { annexOf, pieceTerms, sectionHeading, type Piece, type PieceBlock } from './writing.ts';
+import { annexOf, bylineLines, pieceTerms, sectionHeading, type Piece, type PieceBlock } from './writing.ts';
 
 const mdHeading = (s: string) => s.replace(/[\\`*_[\]]/g, (c) => `\\${c}`);
 
@@ -26,7 +26,9 @@ export function pieceMarkdown(piece: Piece, title: string, figure: (b: PieceBloc
   if (!opts.section) {
     const f = piece.front;
     if (f.subtitle) out.push(`*${escapeMarkdown(f.subtitle)}*`);
-    if (f.authors) out.push(escapeMarkdown(f.authors));
+    // Lot 37: the names, then each affiliation in italics.
+    const [names, ...places] = bylineLines(f.authors, terms.and);
+    if (names) out.push(escapeMarkdown(names), ...places.map((p) => `*${escapeMarkdown(p)}*`));
     if (f.abstract.length) out.push(`## ${mdHeading(terms.abstract)}`, blocksMarkdown(f.abstract, 1));
   }
   for (const s of piece.sections) {
