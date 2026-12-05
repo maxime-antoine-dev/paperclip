@@ -24,7 +24,9 @@ export class ReadBoardHandler implements IQueryHandler<ReadBoardQuery, string> {
       `# ${project.title} (project ${project.id})`,
       `You are ${role === 'viewer' ? 'a viewer: you can read this board, not change it' : `${role === 'owner' ? 'the owner' : 'an editor'}: change_board changes it`}.`,
       `The piece: ${presetOf(w.preset).label.toLowerCase()}, written in ${PIECE_LANGS.find((l) => l.id === w.language)?.label ?? w.language}, citations as ${(CITATION_STYLES.find((c) => c.id === w.citations)?.label ?? w.citations).toLowerCase()}; ${words} words written${w.length ? ` of about ${w.length} aimed at` : ''}. Style notes: ${w.style ? w.style.replace(/\s+/g, ' ') : 'none'}. read_piece reads it as a text; list_prompts and writing_brief give the person's writing prompts.`,
-      truncated ? 'Details are cut short: read capsules in full with read_board and their ids.' : '',
+      // Lot 36: the front matter, set with updateWriting.
+      `Under the title: ${[w.subtitle ? `subtitle “${w.subtitle}”` : '', w.authors ? `authors “${w.authors}”` : '', w.abstract ? `an abstract (${w.abstract.length} characters; read_piece shows it)` : ''].filter(Boolean).join(', ') || 'no subtitle, authors or abstract yet'}.`,
+            truncated ? 'Details are cut short: read capsules in full with read_board and their ids.' : '',
     ].filter(Boolean);
     return `${head.join('\n')}\n\n${text}`;
   }

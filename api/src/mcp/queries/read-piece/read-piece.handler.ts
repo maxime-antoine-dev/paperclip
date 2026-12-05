@@ -21,7 +21,7 @@ function figureInWords(piece: Piece): (b: PieceBlock) => string | null {
       : `A picture: ${c.title}`;
     // Lot 36: its number, and how the text refers to it.
     const n = numbers.get(c.id);
-    const caption = numberedCaption(piece, b, n, b.figure.kind === 'image' ? b.figure.caption : '');
+    const caption = numberedCaption(piece, b, n, b.figure.caption);
     return `*[${what}; figure ${n}, referred to as {fig:${c.id}}]*${caption ? `\n${caption}` : ''}`;
   };
 }

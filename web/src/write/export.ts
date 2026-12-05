@@ -138,6 +138,8 @@ export type FigureCache = Map<string, { key: string; figure: Figure }>;
 const figureKey = (b: PieceBlock, ctx: ExportContext) => JSON.stringify([
   b.figure?.kind, b.figure?.caption, b.capsule.image, b.capsule.chart ?? null, b.capsule.sourceId ?? '',
   b.capsule.sourceId ? ctx.sources.get(b.capsule.sourceId)?.file ?? null : null,
+  // The chart's source line and the alt text are drawn from these too.
+  b.capsule.title, b.capsule.sourceId && ctx.sources.get(b.capsule.sourceId) ? sourceLabel(ctx.sources.get(b.capsule.sourceId)!) : '',
 ]);
 
 /** Every figure of the piece, by capsule id. One that fails says why, in the document. */
@@ -382,7 +384,10 @@ async function toDocx(piece: Piece, title: string, figures: ReadonlyMap<string, 
     // Lot 34: each section from a new page, when the layout says so (the first follows the
     // title); lot 36: or when the section says so itself.
     const first = opened++ === 0;
-    const newPage = (layout.page.sectionBreak && !first) || (s.newPage && (!first || body.length > 0));
+    // A section of its own that opens the text after a title page or the contents is on a new page already.
+    const opensPage = first && !body.length && (layout.page.titlePage || layout.page.contents.show);
+    // A hidden heading runs on from the section before: only its own new page breaks it.
+    const newPage = (layout.page.sectionBreak && !first && !s.hidden) || (s.newPage && !opensPage);
     // Lot 36: a hidden heading leaves the section without one (a page break of its own when it starts a page).
     if (s.hidden) { if (newPage) body.push(new d.Paragraph({ children: [new d.PageBreak()] })); }
     else body.push(new d.Paragraph({ heading: d.HeadingLevel.HEADING_1, pageBreakBefore: newPage, children: [new d.TextRun(sectionHeading(piece, s))] }));

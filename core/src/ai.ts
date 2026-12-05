@@ -218,10 +218,11 @@ export function describeOps(board: Board, ops: readonly Op[]): string[] {
       case 'updateTopic': {
         const before = topicName(op.id);
         if (op.patch.title !== undefined) topics.set(op.id, op.patch.title);
-        if (op.patch.title !== undefined) return `Rename the topic ${before} to ${quoted(op.patch.title)}`;
+        if (Object.keys(op.patch).every((k) => k === 'title')) return `Rename the topic ${before} to ${quoted(op.patch.title ?? '')}`;
         if (Object.keys(op.patch).every((k) => k === 'blurb')) return `Change the description of ${before}`;
-        // Lot 36: how the section shows in the piece.
+        // Lot 36: how the section shows in the piece, with a new name said too.
         const parts = [
+          op.patch.title !== undefined ? `renamed to ${quoted(op.patch.title)}` : '',
           op.patch.blurb !== undefined ? 'description' : '', op.patch.heading !== undefined ? 'title in the piece' : '',
           op.patch.hideHeading !== undefined ? (op.patch.hideHeading ? 'heading hidden' : 'heading shown') : '',
           op.patch.newPage !== undefined ? (op.patch.newPage ? 'starts a new page' : 'no new page') : '',

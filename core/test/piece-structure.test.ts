@@ -50,12 +50,26 @@ describe('cross-references (lot 36)', () => {
   it('numbers them from the piece’s real order, and follows a moved section', () => {
     let b = board();
     let piece = assemblePiece(b, sources);
-    expect(text(piece, 'c-1')).toBe('As Figure 2 shows, see Section 3.');
+    // Sections unnumbered (the blank preset): a section reads as its title.
+    expect(text(piece, 'c-1')).toBe('As Figure 2 shows, see “End”.');
     expect(figureNumbers(piece).get('c-chart')).toBe(2);
+    b = run(b, { op: 'updateWriting', patch: { preset: 'thesis', citations: 'notes' } });
+    expect(text(assemblePiece(b, sources), 'c-1')).toBe('As Figure 2 shows, see Section 3.');
     // The data section moved first: its figure is now the first, the end section the second.
     b = run(b, { op: 'moveTopic', id: 't-data', before: 't-intro' }, { op: 'moveTopic', id: 't-end', before: 't-intro' });
     piece = assemblePiece(b, sources);
     expect(text(piece, 'c-1')).toBe('As Figure 1 shows, see Section 2.');
+  });
+
+  it('numbers only the sections printed with a heading', () => {
+    const b = run(board(), { op: 'updateWriting', patch: { preset: 'thesis', citations: 'notes' } },
+      { op: 'addTopic', topic: { id: 't-empty', title: 'Nothing yet' } }, { op: 'moveTopic', id: 't-empty', before: 't-intro' },
+      { op: 'addCapsule', capsule: { id: 'c-idea', title: 'An idea', topic: 't-empty' } },
+      { op: 'updateCapsule', id: 'c-1', patch: { text: 'See {sec:t-end} and {sec:t-empty}.' } });
+    const piece = assemblePiece(b, sources, { all: true });
+    expect(piece.sections.map((s) => s.number)).toEqual(['', '1', '2', '3']);
+    expect(text(piece, 'c-1')).toBe('See Section 3 and Section ??.');
+    expect(piece.checks.find((c) => c.kind === 'xref')).toMatchObject({ code: 'sec-empty', title: 'Nothing yet' });
   });
 
   it('says “??” and lists it in the checks when one points nowhere, or to a hidden heading', () => {
@@ -107,6 +121,25 @@ describe('sections in the piece (lot 36)', () => {
     expect(run(after, ...undo).topics.map((t) => t.id)).toEqual(before.topics.map((t) => t.id));
   });
 
+  it('brings a deleted section back with how it showed in the piece', () => {
+    const before = run(board(), { op: 'updateTopic', id: 't-end', patch: { heading: 'Coda', newPage: true } },
+      { op: 'deleteCapsule', id: 'c-4' }, { op: 'deleteCapsule', id: 'c-5' });
+    const op: Op = { op: 'deleteTopic', id: 't-end' };
+    const after = run(before, op);
+    expect(run(after, ...inverseOf(before, op, after)).topics).toEqual(before.topics);
+    const { ops: undo } = undoRun(after, runShot(before, after, [op]));
+    expect(run(after, ...undo).topics).toEqual(before.topics);
+  });
+
+  it('puts sections back in their order when an app’s run moved one past another it changed', () => {
+    const before = board();
+    const ops: Op[] = [{ op: 'updateTopic', id: 't-intro', patch: { heading: 'Opening' } }, { op: 'moveTopic', id: 't-end', before: 't-intro' }];
+    const after = run(before, ...ops);
+    const { ops: undo, kept } = undoRun(after, runShot(before, after, ops));
+    expect(kept).toBe(0);
+    expect(run(after, ...undo).topics).toEqual(before.topics);
+  });
+
   it('undoes an AI app’s change to a section’s heading and place', () => {
     const before = board();
     const ops: Op[] = [{ op: 'updateTopic', id: 't-end', patch: { heading: 'Coda', newPage: true } }, { op: 'moveTopic', id: 't-end', before: 't-intro' }];
@@ -141,6 +174,9 @@ describe('notes and captions (lot 36)', () => {
       'A note of mine.',
       'Yalom, *Existential Psychotherapy*, p. 20.',
     ]);
+    // A whole work right after one of its pages is not "Ibid.".
+    const whole = assemblePiece(run(board(), { op: 'updateCapsule', id: 'c-3', patch: { locator: '' } }), sources);
+    expect(whole.notes[1]).toBe('Yalom, *Existential Psychotherapy*.');
     expect(shortNoteText({ ...arendt, title: 'One Two Three Four Five Six' })).toBe('Arendt, *One Two Three Four…*.');
   });
 

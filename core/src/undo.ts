@@ -82,8 +82,11 @@ export function inverseOf(before: Board, op: Op, after: Board): Op[] {
       const t = before.topics[at];
       // Added back at the end, then moved up to where it was.
       const up = before.topics.length - 1 - at;
+      // Lot 36: and how it showed in the piece.
+      const shows: TopicPatch = { ...(t.heading ? { heading: t.heading } : {}), ...(t.hideHeading ? { hideHeading: true } : {}), ...(t.newPage ? { newPage: true } : {}) };
       return [
         { op: 'addTopic', topic: { id: t.id, title: t.title, blurb: t.blurb } },
+        ...(Object.keys(shows).length ? [{ op: 'updateTopic' as const, id: t.id, patch: shows }] : []),
         ...Array.from({ length: up }, () => ({ op: 'moveTopic' as const, id: t.id, dir: -1 as const })),
       ];
     }

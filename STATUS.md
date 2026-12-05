@@ -28,7 +28,7 @@
 | 33 | Sources' text: the text of PDF, Word, OpenDocument, EPUB and text documents read when stored, searched in the library, and read by AI apps page by page | **Done**, not yet deployed |
 | 34 | Figure and paragraph display: figures' width, alignment, caption above or below, numbering and border; a first-line indent; sections from a new page; per-figure width, alignment and a page break, for every output and AI apps | **Done**, not yet deployed |
 | 35 | More chart kinds: a chronology (events and periods on a time line, in lanes), and a treemap, a radar, a box plot, flows (Sankey) and a waterfall, in the graph maker, every output and for AI apps | **Done**, not yet deployed |
-| 36 | The piece's structure: sections reordered anywhere (and by AI apps), front matter (subtitle, author, abstract) on the title page, cross-references to figures and sections, a caption per figure, Ibid. and short notes, a section's title in the piece and a hidden heading, a section from a new page, a connector per capsule and a flow check, a figure kept with its text, text wrapped around a figure, a preview that follows changes | In progress, on its branch |
+| 36 | The piece's structure: sections reordered anywhere (and by AI apps), front matter (subtitle, author, abstract) on the title page, cross-references to figures and sections, a caption per figure, Ibid. and short notes, a section's title in the piece and a hidden heading, a section from a new page, a connector per capsule and a flow check, a figure kept with its text, text wrapped around a figure, a preview that follows changes | **Done**, on its branch, not yet deployed |
 
 Lots 1 to 13 and 25 to 28 are done and run on the owner's server (below), open to
 sign-ups since its operator, terms and email were set. Lots 29 to 35 (AI apps first, the
@@ -70,7 +70,8 @@ plus "a section can start on a new page". One branch, as asked. In:
   with no link to the one before (no connector, no linking word in English or French).
 - **A figure kept with its text** (`display.keep`): the figure and the text of its block
   on the same page, in the preview and PDF, and in Word.
-- **Text wrapped around a figure** (`display.wrap`, asked during the lot): a figure set to
+- **Text wrapped around a figure** (`display.wrap`): asked by the owner while the lot was
+  being built, who widened its boundary to take it in rather than leave it for later. A figure set to
   the left or the right, narrower than the text, with the block's text running beside it,
   in Write mode, the preview and PDF, Word and published pages.
 - **The preview follows changes**: an open preview makes its pages again when the board
@@ -83,8 +84,79 @@ plus "a section can start on a new page". One branch, as asked. In:
   layout pass of its own. A figure kept with its text is what this lot gives.
 - **A preview beside the editor**: the preview stays a dialog over the app; it now follows
   changes made elsewhere (AI apps, collaborators), not typing in the same window.
+- **A tab still running the previous version** replays a logged `moveTopic` with `before`
+  as one place down, and shows its board in that order until it reloads (any gap in the
+  log, a change of access, or a refresh). Old code cannot tell it is out of date: this is
+  true of every new field of a change since lot 1, and wants a version in the log that
+  makes an older client reload, a lot of its own. The server and up-to-date clients agree.
 - **Cross-references as links** in Write mode, published pages and Word: they read as
   text ("Figure 3"); links need an anchor per figure in every output.
+
+## Lot 36: what was verified
+
+- `npm run check` passes. `core/test/piece-structure.test.ts`: cross-references read and
+  written back (an escaped one stays text), numbered from the piece's order and following a
+  moved section, "??" and a check when one points nowhere or to a hidden heading, resolved
+  inside notes; a section's title in the piece, a hidden heading without a number and
+  skipped by section references, in Markdown and the snapshot; a move in front of a topic
+  undone, a deleted section brought back with its heading settings (undo and an app's
+  run); the front matter in Markdown and the snapshot, the abstract's notes first; "Ibid."
+  with its page right after the same source, a short form after another note; a figure's
+  own caption after its number, and the source line without its link; the flow check
+  (English and French linking words); a wrapped figure only on a side, at most 70% wide;
+  an imported board keeping all of it. `core/test/ops.test.ts`: `moveTopic` with
+  `before`, the topic's new fields, the capsule's new fields and the front matter.
+- In a headless Chrome on the dev server, with a new account and a project made through the
+  API (a hidden "Abstract" section moved first, a renamed section on a new page, front
+  matter, a picture on the right at 40% with text around it and kept with its text,
+  free-text sources with long links): Write mode showed the front matter, the hidden
+  heading's chip and the flow checks on the two blocks that open with no link; the preview
+  made three pages, looked at in screenshots: the front matter and abstract under the title,
+  "Section 2" and "Figure 1" in the text, the picture on the right with the text beside it
+  then under it, its caption numbered without the link, the renamed section on page 3, long
+  links in the notes wrapping. With the preview open, a section renamed through the API
+  showed in the pages a few seconds later. The Word file had the subtitle style, the
+  picture in a floating table on the right (`w:tblpPr`, anchored to the text), a page break
+  before the section, and the resolved references. The published page had the subtitle, the
+  abstract, the floated picture in its block, and the caption without the link.
+- Two things found there and fixed: a figure kept with a long text moved the whole block to
+  the next page (now the figure keeps with the text's first lines), and a free-text
+  source's link stayed in the caption.
+
+## Lot 36: what the review found
+
+A code review of the branch once the lot was built. Fixed:
+
+- **Undoing an app's run that moved a section past another it changed** put them back in
+  the wrong order and counted it as kept: sections now go back in front of the topic that
+  followed them, the last first (tested).
+- **`{sec:…}` read "Section 3" when the headings are not numbered**, and counted sections
+  never printed: a reference now reads the section's title in quotes when the preset does
+  not number sections, and only printed sections with a heading are numbered, in
+  references and in headings (which also fixes a gap in a numbered piece's headings when
+  a section is empty; tested).
+- **"Ibid." after a page of the same work for the whole work**, which reads as that page:
+  the short form now (tested).
+- **`read_piece` lost a chart's source line**: back.
+- **The preview kept a chart's old source line or alt text** after the source or the
+  capsule was renamed: both are in the figure cache's key.
+- Smaller: a hidden heading no longer takes the layout's "each section on a new page";
+  a rename said together with the other changes to a topic; writing prompts and the AI
+  menu name a section by its title in the piece.
+
+Left, with its reason, in the follow-ups: a tab running the previous version replays a
+move in front of a topic as one place down until it reloads.
+
+## Lot 36: what was not verified
+
+- **Word opened in Word or LibreOffice**: the floating table and `keepNext` were read in the
+  file's XML, not seen laid out.
+- **An AI app** moving sections, setting the front matter or writing cross-references: the
+  changes go through `change_board` as the guide says, tested in core; no app was asked.
+- **The French interface** on these screens, and a phone's width: the strings are
+  translated (the i18n test), the screens were seen in English at desktop width.
+- **The flow check on real prose**: a list of linking words; it will miss some links and
+  flag some openings that read fine.
 
 ## Lots 29 to 35: what the review found
 

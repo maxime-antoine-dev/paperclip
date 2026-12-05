@@ -80,7 +80,7 @@ export function pageCss(layout: Layout): string {
 .paged-note, .paged-piece .piece__refs li { overflow-wrap: anywhere; }
 .paged-piece .print-block { display: flow-root; }
 .paged-piece figcaption { overflow-wrap: anywhere; }
-${layout.page.sectionBreak ? '.paged-piece .piece__section + .piece__section { break-before: page; }\n' : ''}`;
+${layout.page.sectionBreak ? '.paged-piece .piece__section + .piece__section:not(.piece__section--hidden) { break-before: page; }\n' : ''}`;
 }
 
 /** Where a margin line goes: the place a page number takes, or the header's and footer's middle. */

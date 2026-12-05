@@ -368,8 +368,13 @@ export type PieceSection = {
   title: string;
   /** No heading, number or line in the contents (lot 36): its text runs on from the section before. */
   hidden: boolean;
-  /** It starts a new page (lot 36), set on the topic or for every section by the layout. */
+  /** It starts a new page (lot 36), set on the topic itself. */
   newPage: boolean;
+  /**
+   * What a {sec:} reference to it reads (lot 36): "Section 2" when the preset numbers its
+   * sections, else its title in quotes; '' for a section that is hidden or not printed.
+   */
+  ref: string;
   blocks: PieceBlock[];
   words: number;
   /** In a script, the minutes this segment takes to read. */
@@ -409,7 +414,7 @@ export type PieceCheck = {
   capsuleId: string;
   kind: 'xref' | 'numbering' | 'flow';
   /** What exactly, for an interface to say it in its language: `message` says it in English. */
-  code: 'fig-nothing' | 'fig-no-figure' | 'sec-nothing' | 'sec-hidden' | 'numbering' | 'flow';
+  code: 'fig-nothing' | 'fig-no-figure' | 'sec-nothing' | 'sec-hidden' | 'sec-empty' | 'numbering' | 'flow';
   /** The cross-reference as written, and the title of what it names or of the block. */
   ref?: string; title?: string;
   message: string;
@@ -430,6 +435,8 @@ export type PieceTerms = {
   notes: string; references: string; showNotes: string; annex: string; citedIn: string; readOut: string;
   /** Lot 36: the abstract's title, the word before a section's number, a note repeating the one before. */
   abstract: string; section: string; ibid: string;
+  /** Lot 36: a section's title quoted, when sections are not numbered. */
+  quote: (s: string) => string;
   /** The table of contents' title (lot 26). */
   contents: string;
   /** The word before a figure's number (lot 34). */
@@ -439,13 +446,13 @@ export type PieceTerms = {
 };
 const TERMS: Record<'en' | 'fr', PieceTerms> = {
   en: {
-    abstract: 'Abstract', section: 'Section', ibid: 'Ibid.',
+    abstract: 'Abstract', section: 'Section', ibid: 'Ibid.', quote: (s) => `“${s}”`,
     notes: 'Notes', references: 'References', showNotes: 'Show notes', annex: 'Annex: the sources', citedIn: 'Cited in', readOut: 'Read out', contents: 'Contents', figure: 'Figure',
     by: 'By', minRead: 'min read', published: 'Published', updated: 'Updated', publishedWith: 'Published with', chart: 'Chart', backToText: 'Back to the text',
     months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
   },
   fr: {
-    abstract: 'Résumé', section: 'Section', ibid: '*Ibid.*',
+    abstract: 'Résumé', section: 'Section', ibid: '*Ibid.*', quote: (s) => `«\u00a0${s}\u00a0»`,
     notes: 'Notes', references: 'Références', showNotes: 'Notes de l’épisode', annex: 'Annexe : les sources', citedIn: 'Cité dans', readOut: 'À lire', contents: 'Sommaire', figure: 'Figure',
     by: 'Par', minRead: 'min de lecture', published: 'Publié le', updated: 'mis à jour le', publishedWith: 'Publié avec', chart: 'Graphique', backToText: 'Retour au texte',
     months: ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
@@ -574,8 +581,16 @@ export function assemblePiece(board: Board, sources: ReadonlyMap<string, CiteSou
   // number in the order of the piece, each shown section's number.
   const figureNo = new Map<string, number>();
   for (const t of topics) for (const c of inTopic(t.id)) if (figureKindOf(c)) figureNo.set(c.id, figureNo.size + 1);
+  // A section is printed when a capsule in it has text or a figure; only those shown with a
+  // heading take a number, so the numbers in references are the ones a reader sees.
+  const printed = (t: Topic) => inTopic(t.id).some((c) => figureKindOf(c) || (c.text && parseMarkdown(c.text).length));
+  const numbered = preset.export.numbered;
   const sectionNo = new Map<string, number>();
-  for (const t of topics) if (!t.hideHeading) sectionNo.set(t.id, sectionNo.size + 1);
+  for (const t of topics) if (!t.hideHeading && printed(t)) sectionNo.set(t.id, sectionNo.size + 1);
+  const sectionRef = (t: Topic) => {
+    const n = sectionNo.get(t.id);
+    return !n ? '' : numbered ? `${terms.section} ${n}` : terms.quote(t.heading || t.title);
+  };
   const figureWord = layout.figures.label || terms.figure;
   let figureRefs = 0;
   const xrefWords = (capsuleId: string) => (kind: 'fig' | 'sec', id: string): string => {
@@ -590,13 +605,15 @@ export function assemblePiece(board: Board, sources: ReadonlyMap<string, CiteSou
         : { capsuleId, kind: 'xref', code: 'fig-nothing', ref, message: `${ref} points to no capsule.` });
       return `${figureWord} ??`;
     }
-    const n = sectionNo.get(id);
-    if (n) return `${terms.section} ${n}`;
     const t = topics.find((x) => x.id === id);
+    const words = t ? sectionRef(t) : '';
+    if (words) return words;
     const ref = `{sec:${id}}`;
-    checks.push(t
-      ? { capsuleId, kind: 'xref', code: 'sec-hidden', ref, title: t.title, message: `${ref} points to “${t.title}”, whose heading is hidden.` }
-      : { capsuleId, kind: 'xref', code: 'sec-nothing', ref, message: `${ref} points to no section.` });
+    checks.push(!t
+      ? { capsuleId, kind: 'xref', code: 'sec-nothing', ref, message: `${ref} points to no section.` }
+      : t.hideHeading
+        ? { capsuleId, kind: 'xref', code: 'sec-hidden', ref, title: t.title, message: `${ref} points to “${t.title}”, whose heading is hidden.` }
+        : { capsuleId, kind: 'xref', code: 'sec-empty', ref, title: t.title, message: `${ref} points to “${t.title}”, which has nothing written yet.` });
     return `${terms.section} ??`;
   };
   const resolved = (blocks: MdBlock[], capsuleId: string) => (xrefsIn(blocks).length ? resolveXrefs(blocks, xrefWords(capsuleId)) : blocks);
@@ -605,11 +622,9 @@ export function assemblePiece(board: Board, sources: ReadonlyMap<string, CiteSou
   const abstract = writing.abstract ? numberNotes(resolved(parseMarkdown(writing.abstract), ''), notes) : [];
 
   const sections: PieceSection[] = [];
-  let shown = 0;
   for (const topic of topics) {
     const hidden = Boolean(topic.hideHeading);
-    if (!hidden) shown += 1;
-    const number = preset.export.numbered && !hidden ? String(shown) : '';
+    const number = numbered && sectionNo.has(topic.id) ? String(sectionNo.get(topic.id)) : '';
     const title = topic.heading || topic.title;
     // An annex and show notes name a section by its heading; a hidden one by its title.
     const heading = number ? `${number}. ${title}` : title;
@@ -638,7 +653,8 @@ export function assemblePiece(board: Board, sources: ReadonlyMap<string, CiteSou
           if (style === 'notes') {
             // Lot 36: right after a note to the same source, "Ibid."; after one in full, the short form.
             let text = full;
-            if (lastNote?.key === key && lastNote.at === notes.length) {
+            // A whole work cited right after one of its pages is not "Ibid." (which would mean that page).
+            if (lastNote?.key === key && lastNote.at === notes.length && !(lastNote.locator && !locator)) {
               text = locator && locator !== lastNote.locator ? end(`${terms.ibid}, ${md(locator)}`) : terms.ibid;
             } else if (inFull.has(key) && source) text = shortNoteText(source, locator);
             notes.push(text);
@@ -667,7 +683,7 @@ export function assemblePiece(board: Board, sources: ReadonlyMap<string, CiteSou
     }
     const words = blocks.reduce((s, b) => s + b.words, 0);
     sections.push({
-      topic, number, title, hidden, newPage: Boolean(topic.newPage),
+      topic, number, title, hidden, newPage: Boolean(topic.newPage), ref: sectionRef(topic),
       blocks, words, minutes: Math.round((words / WORDS_PER_MINUTE) * 10) / 10,
     });
   }

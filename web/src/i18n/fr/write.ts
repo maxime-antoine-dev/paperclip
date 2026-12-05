@@ -302,6 +302,7 @@ export const write: Readonly<Record<string, string>> = {
   '{ref} points to no capsule: it reads “Figure ??”.': '{ref} ne renvoie à aucune capsule\u00a0: il se lit «\u00a0Figure\u00a0??\u00a0».',
   '{ref} points to “{title}”, which has no picture or chart in the piece.': '{ref} renvoie à «\u00a0{title}\u00a0», qui n’a ni image ni graphique dans le texte.',
   '{ref} points to no section: it reads “Section ??”.': '{ref} ne renvoie à aucune section\u00a0: il se lit «\u00a0Section\u00a0??\u00a0».',
+  '{ref} points to “{title}”, which has nothing written yet.': '{ref} renvoie à «\u00a0{title}\u00a0», qui n’a encore rien d’écrit.',
   '{ref} points to “{title}”, whose heading is hidden.': '{ref} renvoie à «\u00a0{title}\u00a0», dont le titre est masqué.',
   'The text refers to figures by number, but their captions are not numbered: turn on numbering in the layout’s figures.': 'Le texte renvoie à des figures par leur numéro, mais leurs légendes ne sont pas numérotées\u00a0: activez la numérotation dans les figures de la mise en page.',
   'No link to the block before: write a connector on the capsule, or open the text with a linking word.': 'Aucun lien avec le bloc précédent\u00a0: écrivez une transition sur la capsule, ou ouvrez le texte par un mot de liaison.',

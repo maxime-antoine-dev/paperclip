@@ -175,7 +175,7 @@ function PagedSource({ piece, title, figures, urls, layout }: { piece: Piece; ti
         </section>
       )}
       {sections.map((s) => (
-        <section key={s.topic.id} className={`piece__section${s.newPage ? ' paged-break' : ''}`}>
+        <section key={s.topic.id} className={`piece__section${s.newPage ? ' paged-break' : ''}${s.hidden ? ' piece__section--hidden' : ''}`}>
           {!s.hidden && <h2 id={`ph-s-${s.topic.id}`} {...docProps(layout, 'h1')}>{sectionHeading(piece, s)}</h2>}
           {s.blocks.map((b) => {
             const f = figures.get(b.capsule.id);

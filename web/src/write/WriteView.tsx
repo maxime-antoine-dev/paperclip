@@ -40,6 +40,7 @@ function checkText(c: PieceCheck): string {
     case 'fig-no-figure': return t('{ref} points to “{title}”, which has no picture or chart in the piece.', v);
     case 'sec-nothing': return t('{ref} points to no section: it reads “Section ??”.', v);
     case 'sec-hidden': return t('{ref} points to “{title}”, whose heading is hidden.', v);
+    case 'sec-empty': return t('{ref} points to “{title}”, which has nothing written yet.', v);
     case 'numbering': return t('The text refers to figures by number, but their captions are not numbered: turn on numbering in the layout’s figures.');
     case 'flow': return t('No link to the block before: write a connector on the capsule, or open the text with a linking word.');
   }
@@ -104,10 +105,9 @@ export function WriteView({ board, title, projectId, share, canEdit, canAsk, mem
   const terms = pieceTerms(piece.writing.language);
   const targets = useMemo<XrefTarget[]>(() => {
     const figureWord = layoutOf(piece.writing).figures.label || terms.figure;
-    let shown = 0;
     return [
       ...piece.sections.flatMap((s) => s.blocks.filter((b) => b.figure).map((b) => ({ code: `{fig:${b.capsule.id}}`, label: `${figureWord} ${figureNos.get(b.capsule.id)}: ${b.capsule.caption || b.capsule.chart?.title || b.capsule.title}` }))),
-      ...piece.sections.flatMap((s) => (s.hidden ? [] : [{ code: `{sec:${s.topic.id}}`, label: `${terms.section} ${++shown}: ${s.title}` }])),
+      ...piece.sections.flatMap((s) => (s.ref ? [{ code: `{sec:${s.topic.id}}`, label: s.ref === terms.quote(s.title) ? s.ref : `${s.ref}: ${s.title}` }] : [])),
     ];
   }, [piece, figureNos, terms]);
   const checksOf = useMemo(() => {
@@ -150,7 +150,7 @@ export function WriteView({ board, title, projectId, share, canEdit, canAsk, mem
     }
     if (running) return;
     const targets = target.kind === 'piece'
-      ? piece.sections.filter((s) => s.blocks.length).map((s) => ({ topic: s.topic.id, title: s.topic.title }))
+      ? piece.sections.filter((s) => s.blocks.length).map((s) => ({ topic: s.topic.id, title: s.title }))
       : target.kind === 'topic' ? [{ topic: target.topicId, title: '' }] : [{ block: target.capsuleId, title: '' }];
     if (!targets.length) { toast(t('The piece has no capsules yet: put some in its sections.')); return; }
     const ctrl = new AbortController();
@@ -433,7 +433,7 @@ export function WriteView({ board, title, projectId, share, canEdit, canAsk, mem
                 )}
                 <span className="muted num">{s.words ? tn(s.words, '{n} word', '{n} words') : ''}{preset.export.script && s.words ? ` · ${s.minutes} min` : ''}</span>
                 {offered('topic').length > 0 && s.blocks.length > 0 && (
-                  <Menu label={t('Ask your AI about “{title}”', { title: s.topic.title })} icon={<Sparkles size={15} />} disabled={Boolean(running)}>
+                  <Menu label={t('Ask your AI about “{title}”', { title: s.title })} icon={<Sparkles size={15} />} disabled={Boolean(running)}>
                     {(close) => offered('topic').map((p) => (
                       <MenuItem key={p.id} onClick={() => { close(); void run(p, { kind: 'topic', topicId: s.topic.id }); }}>
                         <span className="menu__two"><strong>{p.name}</strong><span>{p.help}</span></span>
