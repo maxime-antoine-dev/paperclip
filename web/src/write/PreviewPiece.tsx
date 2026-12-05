@@ -15,7 +15,7 @@ import { inlineText } from '@paperclip/core/markdown';
 import { annexOf, pieceTerms, sectionHeading, type Piece } from '@paperclip/core/writing';
 import { Button, Spinner } from '../components/ui.tsx';
 import { t, tn } from '../lib/i18n.ts';
-import { DocLayoutContext, docProps, useDocProps } from './doc-style.tsx';
+import { DocLayoutContext, docProps, reactStyle, useDocProps } from './doc-style.tsx';
 import type { Figure } from './export.ts';
 import { MarkdownBlocks, MarkdownLine, NotesInlineContext } from './Markdown.tsx';
 import { decoratePages, loadPaged, pageCss } from './paged.ts';
@@ -31,6 +31,9 @@ export function PreviewPiece({ piece, title, figures, print, onClose }: Props) {
   const pages = useRef<HTMLDivElement>(null);
   const close = useRef<HTMLButtonElement>(null);
   const [state, setState] = useState<State>({ working: true });
+  // Lot 36: the pages are made again when the piece changes: printed once, and kept in place.
+  const printed = useRef(false);
+  const scrolled = useRef(0);
   // Pictures as object URLs, made here and freed when the preview goes (an effect, so a
   // remount makes them again rather than keeping freed ones).
   const [urls, setUrls] = useState<Map<string, string> | null>(null);
@@ -70,6 +73,7 @@ export function PreviewPiece({ piece, title, figures, print, onClose }: Props) {
     let destroy: (() => void) | null = null;
     (async () => {
       try {
+        setState((s) => ('pages' in s ? { working: true } : s));
         const { Previewer } = await loadPaged();
         // Pages are measured in the fonts and with the pictures they print with.
         await Promise.all(layoutFonts(layout).flatMap((id) => ['400', '700'].flatMap((w) => ['', 'italic '].map((s) => document.fonts.load(`${s}${w} 12pt "${fontOf(id).family}"`).catch(() => [])))));
@@ -84,13 +88,15 @@ export function PreviewPiece({ piece, title, figures, print, onClose }: Props) {
         if (cancelled) { destroy(); return; }
         const n = decoratePages(pages.current, layout, title, (kind) => (docProps(layout, kind).style ?? {}) as Partial<CSSStyleDeclaration>);
         setState({ pages: n });
-        if (print) window.print();
+        if (pages.current) pages.current.scrollTop = scrolled.current;
+        if (print && !printed.current) { printed.current = true; window.print(); }
       } catch (e) {
         if (!cancelled) setState({ error: e instanceof Error ? e.message : String(e) });
       }
     })();
     return () => {
       cancelled = true;
+      if (pages.current) scrolled.current = pages.current.scrollTop;
       destroy?.();
       pages.current?.replaceChildren();
     };
@@ -131,11 +137,20 @@ function PagedSource({ piece, title, figures, urls, layout }: { piece: Piece; ti
   const page = layout.page;
   const annex = annexOf(piece);
   const sections = piece.sections.filter((s) => s.blocks.length);
+  // Lot 36: a section with a hidden heading has no line of its own in the contents.
   const contents = sections.flatMap((s) => [
-    { id: `ph-s-${s.topic.id}`, level: 1, text: sectionHeading(piece, s) },
+    ...(s.hidden ? [] : [{ id: `ph-s-${s.topic.id}`, level: 1, text: sectionHeading(piece, s) }]),
     ...s.blocks.flatMap((b) => b.blocks.flatMap((x, i) => (x.t === 'h' && x.level <= page.contents.depth ? [{ id: `ph-${b.capsule.id}-${i}`, level: x.level, text: inlineText(x.c) }] : []))),
   ]).filter((c) => c.level <= page.contents.depth);
-  const heading = <h1 className="piece__title" {...docProps(layout, 'title')}>{title}</h1>;
+  // Lot 36: the front matter's subtitle and authors go with the title, on the title page when there is one.
+  const front = piece.front;
+  const heading = (
+    <>
+      <h1 className="piece__title" {...docProps(layout, 'title')}>{title}</h1>
+      {front.subtitle && <p className="piece__subtitle" {...docProps(layout, 'h2')}>{front.subtitle}</p>}
+      {front.authors && <p className="piece__authors" {...docProps(layout, 'body')}>{front.authors}</p>}
+    </>
+  );
   return (
     <article className="paged-piece piece--styled" lang={piece.writing.language}>
       {page.titlePage && <section className="paged-title-page">{heading}</section>}
@@ -153,16 +168,22 @@ function PagedSource({ piece, title, figures, urls, layout }: { piece: Piece; ti
         </nav>
       )}
       {!page.titlePage && !page.contents.show && heading}
+      {front.abstract.length > 0 && (
+        <section className="piece__abstract">
+          <p {...docProps(layout, 'h1')}>{terms.abstract}</p>
+          <MarkdownBlocks blocks={front.abstract} />
+        </section>
+      )}
       {sections.map((s) => (
-        <section key={s.topic.id} className="piece__section">
-          <h2 id={`ph-s-${s.topic.id}`} {...docProps(layout, 'h1')}>{sectionHeading(piece, s)}</h2>
+        <section key={s.topic.id} className={`piece__section${s.newPage ? ' paged-break' : ''}${s.hidden ? ' piece__section--hidden' : ''}`}>
+          {!s.hidden && <h2 id={`ph-s-${s.topic.id}`} {...docProps(layout, 'h1')}>{sectionHeading(piece, s)}</h2>}
           {s.blocks.map((b) => {
             const f = figures.get(b.capsule.id);
             const after = !b.cite ? null : 'note' in b.cite
               ? <span className="paged-note" {...docProps(layout, 'note')}><MarkdownLine text={notes[b.cite.note - 1] ?? ''} /></span>
               : <span className="block__mark"> <MarkdownLine text={b.cite.mark} /></span>;
             return (
-              <div key={b.capsule.id} className={`print-block${b.capsule.display?.breakBefore ? ' paged-break' : ''}`}>
+              <div key={b.capsule.id} className={`print-block${b.capsule.display?.breakBefore ? ' paged-break' : ''}${f && b.capsule.display?.keep ? ' paged-keep' : ''}`}>
                 {f && <PagedFigure figure={f} url={urls.get(b.capsule.id)} shown={figureDisplay(layout, b.capsule.display)} />}
                 {b.blocks.length > 0 && (
                   <div className="block__text block__text--read">
@@ -195,7 +216,7 @@ function PagedSource({ piece, title, figures, urls, layout }: { piece: Piece; ti
 function PagedFigure({ figure: f, url, shown }: { figure: Figure; url: string | undefined; shown: ReturnType<typeof figureDisplay> }) {
   const captionStyle = useDocProps('caption');
   const caption = f.kind !== 'missing' && f.caption ? <figcaption className="block__caption" {...captionStyle}><MarkdownLine text={f.caption} /></figcaption> : null;
-  const frame = { className: `block__figure${shown.border ? ' block__figure--border' : ''}`, style: figureCss(shown) as CSSProperties };
+  const frame = { className: `block__figure${shown.border ? ' block__figure--border' : ''}`, style: reactStyle(figureCss(shown)) };
   const above = shown.caption === 'above' ? caption : null;
   const below = shown.caption === 'above' ? null : caption;
   switch (f.kind) {

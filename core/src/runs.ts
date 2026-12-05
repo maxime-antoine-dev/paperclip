@@ -12,9 +12,9 @@ import { writingOf, type Writing } from './writing.ts';
 /** Every field a change can set (as undo.ts lists them), and what "none" is for those that may be absent. */
 const FIELDS: (keyof CapsuleFields)[] = [
   'title', 'type', 'status', 'detail', 'source', 'link', 'ref', 'image', 'next', 'check', 'optional', 'aiRequest',
-  'sourceId', 'locator', 'chart', 'text', 'tags', 'date', 'ask', 'display',
+  'sourceId', 'locator', 'chart', 'text', 'tags', 'date', 'ask', 'display', 'caption', 'connector',
 ];
-const NONE: Partial<Record<keyof CapsuleFields, unknown>> = { chart: null, aiRequest: null, optional: false, tags: [], sourceId: '', locator: '', text: '', date: '', ask: '', display: null };
+const NONE: Partial<Record<keyof CapsuleFields, unknown>> = { chart: null, aiRequest: null, optional: false, tags: [], sourceId: '', locator: '', text: '', date: '', ask: '', display: null, caption: '', connector: '' };
 /** Fields a later lot adds are compared and put back too: they are read from the capsule as they are. */
 const fieldsOf = (c: object): Record<string, unknown> => {
   const out: Record<string, unknown> = {};
@@ -22,11 +22,14 @@ const fieldsOf = (c: object): Record<string, unknown> => {
   return out;
 };
 const SKIP: ReadonlySet<string> = new Set(['id', 'topic', 'order', 'origin', 'createdAt', 'updatedAt', 'history', 'deletedAt', 'deletedBy']);
+/** What a topic's change may touch (lot 36 added the last three). */
+const TOPIC_KEYS = ['title', 'blurb', 'heading', 'hideHeading', 'newPage'] as const;
 const blank = (v: unknown) => (v == null || v === false || (Array.isArray(v) && v.length === 0) ? '' : v);
 const same = (a: unknown, b: unknown) => JSON.stringify(blank(a)) === JSON.stringify(blank(b));
 
 export type CapsuleShot = { fields: Record<string, unknown>; topic: string; next: string | null; trashed: boolean };
-export type TopicShot = { title: string; blurb: string; index: number };
+/** Lot 36 added `heading`, `hideHeading` and `newPage`; shots kept before it have none, which reads as unset. */
+export type TopicShot = { title: string; blurb: string; index: number; heading?: string; hideHeading?: boolean; newPage?: boolean; /** The topic after it (lot 36); absent on shots kept before. */ next?: string | null };
 type Pair<T> = { before: T | null; after: T | null };
 
 /** What one call touched, before and after it. */
@@ -48,7 +51,12 @@ function capsuleShot(board: Board, id: string): CapsuleShot | null {
 
 function topicShot(board: Board, id: string): TopicShot | null {
   const index = board.topics.findIndex((t) => t.id === id);
-  return index < 0 ? null : { title: board.topics[index].title, blurb: board.topics[index].blurb, index };
+  if (index < 0) return null;
+  const t = board.topics[index];
+  return {
+    title: t.title, blurb: t.blurb, index, next: board.topics[index + 1]?.id ?? null,
+    ...(t.heading ? { heading: t.heading } : {}), ...(t.hideHeading ? { hideHeading: true } : {}), ...(t.newPage ? { newPage: true } : {}),
+  };
 }
 
 /** What `ops` touched, from the board before them and after them. */
@@ -98,6 +106,9 @@ export function undoRun(board: Board, run: RunShot): { ops: Op[]; kept: number }
     if (!before || after) continue;
     if (topicShot(work, id)) { keep(); continue; }
     if (!tryOp({ op: 'addTopic', topic: { id, title: before.title, blurb: before.blurb } })) { keep(); continue; }
+    // Lot 36: and how it showed in the piece.
+    const shows = { ...(before.heading ? { heading: before.heading } : {}), ...(before.hideHeading ? { hideHeading: true } : {}), ...(before.newPage ? { newPage: true } : {}) };
+    if (Object.keys(shows).length) tryOp({ op: 'updateTopic', id, patch: shows });
     for (let i = work.topics.length - 1; i > before.index; i -= 1) tryOp({ op: 'moveTopic', id, dir: -1 });
   }
 
@@ -138,36 +149,48 @@ export function undoRun(board: Board, run: RunShot): { ops: Op[]; kept: number }
   }
 
   // Then the topics it added (empty once their capsules are undone) and those it changed.
+  // Moves back are collected, all checked against the board as it is now, then made.
+  const moves: { id: string; before: TopicShot; after: TopicShot }[] = [];
   for (const [id, { before, after }] of Object.entries(run.topics)) {
     const now = topicShot(work, id);
     if (!before) {
       // Added by the run: it goes if it is as the run left it and empty (its capsules undone above).
       if (!after || !now) continue;
-      if (now.title === after.title && now.blurb === after.blurb) { if (!tryOp({ op: 'deleteTopic', id })) keep(); } else keep();
+      if (TOPIC_KEYS.every((k) => same(now[k], after[k]))) { if (!tryOp({ op: 'deleteTopic', id })) keep(); } else keep();
       continue;
     }
     if (!after) continue;
     if (!now) { keep(); continue; }
-    const patch: { title?: string; blurb?: string } = {};
-    for (const k of ['title', 'blurb'] as const) {
-      if (before[k] === after[k]) continue;
-      if (now[k] === after[k]) patch[k] = before[k]; else keep();
+    const patch: Record<string, unknown> = {};
+    for (const k of TOPIC_KEYS) {
+      if (same(before[k], after[k])) continue;
+      if (same(now[k], after[k])) patch[k] = before[k] ?? (k === 'heading' ? '' : false); else keep();
     }
     if (Object.keys(patch).length && !tryOp({ op: 'updateTopic', id, patch })) keep();
     if (before.index !== after.index) {
       if (now.index !== after.index) { keep(); continue; }
-      const dir = before.index < after.index ? -1 : 1;
-      for (let i = 0; i < Math.abs(after.index - before.index); i += 1) tryOp({ op: 'moveTopic', id, dir });
+      moves.push({ id, before, after });
     }
+  }
+  // Lot 36: each goes back in front of the topic that followed it, the last first, so one put
+  // back never moves another out of its place. Shots from before lot 36 step back by index.
+  moves.sort((a, b) => b.before.index - a.before.index);
+  for (const m of moves) {
+    if (m.before.next !== undefined && (m.before.next === null || topicShot(work, m.before.next))) {
+      tryOp({ op: 'moveTopic', id: m.id, before: m.before.next });
+      continue;
+    }
+    const dir = m.before.index < m.after.index ? -1 : 1;
+    for (let i = 0; i < Math.abs(m.after.index - m.before.index); i += 1) tryOp({ op: 'moveTopic', id: m.id, dir });
   }
 
   if (run.writing) {
     const { before, after } = run.writing;
     const now = writingOf(work);
     const patch: Partial<Record<keyof Writing, unknown>> = {};
-    for (const k of ['preset', 'citations', 'style', 'length', 'language'] as const) {
+    for (const k of ['preset', 'citations', 'style', 'length', 'language', 'subtitle', 'authors', 'abstract'] as const) {
       if (same(before[k], after[k])) continue;
-      if (same(now[k], after[k])) patch[k] = before[k]; else keep();
+      if (same(now[k], after[k])) patch[k] = before[k] ?? ''; else keep();
     }
     if (JSON.stringify(before.layout ?? null) !== JSON.stringify(after.layout ?? null)) {
       const back = JSON.stringify(now.layout ?? null) === JSON.stringify(after.layout ?? null) ? layoutUndo(before.layout, after.layout) : null;

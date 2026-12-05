@@ -118,6 +118,7 @@ export type PublishedBlock = {
   display?: CapsuleDisplay;
 };
 
+/** `heading` is '' for a section whose heading is hidden (lot 36). */
 export type PublishedSection = { heading: string; blocks: PublishedBlock[] };
 
 export type Snapshot = {
@@ -141,11 +142,14 @@ export type Snapshot = {
    * page settings. Absent on pieces published before, which keep the reader's own look.
    */
   layout?: Layout;
+  /** The front matter (lot 36). Absent when there is none, and on pieces published before. */
+  front?: { subtitle: string; authors: string; abstract: MdBlock[] };
 };
 
 /** The opening words of the piece, cut at a word, for a link preview. */
 export function describePiece(piece: Piece): string {
-  const text = piece.sections.flatMap((s) => s.blocks).map((b) => plainText(b.blocks)).find((t) => t.trim()) ?? '';
+  // Lot 36: the abstract, when there is one, says what the piece is about.
+  const text = [piece.front?.abstract ?? [], ...piece.sections.flatMap((s) => s.blocks).map((b) => b.blocks)].map((b) => plainText(b)).find((t) => t.trim()) ?? '';
   const flat = text.replace(/\s+/g, ' ').trim();
   if (flat.length <= PUBLISH_LIMITS.description) return flat;
   const cut = flat.slice(0, PUBLISH_LIMITS.description - 1);
@@ -169,7 +173,7 @@ export function snapshotOf(piece: Piece, title: string, figure: (b: PieceBlock) 
   let firstPicture: string | null = null;
   const numbers = figureNumbers(piece);
   const sections = piece.sections.filter((s) => s.blocks.length).map((s) => ({
-    heading: sectionHeading(piece, s),
+    heading: s.hidden ? '' : sectionHeading(piece, s),
     blocks: s.blocks.map((b): PublishedBlock => {
       const raw = b.figure ? figure(b) : null;
       // Lot 34: "Figure 2." before its caption, when the layout numbers figures.
@@ -195,6 +199,7 @@ export function snapshotOf(piece: Piece, title: string, figure: (b: PieceBlock) 
     image: image ?? firstPicture,
     lang: piece.writing.language,
     layout: layoutOf(piece.writing),
+    ...(piece.front.subtitle || piece.front.authors || piece.front.abstract.length ? { front: piece.front } : {}),
   };
 }
 

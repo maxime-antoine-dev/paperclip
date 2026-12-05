@@ -201,6 +201,8 @@ function View({ c, board, projectId, share, canEdit, dispatch, setState, sources
           </div>
         ))}
         {c.detail ? <p className="detail">{c.detail}</p> : <p className="panel__meta">{t('No detail yet.')}</p>}
+        {c.connector && <p className="panel__meta">{t('Connector: {text}', { text: c.connector })}</p>}
+        {c.caption && <p className="panel__meta">{t('Caption: {text}', { text: c.caption })}</p>}
       </section>
 
       {c.chart && <CapsuleChart chart={c.chart} source={cited} via={via} canEdit={canEdit} onEdit={() => setMaking(true)} />}
@@ -256,7 +258,7 @@ function View({ c, board, projectId, share, canEdit, dispatch, setState, sources
 
 const EMPTY: CapsuleFields = {
   title: '', type: 'idea', status: 'new', detail: '', source: '', link: '', ref: '', image: '', next: '', check: '', optional: false, aiRequest: null,
-  sourceId: '', locator: '', tags: [], date: '',
+  sourceId: '', locator: '', tags: [], date: '', caption: '', connector: '',
 };
 
 function Form({ c, state, board, projectId, dispatch, setState, sources, library, signedIn }: Props & { c: Capsule | null }) {
@@ -365,6 +367,15 @@ function Form({ c, state, board, projectId, dispatch, setState, sources, library
           {v.image && <Button variant="ghost" onClick={() => set('image', '')}>{t('Remove')}</Button>}
         </div>
       </Field>
+      {/* Lot 36: the figure's caption in the piece, and how the capsule follows from the one before. */}
+      {(v.image || c?.chart) && (
+        <Field label={t('Caption')} htmlFor="f-caption" hint={t('Under the picture or the chart in the piece, in place of the title.')}>
+          <input id="f-caption" value={v.caption ?? ''} maxLength={1000} onChange={(e) => set('caption', e.target.value)} />
+        </Field>
+      )}
+      <Field label={t('Connector')} htmlFor="f-connector" hint={t('How it follows from the capsule before it in the piece: a note for you, shown in Write mode, never printed.')}>
+        <input id="f-connector" value={v.connector ?? ''} maxLength={1000} onChange={(e) => set('connector', e.target.value)} placeholder={t('e.g. “But the numbers tell another story”')} />
+      </Field>
       <Field label={t('Next step')} htmlFor="f-next">
         <textarea id="f-next" rows={2} value={v.next} onChange={(e) => set('next', e.target.value)} />
       </Field>
@@ -387,7 +398,7 @@ function pick(c: Capsule): CapsuleFields {
   const { title, type, status, detail, source, link, ref, image, next, check, optional, aiRequest } = c;
   return {
     title, type, status, detail, source, link, ref, image, next, check, optional, aiRequest, sourceId: c.sourceId ?? '', locator: c.locator ?? '',
-    tags: c.tags ?? [], date: c.date ?? '',
+    tags: c.tags ?? [], date: c.date ?? '', caption: c.caption ?? '', connector: c.connector ?? '',
   };
 }
 

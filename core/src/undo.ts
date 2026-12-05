@@ -4,16 +4,16 @@
 // the same change undoes the same way everywhere (like applyOp).
 
 import { layoutUndo } from './layout.ts';
-import { byOrder, type Board, type Capsule, type CapsuleFields } from './model.ts';
+import { byOrder, type Board, type Capsule, type CapsuleFields, type TopicPatch } from './model.ts';
 import type { CapsulePatch, Op } from './ops.ts';
-import { writingOf } from './writing.ts';
+import { FRONT_KEYS, writingOf } from './writing.ts';
 
 /** Every field a change can set, and what "none" is for the ones that may be absent. */
 const FIELDS: (keyof CapsuleFields)[] = [
   'title', 'type', 'status', 'detail', 'source', 'link', 'ref', 'image', 'next', 'check', 'optional', 'aiRequest',
-  'sourceId', 'locator', 'chart', 'text', 'tags', 'date', 'ask', 'display',
+  'sourceId', 'locator', 'chart', 'text', 'tags', 'date', 'ask', 'display', 'caption', 'connector',
 ];
-const NONE: Partial<Record<keyof CapsuleFields, unknown>> = { chart: null, aiRequest: null, optional: false, tags: [], sourceId: '', locator: '', text: '', date: '', ask: '', display: null };
+const NONE: Partial<Record<keyof CapsuleFields, unknown>> = { chart: null, aiRequest: null, optional: false, tags: [], sourceId: '', locator: '', text: '', date: '', ask: '', display: null, caption: '', connector: '' };
 const blank = (v: unknown) => (v == null || (Array.isArray(v) && v.length === 0) ? '' : v);
 
 /** The capsule after `id` in its topic, which a move or a restore puts it back before. */
@@ -61,21 +61,32 @@ export function inverseOf(before: Board, op: Op, after: Board): Op[] {
       const was = before.topics.find((t) => t.id === op.id);
       const now = after.topics.find((t) => t.id === op.id);
       if (!was || !now) return [];
-      const patch: { title?: string; blurb?: string } = {};
+      const patch: TopicPatch = {};
       if (was.title !== now.title) patch.title = was.title;
       if (was.blurb !== now.blurb) patch.blurb = was.blurb;
+      // Lot 36: a topic's title in the piece, hidden heading and new page.
+      if ((was.heading ?? '') !== (now.heading ?? '')) patch.heading = was.heading ?? '';
+      if (Boolean(was.hideHeading) !== Boolean(now.hideHeading)) patch.hideHeading = Boolean(was.hideHeading);
+      if (Boolean(was.newPage) !== Boolean(now.newPage)) patch.newPage = Boolean(was.newPage);
       return Object.keys(patch).length ? [{ op: 'updateTopic', id: op.id, patch }] : [];
     }
-    case 'moveTopic':
-      return [{ op: 'moveTopic', id: op.id, dir: op.dir < 0 ? 1 : -1 }];
+    case 'moveTopic': {
+      if (op.dir != null) return [{ op: 'moveTopic', id: op.id, dir: op.dir < 0 ? 1 : -1 }];
+      // Lot 36: back in front of the topic that followed it.
+      const at = before.topics.findIndex((t) => t.id === op.id);
+      return at < 0 ? [] : [{ op: 'moveTopic', id: op.id, before: before.topics[at + 1]?.id ?? null }];
+    }
     case 'deleteTopic': {
       const at = before.topics.findIndex((t) => t.id === op.id);
       if (at < 0) return [];
       const t = before.topics[at];
       // Added back at the end, then moved up to where it was.
       const up = before.topics.length - 1 - at;
+      // Lot 36: and how it showed in the piece.
+      const shows: TopicPatch = { ...(t.heading ? { heading: t.heading } : {}), ...(t.hideHeading ? { hideHeading: true } : {}), ...(t.newPage ? { newPage: true } : {}) };
       return [
         { op: 'addTopic', topic: { id: t.id, title: t.title, blurb: t.blurb } },
+        ...(Object.keys(shows).length ? [{ op: 'updateTopic' as const, id: t.id, patch: shows }] : []),
         ...Array.from({ length: up }, () => ({ op: 'moveTopic' as const, id: t.id, dir: -1 as const })),
       ];
     }
@@ -85,7 +96,9 @@ export function inverseOf(before: Board, op: Op, after: Board): Op[] {
       const was = writingOf(before);
       const now = writingOf(after);
       const patch: Record<string, unknown> = {};
-      for (const k of Object.keys(was) as (keyof typeof was)[]) if (k !== 'layout' && was[k] !== now[k]) patch[k] = was[k];
+      for (const k of Object.keys(was) as (keyof typeof was)[]) if (k !== 'layout' && !(FRONT_KEYS as readonly string[]).includes(k) && was[k] !== now[k]) patch[k] = was[k];
+      // Lot 36: the front matter, which a board may not have had (an unset one goes back to '').
+      for (const k of FRONT_KEYS) if ((was[k] ?? '') !== (now[k] ?? '')) patch[k] = was[k] ?? '';
       // Lot 26: a layout change is merged into what the board keeps, so its undo takes out what
       // it added and puts back what it changed.
       const layout = layoutUndo(was.layout, now.layout);

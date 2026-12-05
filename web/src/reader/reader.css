@@ -80,3 +80,14 @@ li:target { background: var(--color-accent-soft); border-radius: var(--radius-sm
 .figure img, .chart__still { margin-left: inherit; margin-right: inherit; }
 .figure[data-border] img { border: 1px solid currentColor; border-radius: 0; }
 .figure > figcaption:first-child, .chart > figcaption:first-child { margin: 0 0 var(--space-2); }
+/* Lot 36: the front matter under the title; a block holds its figure and text, so text
+   wrapped around a figure ends with the block; a long link in a caption wraps. */
+.reader__subtitle { margin: var(--space-2) 0 0; color: var(--color-ink-muted); }
+.reader__authors { margin: var(--space-2) 0 0; font-family: var(--font-sans); font-size: var(--text-md); }
+.piece__abstract { margin: var(--space-6) 0; }
+.piece__block { display: flow-root; }
+.piece--published figcaption { overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .piece__block > figure[style*="float"] { float: none !important; width: 100% !important; margin: var(--space-6) 0 !important; }
+}
+.piece__refs li, .notes li { overflow-wrap: anywhere; }

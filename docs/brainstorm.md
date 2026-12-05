@@ -349,6 +349,14 @@ in [STATUS.md](../STATUS.md).
 - **35, More chart kinds** (asked while 29 to 34 were built): a chronology, a treemap, a
   radar, a box plot, flows and a waterfall.
 
+### Lot 36: The piece's structure (done)
+
+Asked on 2026-12-05 after writing a real piece with an AI app: sections moved anywhere,
+front matter, cross-references, captions, "Ibid.", a section's own title and hidden
+heading, a section from a new page, connectors and a flow check, a figure kept with its
+text or with the text around it, and a preview that follows changes. Boundary and checks
+in [STATUS.md](../STATUS.md).
+
 ### Lot 14: Lighter builds
 
 Routes loaded on demand (the main chunk is 254 KB gzipped), what the service worker
@@ -685,6 +693,18 @@ server's messages in the interface's language.
   - **New chart kinds draw in the browser like the others** (core builds the option,
     ECharts draws), so cards, exports, the preview and published pages need nothing of
     their own; the chronology and the waterfall are ECharts custom series.
+
+- **2026-12-05** (lot 36):
+  - Cross-references are written `{fig:<capsule id>}` and `{sec:<topic id>}` and read as
+    text ("Figure 3"); the figure's word follows the layout's label. They resolve even when
+    captions are unnumbered, and the checks say so.
+  - A section with a hidden heading takes no number, and section references skip it.
+  - "Ibid." only right after a note to the same source, with nothing between; otherwise a
+    short form for a library source cited before, the full note for free text.
+  - A connector is a note for the writer, never printed. The flow check is a heuristic
+    (English and French linking words), said as such.
+  - A figure's source line leaves links out; the notes and references keep them.
+  - Text wraps only around a figure on a side, at most 70% wide; centred, it never wraps.
 
 ## Open decisions
 

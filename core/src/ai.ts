@@ -4,7 +4,7 @@
 
 import { layoutChangeParts, type LayoutPatch } from './layout.ts';
 import { notesIn, parseMarkdown } from './markdown.ts';
-import { INBOX, KINDS, STATUSES, type Actor, type Board, type Capsule } from './model.ts';
+import { INBOX, KINDS, STATUSES, type Actor, type Board, type Capsule, type Topic } from './model.ts';
 import type { Op } from './ops.ts';
 
 export const AI_PROVIDERS = [
@@ -94,12 +94,16 @@ function outline(board: Board, cites: ReadonlyMap<string, string>, detail: numbe
   // shown under its id rather than lost.
   const known = new Set(board.topics.map((t) => t.id));
   const orphans = [...byTopic.keys()].filter((id) => !known.has(id)).sort();
-  const topics = [...board.topics, ...orphans.map((id) => ({ id, title: id, blurb: '' }))];
+  const topics: Topic[] = [...board.topics, ...orphans.map((id) => ({ id, title: id, blurb: '' }))];
   for (const t of topics) {
     const caps = (byTopic.get(t.id) ?? []).slice().sort((a, b) => a.order - b.order);
     if (t.id === INBOX && !caps.length) continue;
     const what = t.id === INBOX ? ' (the inbox: material not sorted yet)' : t.blurb ? ` (${cut(oneLine(t.blurb), 200)})` : '';
-    lines.push(`## Topic ${t.id}: ${oneLine(t.title)}${what}`);
+    // Lot 36: how the section shows in the piece.
+    const shows = [
+      t.heading ? `titled “${oneLine(t.heading)}” in the piece` : '', t.hideHeading ? 'heading hidden' : '', t.newPage ? 'starts a new page' : '',
+    ].filter(Boolean);
+    lines.push(`## Topic ${t.id}: ${oneLine(t.title)}${what}${shows.length ? ` [${shows.join(' · ')}]` : ''}`);
     if (!caps.length) lines.push('(no capsules)');
     for (const c of caps) {
       const marks = [KIND_LABEL[c.type] ?? c.type, STATUS_LABEL[c.status] ?? c.status];
@@ -113,6 +117,9 @@ function outline(board: Board, cites: ReadonlyMap<string, string>, detail: numbe
       // Lot 27: the notes written in the text.
       const notes = c.text ? notesIn(parseMarkdown(c.text)).length : 0;
       if (notes) marks.push(notes === 1 ? '1 note' : `${notes} notes`);
+      // Lot 36: its figure's caption, and how it follows from the capsule before.
+      if (c.caption) marks.push(`caption: ${cut(oneLine(c.caption), 120)}`);
+      if (c.connector) marks.push(`connector: ${cut(oneLine(c.connector), 120)}`);
       // Lot 30: what looks inconsistent, for the AI to put right.
       for (const issue of capsuleIssues(c)) if (issue !== 'not-uploaded') marks.push(`warning: ${ISSUE_MARK[issue]}`);
       let line = `- ${c.id} [${marks.join(' · ')}] ${oneLine(c.title)}`;
@@ -211,9 +218,19 @@ export function describeOps(board: Board, ops: readonly Op[]): string[] {
       case 'updateTopic': {
         const before = topicName(op.id);
         if (op.patch.title !== undefined) topics.set(op.id, op.patch.title);
-        return op.patch.title !== undefined ? `Rename the topic ${before} to ${quoted(op.patch.title)}` : `Change the description of ${before}`;
+        if (Object.keys(op.patch).every((k) => k === 'title')) return `Rename the topic ${before} to ${quoted(op.patch.title ?? '')}`;
+        if (Object.keys(op.patch).every((k) => k === 'blurb')) return `Change the description of ${before}`;
+        // Lot 36: how the section shows in the piece, with a new name said too.
+        const parts = [
+          op.patch.title !== undefined ? `renamed to ${quoted(op.patch.title)}` : '',
+          op.patch.blurb !== undefined ? 'description' : '', op.patch.heading !== undefined ? 'title in the piece' : '',
+          op.patch.hideHeading !== undefined ? (op.patch.hideHeading ? 'heading hidden' : 'heading shown') : '',
+          op.patch.newPage !== undefined ? (op.patch.newPage ? 'starts a new page' : 'no new page') : '',
+        ].filter(Boolean);
+        return `Change ${before}: ${parts.join(', ') || 'nothing'}`;
       }
       case 'moveTopic':
+        if (op.dir == null) return op.before ? `Move the topic ${topicName(op.id)} before ${topicName(op.before)}` : `Move the topic ${topicName(op.id)} to the end`;
         return `Move the topic ${topicName(op.id)} ${op.dir < 0 ? 'up' : 'down'}`;
       case 'deleteTopic':
         return `Delete the topic ${topicName(op.id)} (its capsules go to the inbox)`;

@@ -5,7 +5,7 @@
 // row of tabs; dropping a card on a tab moves it to that topic.
 
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, BookOpen, FilePlus, FileSpreadsheet, Flag, MessageSquare, MoreHorizontal, Pencil, Plus, Sparkles, Trash2, Upload } from 'lucide-react';
+import { ArrowDown, ArrowUp, BookOpen, ChevronsDown, ChevronsUp, FilePlus, FileSpreadsheet, Flag, MessageSquare, MoreHorizontal, Pencil, Plus, Sparkles, Trash2, Upload } from 'lucide-react';
 import { byOrder, INBOX, KINDS, STATUSES, type Board, type Capsule, type Topic } from '@paperclip/core/model';
 import type { Op } from '@paperclip/core/ops';
 import { StatusIcon } from '../components/icons.tsx';
@@ -241,7 +241,7 @@ export function BoardView({ board, canEdit, openId, matches, onOpen, onAdd, disp
           dropping={dropTopic === x.id} onAddDocuments={onAddDocuments} sourceOf={sourceOf}
           editing={editing === x.id} setEditing={(v) => setEditing(v ? x.id : null)}
           matches={matches} onOpen={open} onAdd={onAdd} dispatch={dispatch}
-          onMove={canEdit ? move : undefined} hint={canEdit ? hintId : undefined} />
+          onMove={canEdit ? move : undefined} hint={canEdit ? hintId : undefined} firstId={board.topics[1]?.id ?? null} />
       ))}
       {onAddTopic && (
         <button type="button" className="topic-new" onClick={() => onAddTopic()}><Plus size={16} /> {t('New topic')}</button>
@@ -256,6 +256,8 @@ function TopicColumn(props: {
   matches: (c: Capsule) => boolean; onOpen: (id: string) => void; onAdd: (topicId: string) => void; dispatch: (op: Op) => string | null;
   dropping: boolean; onAddDocuments?: (topicId: string) => void; sourceOf?: (c: Capsule) => string;
   onMove?: (id: string, dir: BoardMove) => void; hint?: string;
+  /** Lot 36: the first topic after Unsorted, which "Move to the start" puts it in front of. */
+  firstId: string | null;
 }) {
   const { topic, capsules, canEdit, target, editing } = props;
   const isInbox = topic.id === INBOX;
@@ -265,7 +267,8 @@ function TopicColumn(props: {
   function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
-    const err = props.dispatch({ op: 'updateTopic', id: topic.id, patch: { title: String(fd.get('title') ?? ''), blurb: String(fd.get('blurb') ?? '') } });
+    // Lot 36: its title in the piece too (the Unsorted area is not in the piece).
+    const err = props.dispatch({ op: 'updateTopic', id: topic.id, patch: { title: String(fd.get('title') ?? ''), blurb: String(fd.get('blurb') ?? ''), ...(isInbox ? {} : { heading: String(fd.get('heading') ?? '') }) } });
     if (err) setError(err); else { setError(''); props.setEditing(false); }
   }
 
@@ -278,6 +281,12 @@ function TopicColumn(props: {
           <input id={`tt-${topic.id}`} name="title" className="input" defaultValue={topic.title} required maxLength={160} autoFocus />
           <label className="visually-hidden" htmlFor={`tb-${topic.id}`}>{t('What this topic covers')}</label>
           <textarea id={`tb-${topic.id}`} name="blurb" className="input" rows={2} defaultValue={topic.blurb} placeholder={t('What this topic covers (optional)')} />
+          {!isInbox && (
+            <>
+              <label className="visually-hidden" htmlFor={`th-${topic.id}`}>{t('Title in the piece')}</label>
+              <input id={`th-${topic.id}`} name="heading" className="input" defaultValue={topic.heading ?? ''} maxLength={160} placeholder={t('Title in the piece, if not its name (optional)')} />
+            </>
+          )}
           {error && <p className="form-error" role="alert">{error}</p>}
           <div className="row">
             <Button type="submit" size="sm" variant="primary">{t('Save')}</Button>
@@ -295,8 +304,10 @@ function TopicColumn(props: {
                   <MenuItem onClick={() => { close(); props.setEditing(true); }}><Pencil size={15} /> {t('Rename')}</MenuItem>
                   <MenuItem onClick={() => { close(); props.onAdd(topic.id); }}><Plus size={15} /> {t('New capsule')}</MenuItem>
                   {props.onAddDocuments && <MenuItem onClick={() => { close(); props.onAddDocuments!(topic.id); }}><FilePlus size={15} /> {t('Add documents')}</MenuItem>}
+                  {!isInbox && <MenuItem disabled={props.index <= 1} onClick={() => { close(); props.dispatch({ op: 'moveTopic', id: topic.id, before: props.firstId }); }}><ChevronsUp size={15} /> {t('Move to the start')}</MenuItem>}
                   {!isInbox && <MenuItem disabled={props.index <= 1} onClick={() => { close(); props.dispatch({ op: 'moveTopic', id: topic.id, dir: -1 }); }}><ArrowUp size={15} /> {t('Move earlier')}</MenuItem>}
                   {!isInbox && <MenuItem disabled={props.index >= props.count - 1} onClick={() => { close(); props.dispatch({ op: 'moveTopic', id: topic.id, dir: 1 }); }}><ArrowDown size={15} /> {t('Move later')}</MenuItem>}
+                  {!isInbox && <MenuItem disabled={props.index >= props.count - 1} onClick={() => { close(); props.dispatch({ op: 'moveTopic', id: topic.id, before: null }); }}><ChevronsDown size={15} /> {t('Move to the end')}</MenuItem>}
                   {!isInbox && (
                     <MenuItem danger disabled={capsules.length > 0} onClick={() => { close(); props.dispatch({ op: 'deleteTopic', id: topic.id }); }}>
                       <Trash2 size={15} /> {capsules.length ? t('Empty it to delete it') : t('Delete topic')}

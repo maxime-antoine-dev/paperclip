@@ -4,10 +4,10 @@
 
 import { ChartError, cleanChart } from './charts.ts';
 import { cleanDisplay, LayoutError, storedLayout, type CapsuleDisplay } from './layout.ts';
-import { cleanWriting, writingOf, WritingError, type Writing } from './writing.ts';
+import { cleanWriting, FRONT_KEYS, writingOf, WritingError, type Writing } from './writing.ts';
 import {
   INBOX, LIMITS, ID_RE, KIND_IDS, SOURCE_ID_RE, STATUS_IDS, STATUSES, byOrder, newId,
-  type Actor, type Board, type Capsule, type CapsuleFields, type AiRequest,
+  type Actor, type Board, type Capsule, type CapsuleFields, type AiRequest, type Topic, type TopicPatch,
 } from './model.ts';
 
 type TextField = keyof typeof LIMITS.text;
@@ -24,8 +24,12 @@ export type Op =
   | { op: 'deleteCapsule'; id: string }
   | { op: 'restoreCapsule'; id: string }
   | { op: 'addTopic'; topic: { id: string; title: string; blurb?: string } }
-  | { op: 'updateTopic'; id: string; patch: { title?: string; blurb?: string } }
-  | { op: 'moveTopic'; id: string; dir: -1 | 1 }
+  | { op: 'updateTopic'; id: string; patch: TopicPatch }
+  /**
+   * One place up or down (`dir`), or (lot 36) in front of the topic `before`, or to the end
+   * when `before` is null. A change has one or the other; changes logged before lot 36 have `dir`.
+   */
+  | { op: 'moveTopic'; id: string; dir?: -1 | 1; before?: string | null }
   | { op: 'deleteTopic'; id: string }
   | { op: 'updateWriting'; patch: Partial<Writing> };
 
@@ -52,7 +56,7 @@ const FIELD_LABEL: Record<string, string> = {
   title: 'title', detail: 'detail', source: 'source', link: 'link', ref: 'reference', next: 'next step',
   check: 'what to check', image: 'image', type: 'kind', optional: 'optional flag',
   sourceId: 'library source', locator: 'locator', chart: 'chart', text: 'text', tags: 'tags', date: 'date',
-  ask: 'request to the AI', display: 'display',
+  ask: 'request to the AI', display: 'display', caption: 'caption', connector: 'connector',
 };
 
 const DATE_RE = /^(\d{4})(?:-(0[1-9]|1[0-2])(?:-(0[1-9]|[12]\d|3[01]))?)?$/;
@@ -114,7 +118,7 @@ export function cleanText(field: TextField, value: unknown): string {
 /** Validates the capsule fields present in `input`; returns only those. */
 export function cleanFields(input: Record<string, unknown>): CapsulePatch {
   const out: CapsulePatch = {};
-  for (const f of ['title', 'detail', 'source', 'link', 'ref', 'image', 'next', 'check', 'locator', 'text', 'ask'] as const) {
+  for (const f of ['title', 'detail', 'source', 'link', 'ref', 'image', 'next', 'check', 'locator', 'text', 'ask', 'caption', 'connector'] as const) {
     if (f in input) out[f] = cleanText(f, input[f]);
   }
   if ('sourceId' in input) {
@@ -206,8 +210,10 @@ export function normalizeOp(raw: unknown): Op {
     }
     case 'updateTopic':
       if (!isObj(raw.patch)) fail('Nothing to change.');
-      return { op: 'updateTopic', id: id(raw.id, 'topic'), patch: raw.patch as { title?: string; blurb?: string } };
+      return { op: 'updateTopic', id: id(raw.id, 'topic'), patch: raw.patch as TopicPatch };
     case 'moveTopic':
+      // Lot 36: in front of a topic, or to the end (null); else one place, as before.
+      if ('before' in raw && raw.dir == null) return { op: 'moveTopic', id: id(raw.id, 'topic'), before: raw.before == null ? null : id(raw.before, 'topic') };
       return { op: 'moveTopic', id: id(raw.id, 'topic'), dir: raw.dir === -1 ? -1 : 1 };
     case 'deleteTopic':
       return { op: 'deleteTopic', id: id(raw.id, 'topic') };
@@ -267,6 +273,8 @@ export function applyOp(board: Board, op: Op, ctx: { at: string; by: Actor }): B
         ...(f.date ? { date: f.date } : {}),
         ...(f.ask ? { ask: f.ask } : {}),
         ...(f.display ? { display: f.display } : {}),
+        ...(f.caption ? { caption: f.caption } : {}),
+        ...(f.connector ? { connector: f.connector } : {}),
         origin: by, createdAt: at, updatedAt: at, history: [],
       };
       b.capsules.push(c);
@@ -299,6 +307,8 @@ export function applyOp(board: Board, op: Op, ctx: { at: string; by: Actor }): B
       if (!c.date) delete c.date;
       if (!c.ask) delete c.ask;
       if (c.display == null) delete c.display;
+      if (!c.caption) delete c.caption;
+      if (!c.connector) delete c.connector;
       const note = notes.join(' · ');
       const last = c.history?.at(-1);
       // Typing makes a change at every pause: the same person's text edits merge into one line.
@@ -347,18 +357,44 @@ export function applyOp(board: Board, op: Op, ctx: { at: string; by: Actor }): B
     }
     case 'updateTopic': {
       const t = topicOf(op.id) ?? fail('That topic no longer exists.');
-      const next = { ...t };
-      if ('title' in op.patch) next.title = cleanText('title', op.patch.title) || fail('A topic needs a name.');
-      if ('blurb' in op.patch) next.blurb = cleanText('blurb', op.patch.blurb);
-      if (next.title === t.title && next.blurb === t.blurb) return board;
-      Object.assign(t, next);
+      const next: Topic = { ...t };
+      const p = op.patch as Record<string, unknown>;
+      if ('title' in p) next.title = cleanText('title', p.title) || fail('A topic needs a name.');
+      if ('blurb' in p) next.blurb = cleanText('blurb', p.blurb);
+      // Lot 36: its title in the piece, a hidden heading, a new page. Unset ones leave no trace.
+      if ('heading' in p) {
+        const h = cleanText('title', p.heading);
+        if (h) next.heading = h; else delete next.heading;
+      }
+      for (const k of ['hideHeading', 'newPage'] as const) {
+        if (!(k in p)) continue;
+        if (p[k] != null && typeof p[k] !== 'boolean') fail(`${k === 'hideHeading' ? 'Hiding the heading' : 'A new page'} is true or false.`);
+        if (p[k]) next[k] = true; else delete next[k];
+      }
+      if (op.id === INBOX && (next.heading || next.hideHeading || next.newPage)) fail('The Unsorted area is not part of the piece.');
+      if (JSON.stringify(next) === JSON.stringify(t)) return board;
+      const i = b.topics.indexOf(t);
+      b.topics[i] = next;
       break;
     }
     case 'moveTopic': {
       const i = b.topics.findIndex((t) => t.id === op.id);
       if (i < 0) fail('That topic no longer exists.');
+      if (b.topics[i].id === INBOX) return board;
+      if (op.dir == null) {
+        // Lot 36: in front of another topic, or to the end. Unsorted stays first.
+        if (op.before === op.id) return board;
+        if (op.before === INBOX) fail('Unsorted stays first.');
+        const rest = b.topics.filter((t) => t.id !== op.id);
+        const at = op.before == null ? rest.length : rest.findIndex((t) => t.id === op.before);
+        if (at < 0) fail('That topic no longer exists.');
+        rest.splice(at, 0, b.topics[i]);
+        if (rest.every((t, k) => t === b.topics[k])) return board;
+        b.topics = rest;
+        break;
+      }
       const j = i + (op.dir < 0 ? -1 : 1);
-      if (b.topics[i].id === INBOX || j < 0 || j >= b.topics.length || b.topics[j].id === INBOX) return board;
+      if (j < 0 || j >= b.topics.length || b.topics[j].id === INBOX) return board;
       [b.topics[i], b.topics[j]] = [b.topics[j], b.topics[i]];
       break;
     }
@@ -379,6 +415,8 @@ export function applyOp(board: Board, op: Op, ctx: { at: string; by: Actor }): B
       }
       const now = writingOf(b);
       const next: Partial<Writing> = { ...now, ...patch };
+      // Lot 36: an emptied front matter field leaves no trace, as on boards that never set it.
+      for (const k of FRONT_KEYS) if (!next[k]) delete next[k];
       // Lot 26: a layout change is merged into what the board stores, not put in its place.
       if (patch.layout) {
         const layout = storedLayout(now.layout, patch.layout);

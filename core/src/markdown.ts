@@ -1,7 +1,8 @@
 // The written text of a capsule (lot 4) is a small Markdown: paragraphs, *emphasis*,
 // **strong**, [links](https://...), bare links, > quotes, - and 1. lists, ## headings and
 // ### smaller ones (lot 27, which made `##` a level of its own), and ^[notes] at the foot of
-// the page (lot 27). It is parsed here into a tree, and every output (the reading view, Word, the
+// the page (lot 27), and {fig:<capsule id>} and {sec:<topic id>} cross-references (lot 36),
+// which an assembled piece turns into "Figure 3" and "Section 4". It is parsed here into a tree, and every output (the reading view, Word, the
 // print view, a published page later) renders that tree. No output takes HTML from an
 // author: the tree has no node for it, and a link is only ever http(s) or mailto.
 
@@ -14,7 +15,12 @@ export type Inline =
   /** A note of the author's, written ^[like this] (lot 27). Never inside another note. */
   | { t: 'note'; c: Inline[] }
   /** Where an assembled piece put a note: its number among the piece's notes (lot 27, assemblePiece). */
-  | { t: 'ref'; n: number };
+  | { t: 'ref'; n: number }
+  /**
+   * A cross-reference (lot 36), written {fig:<capsule id>} or {sec:<topic id>}. An assembled
+   * piece replaces it with its words ("Figure 3"), so outputs never meet one there.
+   */
+  | { t: 'xref'; kind: 'fig' | 'sec'; id: string };
 
 export type MdBlock =
   | { t: 'p'; c: Inline[] }
@@ -26,6 +32,8 @@ export type MdBlock =
 const ESCAPABLE = '\\`*_{}[]()#+-.!>~|^';
 const SAFE_HREF = /^(https?:\/\/|mailto:)[^\s<>"]+$/i;
 const BARE_LINK = /^https?:\/\/[^\s<>"]+/i;
+/** A cross-reference (lot 36): {fig:c-015} or {sec:t-method}, ids as model.ts makes them. */
+const XREF = /^\{(fig|sec):([a-z0-9][a-z0-9-]{1,63})\}/;
 const isWordChar = (c: string | undefined) => c != null && /[\p{L}\p{N}]/u.test(c);
 
 /** Where the delimiter `d` closes, from `from` on, or -1. Escapes and nested `**` are skipped. */
@@ -96,6 +104,10 @@ export function parseInline(s: string, inNote = false): Inline[] {
         i = close + 1;
         continue;
       }
+    }
+    if (ch === '{') {
+      const m = XREF.exec(s.slice(i, i + 72));
+      if (m) { flush(); out.push({ t: 'xref', kind: m[1] as 'fig' | 'sec', id: m[2] }); i += m[0].length; continue; }
     }
     if (ch === '[') {
       const close = closer(s, i + 1, ']');
@@ -174,20 +186,22 @@ export function parseMarkdown(text: string): MdBlock[] {
 
 /** The words of inline text; a note's words are not the text's (lot 27). */
 export function inlineText(c: readonly Inline[]): string {
-  return c.map((n) => (n.t === 'text' ? n.v : n.t === 'br' ? '\n' : n.t === 'note' || n.t === 'ref' ? '' : inlineText(n.c))).join('');
+  return c.map((n) => (n.t === 'text' ? n.v : n.t === 'br' ? '\n' : n.t === 'note' || n.t === 'ref' ? '' : n.t === 'xref' ? `{${n.kind}:${n.id}}` : inlineText(n.c))).join('');
 }
 
 /** Inline nodes back to Markdown (lot 27: a note's text, for the piece's list of notes). */
 export function inlineMarkdown(c: readonly Inline[]): string {
   return c.map((n): string => {
     switch (n.t) {
-      case 'text': return n.v.replace(/[\\`*_[\]^]/g, (ch) => `\\${ch}`);
+      // A brace that would read as a cross-reference (lot 36) is escaped too.
+      case 'text': return n.v.replace(/[\\`*_[\]^]/g, (ch) => `\\${ch}`).replace(/\{(?=(fig|sec):)/g, '\\{');
       case 'br': return '\n';
       case 'em': return `*${inlineMarkdown(n.c)}*`;
       case 'strong': return `**${inlineMarkdown(n.c)}**`;
       case 'link': return `[${inlineMarkdown(n.c)}](${n.href})`;
       case 'note': return `^[${inlineMarkdown(n.c)}]`;
       case 'ref': return `[^${n.n}]`;
+      case 'xref': return `{${n.kind}:${n.id}}`;
     }
   }).join('');
 }
@@ -223,6 +237,39 @@ export function notesIn(blocks: readonly MdBlock[]): Inline[][] {
   return out;
 }
 
+/** The cross-references written in some blocks, notes included (lot 36). */
+export function xrefsIn(blocks: readonly MdBlock[]): { kind: 'fig' | 'sec'; id: string }[] {
+  const out: { kind: 'fig' | 'sec'; id: string }[] = [];
+  const walk = (nodes: readonly Inline[]) => {
+    for (const n of nodes) {
+      if (n.t === 'xref') out.push({ kind: n.kind, id: n.id });
+      else if (n.t === 'em' || n.t === 'strong' || n.t === 'link' || n.t === 'note') walk(n.c);
+    }
+  };
+  for (const b of blocks) {
+    if (b.t === 'list') b.items.forEach(walk); else walk(b.c);
+  }
+  return out;
+}
+
+/** Each cross-reference replaced by its words (lot 36), notes included. */
+export function resolveXrefs(blocks: readonly MdBlock[], words: (kind: 'fig' | 'sec', id: string) => string): MdBlock[] {
+  const swap = (nodes: readonly Inline[]): Inline[] => nodes.map((n): Inline => {
+    if (n.t === 'xref') return { t: 'text', v: words(n.kind, n.id) };
+    if (n.t === 'em' || n.t === 'strong' || n.t === 'link' || n.t === 'note') return { ...n, c: swap(n.c) };
+    return n;
+  });
+  // Neighbouring texts are joined, as the parser leaves them.
+  const join = (nodes: Inline[]): Inline[] => nodes.reduce<Inline[]>((acc, n) => {
+    const last = acc[acc.length - 1];
+    if (n.t === 'text' && last?.t === 'text') acc[acc.length - 1] = { t: 'text', v: last.v + n.v };
+    else acc.push(n);
+    return acc;
+  }, []);
+  const fix = (nodes: readonly Inline[]) => join(swap(nodes));
+  return blocks.map((b) => (b.t === 'list' ? { ...b, items: b.items.map(fix) } : { ...b, c: fix(b.c) }));
+}
+
 /** The words a reader sees, without the marks: for counting, and for an AI. */
 export function plainText(blocks: readonly MdBlock[]): string {
   return blocks.map((b) => (b.t === 'list' ? b.items.map((x) => `- ${inlineText(x)}`).join('\n') : inlineText(b.c))).join('\n\n');
@@ -238,5 +285,5 @@ export function countWords(text: string): number {
 
 /** Text that reads as itself in Markdown: a title with a star or an underscore stays plain. */
 export function escapeMarkdown(s: string): string {
-  return s.replace(/[\\`*_[\]^]/g, (c) => `\\${c}`).replace(/^(\s*)([#>]|[-+]\s|\d+[.)]\s)/, '$1\\$2');
+  return s.replace(/[\\`*_[\]^]/g, (c) => `\\${c}`).replace(/\{(?=(fig|sec):)/g, '\\{').replace(/^(\s*)([#>]|[-+]\s|\d+[.)]\s)/, '$1\\$2');
 }

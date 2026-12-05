@@ -120,6 +120,9 @@ filter that turns every error into `{ error, code }`.
 A project is one **board**, stored as a JSON document in `project.state`:
 
 - **topics**: ordered sections of the piece. The `inbox` topic always exists and comes first.
+  Since lot 36 a topic may have its own title in the piece (`heading`), a hidden heading
+  (`hideHeading`) and start a new page (`newPage`); `moveTopic` takes `before` (a topic,
+  or null for the end) as well as one place up or down (`dir`).
 - **capsules**: one piece of material each. A capsule has a kind (event, quote, picture,
   study, external, analysis, figure, text, idea), a status (new, todo, progress, ready,
   written), text fields, an optional image, a "to check" flag, an optional request for
@@ -127,13 +130,16 @@ A project is one **board**, stored as a JSON document in `project.state`:
   locator such as a page; capsules saved before lot 2 have neither field. Since lot 4 it
   may hold its written `text` (a small Markdown), since lot 8 a `chart`, and since lot 6
   `tags` (up to 20, kept as typed, compared without case) and a `date` (`YYYY`,
-  `YYYY-MM` or `YYYY-MM-DD`). Capsules without them have neither field.
+  `YYYY-MM` or `YYYY-MM-DD`). Capsules without them have neither field. Lot 36 added a
+  figure's `caption`, a `connector` (how it follows from the capsule before, never
+  printed), and `keep` and `wrap` in its `display`.
 - **writing** (lot 4): the project's preset (how the piece is laid out and exported), its
   citation style, a style for the AI and a target length, and since lot 6 the piece's
   `language` (en, fr, de, es, it, nl, pt). A board saved before lot 4 has none and reads as
   the blank preset with notes. One saved before lot 6 has no language until one is chosen:
   it reads as English, and its AI still writes in the language of the material. Changing
-  another setting, undoing, or importing such a board keeps it that way.
+  another setting, undoing, or importing such a board keeps it that way. Lot 36 added the
+  front matter, `subtitle`, `authors` and `abstract`, each absent until set.
 - **trash**: deleted capsules, kept so they can be restored.
 
 Limits on sizes and counts are in `LIMITS` (`core/src/model.ts`). A board is capped at
@@ -349,6 +355,18 @@ Lot 4 turns the board into the piece it becomes, without a second copy of the te
   the browser, notes at the foot of their page; the app adds the header, footer, page
   numbers and the contents' numbers. The PDF is those pages printed. Paged.js's CSS goes
   into constructed style sheets, so the app's Content-Security-Policy stays as it was.
+- **The piece's structure** (lot 36): `assemblePiece` gives each section its title in the
+  piece and whether its heading is hidden (no number, no line in the contents) or it
+  starts a new page; the front matter (`piece.front`); cross-references, `{fig:<capsule
+  id>}` and `{sec:<topic id>}` in the text, replaced by "Figure 3" and "Section 4" from the
+  piece's order before notes are numbered, so every output reads the same words; a note
+  right after one to the same source as "Ibid.", a later one as a short form; and
+  `piece.checks`, what the checks found (cross-references that point nowhere, figures
+  referred to while unnumbered, written blocks with no link to the one before). A figure
+  may be kept with its text and have the text wrapped around it (`display.keep`, `wrap`):
+  a float in Write mode, the preview and published pages, a floating table in Word. An
+  open preview makes its pages again when the board changes, drawing only the figures
+  that changed.
 - **The piece has its own language** (lot 6), apart from the interface's: the published
   page's `lang` and its own words ("Notes", "References", the dates; core's `pieceTerms`,
   English or French), the exports' headings, the numbers and dates of new charts, and the

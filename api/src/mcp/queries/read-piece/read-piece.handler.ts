@@ -1,7 +1,7 @@
 import { type IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import type { Board } from '@paperclip/core/model';
 import { pieceMarkdown } from '@paperclip/core/piece-markdown';
-import { assemblePiece, type CiteSource, type PieceBlock } from '@paperclip/core/writing';
+import { assemblePiece, figureNumbers, numberedCaption, type CiteSource, type Piece, type PieceBlock } from '@paperclip/core/writing';
 import { ApiError } from '../../../common/api-error';
 import { ProjectAccessService } from '../../../projects/project-access.service';
 import { SourceLibraryService } from '../../../sources/source-library.service';
@@ -11,13 +11,26 @@ import { ReadPieceQuery } from './read-piece.query';
 const MAX_CHARS = 120_000;
 
 /** A figure in words: an AI app reads the text, not the picture. */
-function figureInWords(b: PieceBlock): string | null {
-  if (!b.figure) return null;
-  const c = b.capsule;
-  const what = b.figure.kind === 'chart' && c.chart
-    ? `A ${c.chart.kind} chart${c.chart.title ? `, “${c.chart.title}”` : ''}${c.chart.y.length ? `, of ${c.chart.y.join(', ')}` : ''}`
-    : `A picture: ${c.title}`;
-  return `*[${what}]*${b.figure.caption ? `\n${b.figure.caption}` : ''}`;
+function figureInWords(piece: Piece): (b: PieceBlock) => string | null {
+  const numbers = figureNumbers(piece);
+  return (b) => {
+    if (!b.figure) return null;
+    const c = b.capsule;
+    const what = b.figure.kind === 'chart' && c.chart
+      ? `A ${c.chart.kind} chart${c.chart.title ? `, “${c.chart.title}”` : ''}${c.chart.y.length ? `, of ${c.chart.y.join(', ')}` : ''}`
+      : `A picture: ${c.title}`;
+    // Lot 36: its number, and how the text refers to it.
+    const n = numbers.get(c.id);
+    const caption = numberedCaption(piece, b, n, b.figure.caption);
+    return `*[${what}; figure ${n}, referred to as {fig:${c.id}}]*${caption ? `\n${caption}` : ''}`;
+  };
+}
+
+/** Lot 36: what the piece's checks found, for the app to put right. */
+function checksOf(piece: Piece, topicId: string | undefined): string {
+  const ids = topicId ? new Set(piece.sections.filter((s) => s.topic.id === topicId).flatMap((s) => s.blocks.map((b) => b.capsule.id))) : null;
+  const list = piece.checks.filter((c) => !ids || !c.capsuleId || ids.has(c.capsuleId));
+  return list.length ? `\n## Checks\n${list.map((c) => `- ${c.capsuleId ? `${c.capsuleId}: ` : ''}${c.message}`).join('\n')}\n` : '';
 }
 
 /**
@@ -39,9 +52,9 @@ export class ReadPieceHandler implements IQueryHandler<ReadPieceQuery, string> {
     const sources = new Map<string, CiteSource>((await this.library.projectSources(project.id)).map((s) => [s.id, s]));
     const piece = assemblePiece(board, sources);
     if (!piece.sections.some((s) => s.blocks.length)) return 'Nothing is written yet: the piece is the text and the figures of the capsules in its topics.';
-    const text = pieceMarkdown(piece, project.title, figureInWords, { section: topicId, capsuleIds: true });
+    const text = pieceMarkdown(piece, project.title, figureInWords(piece), { section: topicId, capsuleIds: true }) + checksOf(piece, topicId);
     if (topicId || text.length <= MAX_CHARS) return text;
-    const sections = piece.sections.filter((s) => s.blocks.length).map((s) => `- ${s.topic.id}: ${s.topic.title} (${s.words} words)`);
+    const sections = piece.sections.filter((s) => s.blocks.length).map((s) => `- ${s.topic.id}: ${s.title} (${s.words} words)`);
     return `The piece is too long to read at once (${piece.words} words). Read it section by section with read_piece and topicId:\n${sections.join('\n')}`;
   }
 }

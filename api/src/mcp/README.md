@@ -37,7 +37,7 @@ Built per request for the person and the app the token names
 | `set_layout` | `ChangeBoardCommand` (an `updateWriting` of the layout) | Changes a part of the styles or page, checked by core's `cleanLayoutPatch` (lot 26). Editors only. |
 | `read_dataset` | `ReadDatasetQuery` | A table's columns, types, ranges and first rows (lot 25). |
 | `make_chart` | `MakeChartCommand` | A chart on a capsule from a table, checked against it (lot 25). Editors only. |
-| `read_piece` | `ReadPieceQuery` | The piece as Markdown, or one section, each block after its capsule's id, figures in words (lot 32). Members only. |
+| `read_piece` | `ReadPieceQuery` | The piece as Markdown, or one section, each block after its capsule's id, figures in words (lot 32), each with its number and how to refer to it, and the piece's checks at the end (lot 36). Members only. |
 | `list_prompts` | writing's `ListPromptsQuery` | The built-in prompts, the person's and those shared with the project (lot 32). Members only. |
 | `writing_brief` | `WritingBriefQuery` | A prompt filled for a block, a section or the piece, with how to give the answer back (lot 32). Members only. |
 | `search_boards` | search's `SearchCapsulesQuery` | Capsules across the person's projects, with a link to each (lot 32). |

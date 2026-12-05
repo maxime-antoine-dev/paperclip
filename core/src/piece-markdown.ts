@@ -22,9 +22,18 @@ export type PieceMarkdownOptions = {
 export function pieceMarkdown(piece: Piece, title: string, figure: (b: PieceBlock) => string | null, opts: PieceMarkdownOptions = {}): string {
   const out: string[] = opts.section ? [] : [`# ${mdHeading(title)}`];
   const terms = pieceTerms(piece.writing.language);
+  // Lot 36: the front matter, under the title.
+  if (!opts.section) {
+    const f = piece.front;
+    if (f.subtitle) out.push(`*${escapeMarkdown(f.subtitle)}*`);
+    if (f.authors) out.push(escapeMarkdown(f.authors));
+    if (f.abstract.length) out.push(`## ${mdHeading(terms.abstract)}`, blocksMarkdown(f.abstract, 1));
+  }
   for (const s of piece.sections) {
     if (!s.blocks.length || (opts.section && s.topic.id !== opts.section)) continue;
-    out.push(`## ${mdHeading(sectionHeading(piece, s))}`);
+    // Lot 36: a hidden heading runs on from the section before (named in a comment for an AI).
+    if (!s.hidden) out.push(`## ${mdHeading(sectionHeading(piece, s))}`);
+    else if (opts.capsuleIds) out.push(`<!-- section ${s.topic.id}, its heading hidden -->`);
     for (const b of s.blocks) {
       if (opts.capsuleIds) out.push(`<!-- capsule ${b.capsule.id} -->`);
       const f = figure(b);

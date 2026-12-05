@@ -3,7 +3,7 @@
 // its capsules as blocks, in board order. The editor, the exports and the AI all read the
 // piece from here, so they agree on what is in it, in what order, and how it is cited.
 
-import { countWords, escapeMarkdown, inlineMarkdown, parseMarkdown, plainText, type Inline, type MdBlock } from './markdown.ts';
+import { countWords, escapeMarkdown, inlineMarkdown, inlineText, parseMarkdown, plainText, resolveXrefs, xrefsIn, type Inline, type MdBlock } from './markdown.ts';
 import { cleanLayoutPatch, LayoutError, layoutOf, type LayoutPatch } from './layout.ts';
 import { INBOX, byOrder, type Board, type Capsule, type Topic } from './model.ts';
 import { authorLine, cleanDoi, sourceHref, sourceTitle, type SourceFields } from './sources.ts';
@@ -178,9 +178,19 @@ export type Writing = {
    * which includes every board from before lot 26.
    */
   layout?: LayoutPatch;
+  /**
+   * The front matter (lot 36): shown under the title, on the title page when there is one.
+   * The abstract is Markdown. Absent when unset, which includes every board from before lot 36.
+   */
+  subtitle?: string;
+  authors?: string;
+  abstract?: string;
 };
 
-export const WRITING_LIMITS = { style: 2000, length: 200_000 } as const;
+/** The writing settings that are front matter (lot 36), each absent when unset. */
+export const FRONT_KEYS = ['subtitle', 'authors', 'abstract'] as const;
+
+export const WRITING_LIMITS = { style: 2000, length: 200_000, subtitle: 300, authors: 300, abstract: 5000 } as const;
 
 export function defaultWriting(preset?: string, language?: string): Writing {
   const p = presetOf(preset);
@@ -220,6 +230,15 @@ export function cleanWriting(raw: unknown): Partial<Writing> {
   if ('language' in r) {
     if (!isPieceLang(r.language)) throw new WritingError(`Unknown language "${String(r.language)}".`);
     out.language = r.language;
+  }
+  // Lot 36: the front matter. An empty one is unset.
+  for (const k of FRONT_KEYS) {
+    if (!(k in r)) continue;
+    if (r[k] != null && typeof r[k] !== 'string') throw new WritingError(`The ${k} must be text.`);
+    const v = String(r[k] ?? '').replace(/\r\n/g, '\n').trim();
+    const one = k === 'abstract' ? v : v.replace(/\s+/g, ' ');
+    if (one.length > WRITING_LIMITS[k]) throw new WritingError(`The ${k} is at most ${WRITING_LIMITS[k]} characters.`);
+    out[k] = one;
   }
   // Lot 26: a change to the layout, merged into what the board stores (ops.ts).
   if ('layout' in r) {
@@ -265,13 +284,14 @@ function link(s: CiteSource): string {
 }
 
 /** A note at the foot of the page: Hannah Arendt, *The Human Condition*, University of Chicago Press, 1958, p. 12. */
-export function noteText(s: CiteSource, locator = ''): string {
+export function noteText(s: CiteSource, locator = '', opts: { link?: boolean } = {}): string {
   const who = authorsAsWritten(s.authors);
   const where = PART_KINDS.has(s.kind) ? (s.publishedIn ? `*${md(s.publishedIn)}*` : '') : md(s.publisher || s.publishedIn);
   const when = s.year == null ? '' : String(s.year);
   const pub = [where, when].filter(Boolean).join(', ');
   const parts = [who ? md(who) : '', titlePart(s), pub, md(locator)].filter(Boolean);
-  const url = link(s);
+  // A figure's source line leaves the link out (lot 36): it is in the notes and references.
+  const url = opts.link === false ? '' : link(s);
   return end(parts.join(', ')) + (url ? ` ${url}` : '');
 }
 
@@ -305,6 +325,20 @@ function nameYear(s: CiteSource): string {
   return `${md(who)} ${s.year ?? 'n.d.'}`;
 }
 
+/**
+ * A note's short form, for a source already cited in full in an earlier note (lot 36):
+ * Yalom, *Existential Psychotherapy*, p. 12. The title is cut at its colon and to four words.
+ */
+export function shortNoteText(s: CiteSource, locator = ''): string {
+  const who = familyNames(s.authors);
+  const full = sourceTitle(s);
+  const main = full.split(/[:.?!]\s/)[0].trim() || full;
+  const words = main.split(/\s+/);
+  const short = words.length > 4 ? `${words.slice(0, 4).join(' ')}…` : main;
+  const title = PART_KINDS.has(s.kind) ? `“${md(short)}”` : `*${md(short)}*`;
+  return end([who ? md(who) : '', title, md(locator)].filter(Boolean).join(', '));
+}
+
 /** A key that sorts references by author, then year, the same way everywhere (no locale). */
 const sortKey = (s: CiteSource) => `${(familyNames(s.authors) || sourceTitle(s)).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()}\u0000${s.year ?? 9999}\u0000${s.id}`;
 
@@ -328,8 +362,19 @@ export type PieceBlock = {
 
 export type PieceSection = {
   topic: Topic;
-  /** "1", "2"... when the preset numbers its sections, else "". */
+  /** "1", "2"... when the preset numbers its sections, else "". A hidden heading has none (lot 36). */
   number: string;
+  /** Its title in the piece (lot 36): the topic's `heading`, else its name. */
+  title: string;
+  /** No heading, number or line in the contents (lot 36): its text runs on from the section before. */
+  hidden: boolean;
+  /** It starts a new page (lot 36), set on the topic itself. */
+  newPage: boolean;
+  /**
+   * What a {sec:} reference to it reads (lot 36): "Section 2" when the preset numbers its
+   * sections, else its title in quotes; '' for a section that is hidden or not printed.
+   */
+  ref: string;
   blocks: PieceBlock[];
   words: number;
   /** In a script, the minutes this segment takes to read. */
@@ -355,11 +400,29 @@ export type Piece = {
   words: number;
   /** Capsules still in Unsorted, which are not part of the piece. */
   unsorted: number;
+  /** The front matter (lot 36): the subtitle, the authors, and the abstract, parsed. */
+  front: { subtitle: string; authors: string; abstract: MdBlock[] };
+  /** What the piece's checks found (lot 36), in the order of the piece. */
+  checks: PieceCheck[];
+};
+
+/**
+ * A problem the piece's checks found (lot 36): a cross-reference that points nowhere, figures
+ * referred to while unnumbered, a written block that starts with no link to the one before.
+ */
+export type PieceCheck = {
+  capsuleId: string;
+  kind: 'xref' | 'numbering' | 'flow';
+  /** What exactly, for an interface to say it in its language: `message` says it in English. */
+  code: 'fig-nothing' | 'fig-no-figure' | 'sec-nothing' | 'sec-hidden' | 'sec-empty' | 'numbering' | 'flow';
+  /** The cross-reference as written, and the title of what it names or of the block. */
+  ref?: string; title?: string;
+  message: string;
 };
 
 /** "1. Context (2.5 min)": a section's heading, with its timing in a script. */
 export function sectionHeading(piece: Piece, s: PieceSection): string {
-  const head = s.number ? `${s.number}. ${s.topic.title}` : s.topic.title;
+  const head = s.number ? `${s.number}. ${s.title}` : s.title;
   return piece.mode.script && s.words ? `${head} (${s.minutes} min)` : head;
 }
 
@@ -370,6 +433,10 @@ export function sectionHeading(piece: Piece, s: PieceSection): string {
  */
 export type PieceTerms = {
   notes: string; references: string; showNotes: string; annex: string; citedIn: string; readOut: string;
+  /** Lot 36: the abstract's title, the word before a section's number, a note repeating the one before. */
+  abstract: string; section: string; ibid: string;
+  /** Lot 36: a section's title quoted, when sections are not numbered. */
+  quote: (s: string) => string;
   /** The table of contents' title (lot 26). */
   contents: string;
   /** The word before a figure's number (lot 34). */
@@ -379,11 +446,13 @@ export type PieceTerms = {
 };
 const TERMS: Record<'en' | 'fr', PieceTerms> = {
   en: {
+    abstract: 'Abstract', section: 'Section', ibid: 'Ibid.', quote: (s) => `“${s}”`,
     notes: 'Notes', references: 'References', showNotes: 'Show notes', annex: 'Annex: the sources', citedIn: 'Cited in', readOut: 'Read out', contents: 'Contents', figure: 'Figure',
     by: 'By', minRead: 'min read', published: 'Published', updated: 'Updated', publishedWith: 'Published with', chart: 'Chart', backToText: 'Back to the text',
     months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
   },
   fr: {
+    abstract: 'Résumé', section: 'Section', ibid: '*Ibid.*', quote: (s) => `«\u00a0${s}\u00a0»`,
     notes: 'Notes', references: 'Références', showNotes: 'Notes de l’épisode', annex: 'Annexe : les sources', citedIn: 'Cité dans', readOut: 'À lire', contents: 'Sommaire', figure: 'Figure',
     by: 'Par', minRead: 'min de lecture', published: 'Publié le', updated: 'mis à jour le', publishedWith: 'Publié avec', chart: 'Graphique', backToText: 'Retour au texte',
     months: ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
@@ -416,9 +485,12 @@ export function figureNumbers(piece: Piece): Map<string, number> {
  */
 export function numberedCaption(piece: Piece, b: PieceBlock, n: number | undefined, caption: string): string {
   const label = figureLabel(piece, n);
-  if (!label) return caption;
-  const title = (b.capsule.chart?.title || b.capsule.title).trim();
-  return `**${md(label)}.** ${md(title)}${/[.!?…]$/.test(title) ? '' : '.'}${caption ? ` ${caption}` : ''}`;
+  // Lot 36: the capsule's own caption, in place of its title, numbered or not.
+  const own = (b.capsule.caption ?? '').trim();
+  if (!label && !own) return caption;
+  const title = own || (b.capsule.chart?.title || b.capsule.title).trim();
+  const head = label ? `**${md(label)}.** ` : '';
+  return `${head}${md(title)}${/[.!?…]$/.test(title) ? '' : '.'}${caption ? ` ${caption}` : ''}`;
 }
 
 /**
@@ -452,11 +524,41 @@ function numberNotes(blocks: MdBlock[], notes: string[]): MdBlock[] {
   return blocks.map((b) => (b.t === 'list' ? { ...b, items: b.items.map(swap) } : { ...b, c: swap(b.c) }));
 }
 
+/**
+ * Words that link a sentence to the one before (lot 36), for the flow check: English and
+ * French, lowercase, longest first where one starts another. A heuristic, said as such.
+ */
+const CONNECTIVES = [
+  // English
+  'however', 'but', 'yet', 'still', 'thus', 'therefore', 'hence', 'so', 'then', 'and', 'or', 'nor', 'also', 'moreover', 'furthermore',
+  'besides', 'in addition', 'indeed', 'in fact', 'instead', 'meanwhile', 'likewise', 'similarly', 'by contrast', 'in contrast',
+  'on the other hand', 'conversely', 'nevertheless', 'nonetheless', 'even so', 'consequently', 'as a result', 'for example',
+  'for instance', 'in other words', 'that is', 'this', 'these', 'that', 'those', 'such', 'here', 'there', 'it', 'they', 'which',
+  'first', 'second', 'third', 'finally', 'next', 'later', 'earlier', 'after', 'before', 'while', 'whereas', 'although', 'though',
+  'if', 'because', 'since', 'as', 'unlike', 'like', 'not only', 'above all', 'in short', 'in sum', 'to sum up', 'overall',
+  // French
+  'cependant', 'mais', 'pourtant', 'toutefois', 'néanmoins', 'or', 'donc', 'ainsi', 'alors', 'puis', 'ensuite', 'enfin', 'et', 'ou',
+  'de plus', 'en outre', 'par ailleurs', 'en effet', 'en fait', 'au contraire', 'à l’inverse', 'à l\'inverse', 'en revanche', 'de même',
+  'par conséquent', 'c’est pourquoi', 'c\'est pourquoi', 'par exemple', 'autrement dit', 'c’est-à-dire', 'ce', 'cet', 'cette', 'ces',
+  'cela', 'ceci', 'celui', 'celle', 'ceux', 'celles', 'il', 'elle', 'ils', 'elles', 'là', 'd’abord', 'd\'abord', 'premièrement',
+  'deuxièmement', 'après', 'avant', 'tandis que', 'alors que', 'bien que', 'si', 'parce que', 'puisque', 'comme', 'contrairement',
+  'non seulement', 'surtout', 'bref', 'en somme', 'au total', 'pour autant', 'reste que', 'aussi', 'dès lors', 'de fait', 'certes',
+];
+
+/** Whether a text opens with a linking word (lot 36). */
+export function opensWithLink(text: string): boolean {
+  const start = text.trim().toLowerCase().replace(/^[«“"'(\[\s]+/, '');
+  return CONNECTIVES.some((w) => start.startsWith(w) && !/[\p{L}\p{N}]/u.test(start[w.length] ?? ''));
+}
+
 export function assemblePiece(board: Board, sources: ReadonlyMap<string, CiteSource>, opts: { all?: boolean } = {}): Piece {
   const writing = writingOf(board);
   const preset = presetOf(writing.preset);
   const style = writing.citations;
+  const layout = layoutOf(writing);
+  const terms = pieceTerms(writing.language);
   const notes: string[] = [];
+  const checks: PieceCheck[] = [];
   const cited = new Map<string, { source: CiteSource | null; text: string; n: number; sections: string[] }>();
   // Numbered style numbers sources in the order they are first cited.
   const citeOnce = (key: string, source: CiteSource | null, text: string, section: string) => {
@@ -465,18 +567,72 @@ export function assemblePiece(board: Board, sources: ReadonlyMap<string, CiteSou
     if (!c.sections.includes(section)) c.sections.push(section);
     return c;
   };
+  // Lot 36: the citation note just written (to say "Ibid." after it), and the sources cited in full.
+  let lastNote = null as { key: string; locator: string; at: number } | null;
+  const inFull = new Set<string>();
+
+  const topics = board.topics.filter((t) => t.id !== INBOX);
+  // A bare file name from an imported board was never uploaded: there is nothing to show.
+  const imageOf = (c: Capsule) => (/^(file:|https:\/\/)/.test(c.image) ? c.image : '');
+  const figureKindOf = (c: Capsule) => (c.chart && c.sourceId ? 'chart' : imageOf(c) ? 'image' : null);
+  const inTopic = (id: string) => board.capsules.filter((c) => c.topic === id).sort(byOrder);
+
+  // Lot 36: what cross-references point to, known before the text is read: each figure's
+  // number in the order of the piece, each shown section's number.
+  const figureNo = new Map<string, number>();
+  for (const t of topics) for (const c of inTopic(t.id)) if (figureKindOf(c)) figureNo.set(c.id, figureNo.size + 1);
+  // A section is printed when a capsule in it has text or a figure; only those shown with a
+  // heading take a number, so the numbers in references are the ones a reader sees.
+  const printed = (t: Topic) => inTopic(t.id).some((c) => figureKindOf(c) || (c.text && parseMarkdown(c.text).length));
+  const numbered = preset.export.numbered;
+  const sectionNo = new Map<string, number>();
+  for (const t of topics) if (!t.hideHeading && printed(t)) sectionNo.set(t.id, sectionNo.size + 1);
+  const sectionRef = (t: Topic) => {
+    const n = sectionNo.get(t.id);
+    return !n ? '' : numbered ? `${terms.section} ${n}` : terms.quote(t.heading || t.title);
+  };
+  const figureWord = layout.figures.label || terms.figure;
+  let figureRefs = 0;
+  const xrefWords = (capsuleId: string) => (kind: 'fig' | 'sec', id: string): string => {
+    if (kind === 'fig') {
+      figureRefs += 1;
+      const n = figureNo.get(id);
+      if (n) return `${figureWord} ${n}`;
+      const c = board.capsules.find((x) => x.id === id);
+      const ref = `{fig:${id}}`;
+      checks.push(c
+        ? { capsuleId, kind: 'xref', code: 'fig-no-figure', ref, title: c.title, message: `${ref} points to “${c.title}”, which has no picture or chart in the piece.` }
+        : { capsuleId, kind: 'xref', code: 'fig-nothing', ref, message: `${ref} points to no capsule.` });
+      return `${figureWord} ??`;
+    }
+    const t = topics.find((x) => x.id === id);
+    const words = t ? sectionRef(t) : '';
+    if (words) return words;
+    const ref = `{sec:${id}}`;
+    checks.push(!t
+      ? { capsuleId, kind: 'xref', code: 'sec-nothing', ref, message: `${ref} points to no section.` }
+      : t.hideHeading
+        ? { capsuleId, kind: 'xref', code: 'sec-hidden', ref, title: t.title, message: `${ref} points to “${t.title}”, whose heading is hidden.` }
+        : { capsuleId, kind: 'xref', code: 'sec-empty', ref, title: t.title, message: `${ref} points to “${t.title}”, which has nothing written yet.` });
+    return `${terms.section} ??`;
+  };
+  const resolved = (blocks: MdBlock[], capsuleId: string) => (xrefsIn(blocks).length ? resolveXrefs(blocks, xrefWords(capsuleId)) : blocks);
+
+  // The front matter (lot 36): its notes come first, as it does.
+  const abstract = writing.abstract ? numberNotes(resolved(parseMarkdown(writing.abstract), ''), notes) : [];
 
   const sections: PieceSection[] = [];
-  const topics = board.topics.filter((t) => t.id !== INBOX);
   for (const topic of topics) {
-    const number = preset.export.numbered ? String(sections.length + 1) : '';
-    const heading = number ? `${number}. ${topic.title}` : topic.title;
+    const hidden = Boolean(topic.hideHeading);
+    const number = numbered && sectionNo.has(topic.id) ? String(sectionNo.get(topic.id)) : '';
+    const title = topic.heading || topic.title;
+    // An annex and show notes name a section by its heading; a hidden one by its title.
+    const heading = number ? `${number}. ${title}` : title;
     const blocks: PieceBlock[] = [];
-    for (const capsule of board.capsules.filter((c) => c.topic === topic.id).sort(byOrder)) {
-      const written = capsule.text ? parseMarkdown(capsule.text) : [];
-      // A bare file name from an imported board was never uploaded: there is nothing to show.
-      const image = /^(file:|https:\/\/)/.test(capsule.image) ? capsule.image : '';
-      const figureKind = capsule.chart && capsule.sourceId ? 'chart' : image ? 'image' : null;
+    let previous = false;
+    for (const capsule of inTopic(topic.id)) {
+      const written = capsule.text ? resolved(parseMarkdown(capsule.text), capsule.id) : [];
+      const figureKind = figureKindOf(capsule);
       if (!opts.all && !written.length && !figureKind) continue;
       const parsed = numberNotes(written, notes);
       const source = capsule.sourceId ? sources.get(capsule.sourceId) ?? null : null;
@@ -489,22 +645,50 @@ export function assemblePiece(board: Board, sources: ReadonlyMap<string, CiteSou
         const key = source ? `s:${source.id}` : `t:${free}`;
         const c = citeOnce(key, source, free, heading);
         const full = source ? noteText(source, locator) : end([md(free), md(locator)].filter(Boolean).join(', '));
-        caption = `Source: ${source ? noteText(source, '') : md(free)}`;
+        // Lot 36: a figure's source line without links (they are in the notes and references).
+        const plain = free.replace(/\s*<?https?:\/\/[^\s>]+>?/g, '').replace(/[\s,;:–—-]+$/, '').trim();
+        caption = source ? `Source: ${noteText(source, '', { link: false })}` : plain ? `Source: ${end(md(plain))}` : '';
         // Only written words are cited in the text: a figure has its source line, an empty block nothing yet.
         if (parsed.length) {
-          if (style === 'notes') { notes.push(full); cite = { note: notes.length }; }
+          if (style === 'notes') {
+            // Lot 36: right after a note to the same source, "Ibid."; after one in full, the short form.
+            let text = full;
+            // A whole work cited right after one of its pages is not "Ibid." (which would mean that page).
+            if (lastNote?.key === key && lastNote.at === notes.length && !(lastNote.locator && !locator)) {
+              text = locator && locator !== lastNote.locator ? end(`${terms.ibid}, ${md(locator)}`) : terms.ibid;
+            } else if (inFull.has(key) && source) text = shortNoteText(source, locator);
+            notes.push(text);
+            inFull.add(key);
+            lastNote = { key, locator, at: notes.length };
+            cite = { note: notes.length };
+          }
           else if (style === 'author-date') cite = { mark: `(${source ? nameYear(source) : md(free)}${locator ? `, ${md(locator)}` : ''})` };
           else cite = { mark: `[${c.n}${locator ? `, ${md(locator)}` : ''}]` };
         }
       }
       const words = parsed.length ? countWords(plainText(parsed)) : 0;
+      // Lot 36: the flow check, for a written block after another in the section.
+      if (parsed.length && previous && !capsule.connector?.trim()) {
+        const first = parsed.find((x) => x.t !== 'h');
+        const opening = first ? (first.t === 'list' ? inlineText(first.items[0] ?? []) : inlineText(first.c)) : '';
+        if (opening && !opensWithLink(opening)) {
+          checks.push({ capsuleId: capsule.id, kind: 'flow', code: 'flow', title: capsule.title, message: `“${capsule.title}” starts with no link to the block before it: write a connector, or open with one.` });
+        }
+      }
+      if (parsed.length) previous = true;
       blocks.push({
         capsule, blocks: parsed, words, cite, readOut: capsule.type === 'quote',
         figure: figureKind ? { kind: figureKind, caption } : null,
       });
     }
     const words = blocks.reduce((s, b) => s + b.words, 0);
-    sections.push({ topic, number, blocks, words, minutes: Math.round((words / WORDS_PER_MINUTE) * 10) / 10 });
+    sections.push({
+      topic, number, title, hidden, newPage: Boolean(topic.newPage), ref: sectionRef(topic),
+      blocks, words, minutes: Math.round((words / WORDS_PER_MINUTE) * 10) / 10,
+    });
+  }
+  if (figureRefs && !layout.figures.numbered) {
+    checks.unshift({ capsuleId: '', kind: 'numbering', code: 'numbering', message: 'The text refers to figures by number, but the figures’ captions are not numbered: turn on “Number the figures” in the layout.' });
   }
 
   const all = [...cited.values()];
@@ -529,5 +713,7 @@ export function assemblePiece(board: Board, sources: ReadonlyMap<string, CiteSou
     annex: annexed ? ordered.map((c) => ({ n: c.n, entry: entry(c), sections: c.sections })) : [],
     words: sections.reduce((s, x) => s + x.words, 0),
     unsorted: board.capsules.filter((c) => c.topic === INBOX).length,
+    front: { subtitle: writing.subtitle ?? '', authors: writing.authors ?? '', abstract },
+    checks,
   };
 }

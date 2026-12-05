@@ -134,7 +134,7 @@ export function promptVariables(board: Board, sources: ReadonlyMap<string, CiteS
     .map((id) => sources.get(id)).filter((s): s is CiteSource => Boolean(s));
   const outline = piece.sections.map((s) => {
     const items = s.blocks.map((b) => `  - ${oneLine(b.capsule.title)}${b.words ? ` (${b.words} words written)` : ''}`);
-    return [`${s.number ? `${s.number}. ` : ''}${s.topic.title}`, ...items].join('\n');
+    return [`${s.number ? `${s.number}. ` : ''}${s.title}`, ...items].join('\n');
   }).join('\n');
   const preset = presetOf(writing.preset);
 
