@@ -310,4 +310,51 @@ describe('tags and a date on a capsule (lot 6)', () => {
     b = run(b, { op: 'updateCapsule', id: 'c-a', patch: { date: '' } });
     expect(b.capsules[0]).not.toHaveProperty('date');
   });
+
+  // Lot 36: sections moved anywhere, and how a section shows in the piece.
+  it('moves a topic in front of another, or to the end, and keeps Unsorted first (lot 36)', () => {
+    let b = emptyBoard([{ id: 't-a', title: 'A' }, { id: 't-b', title: 'B' }, { id: 't-c', title: 'Abstract' }]);
+    b = run(b, normalizeOp({ op: 'moveTopic', id: 't-c', before: 't-a' }));
+    expect(b.topics.map((t) => t.id)).toEqual([INBOX, 't-c', 't-a', 't-b']);
+    b = run(b, normalizeOp({ op: 'moveTopic', id: 't-c', before: null }));
+    expect(b.topics.map((t) => t.id)).toEqual([INBOX, 't-a', 't-b', 't-c']);
+    // In front of the topic it already precedes, or of itself: nothing changes.
+    expect(applyOp(b, { op: 'moveTopic', id: 't-a', before: 't-b' }, ctx())).toBe(b);
+    expect(applyOp(b, { op: 'moveTopic', id: 't-c', before: null }, ctx())).toBe(b);
+    expect(() => applyOp(b, { op: 'moveTopic', id: 't-a', before: INBOX }, ctx())).toThrow(/Unsorted stays first/);
+    expect(() => applyOp(b, { op: 'moveTopic', id: 't-a', before: 't-zz' }, ctx())).toThrow(/no longer exists/);
+    expect(applyOp(b, { op: 'moveTopic', id: INBOX, before: null }, ctx())).toBe(b);
+    // A change logged before lot 36 still reads as one place.
+    expect(normalizeOp({ op: 'moveTopic', id: 't-a', dir: -1 })).toEqual({ op: 'moveTopic', id: 't-a', dir: -1 });
+  });
+
+  it('sets a topic’s title in the piece, a hidden heading and a new page, leaving no trace when unset (lot 36)', () => {
+    let b = emptyBoard([{ id: 't-a', title: 'Numbers: participation' }]);
+    b = run(b, { op: 'updateTopic', id: 't-a', patch: { heading: '  Who takes part ', hideHeading: true, newPage: true } });
+    expect(b.topics[1]).toEqual({ id: 't-a', title: 'Numbers: participation', blurb: '', heading: 'Who takes part', hideHeading: true, newPage: true });
+    expect(applyOp(b, { op: 'updateTopic', id: 't-a', patch: { newPage: true } }, ctx())).toBe(b);
+    b = run(b, { op: 'updateTopic', id: 't-a', patch: { heading: '', hideHeading: false, newPage: false } });
+    expect(b.topics[1]).toEqual({ id: 't-a', title: 'Numbers: participation', blurb: '' });
+    expect(() => applyOp(b, { op: 'updateTopic', id: 't-a', patch: { newPage: 'yes' as unknown as boolean } }, ctx())).toThrow(/true or false/);
+    expect(() => applyOp(b, { op: 'updateTopic', id: INBOX, patch: { newPage: true } }, ctx())).toThrow(/not part of the piece/);
+  });
+
+  it('keeps a capsule’s caption and connector, and its figure kept with its text and wrapped (lot 36)', () => {
+    let b = run(emptyBoard(), { op: 'addCapsule', capsule: { id: 'c-a', title: 'A', caption: 'Who answered', connector: 'So', display: { keep: true, wrap: true, align: 'right' } } });
+    expect(b.capsules[0]).toMatchObject({ caption: 'Who answered', connector: 'So', display: { keep: true, wrap: true, align: 'right' } });
+    b = run(b, { op: 'updateCapsule', id: 'c-a', patch: { caption: '', connector: '', display: { wrap: false } } });
+    expect(b.capsules[0]).not.toHaveProperty('caption');
+    expect(b.capsules[0]).not.toHaveProperty('connector');
+    expect(b.capsules[0]).not.toHaveProperty('display');
+    expect(() => run(b, { op: 'updateCapsule', id: 'c-a', patch: { display: { float: true } as never } })).toThrow(/keep and wrap/);
+  });
+
+  it('keeps the front matter in the writing settings, an emptied one leaving no trace (lot 36)', () => {
+    let b = run(emptyBoard(), { op: 'updateWriting', patch: { subtitle: ' A  study ', authors: 'Ada', abstract: 'We *asked*.\n\nTwice.' } });
+    expect(b.writing).toMatchObject({ subtitle: 'A study', authors: 'Ada', abstract: 'We *asked*.\n\nTwice.' });
+    expect(applyOp(b, { op: 'updateWriting', patch: { authors: 'Ada' } }, ctx())).toBe(b);
+    b = run(b, { op: 'updateWriting', patch: { subtitle: '' } });
+    expect(b.writing).not.toHaveProperty('subtitle');
+    expect(() => run(b, { op: 'updateWriting', patch: { abstract: 'x'.repeat(5001) } })).toThrow(/at most 5000/);
+  });
 });

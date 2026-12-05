@@ -3,6 +3,7 @@
 // Every field is rebuilt and checked: an imported file is untrusted input.
 
 import { cleanChart, type Chart } from './charts.ts';
+import { cleanDisplay, LayoutError, type CapsuleDisplay } from './layout.ts';
 import { cleanDate, cleanTags, OpError } from './ops.ts';
 import { cleanWriting, defaultWriting, WritingError, type Writing } from './writing.ts';
 import {
@@ -54,7 +55,12 @@ export function importBoard(raw: unknown, importer: Actor, now: string): ImportR
     if (t.id === INBOX) id = INBOX;
     if (typeof t.id === 'string') topicIds.set(t.id, id);
     if (topics.some((x) => x.id === id)) continue;
-    topics.push({ id, title, blurb: text('blurb', t.blurb, `Topic "${title}"`) });
+    // Lot 36: its title in the piece, a hidden heading, a new page.
+    const heading = id === INBOX ? '' : text('title', t.heading, `Topic "${title}"`);
+    topics.push({
+      id, title, blurb: text('blurb', t.blurb, `Topic "${title}"`),
+      ...(heading ? { heading } : {}), ...(id !== INBOX && t.hideHeading === true ? { hideHeading: true } : {}), ...(id !== INBOX && t.newPage === true ? { newPage: true } : {}),
+    });
   }
   if (raw.topics.length > LIMITS.topics) warn(`Only the first ${LIMITS.topics} topics were kept.`);
   const inbox = topics.find((t) => t.id === INBOX);
@@ -89,6 +95,14 @@ export function importBoard(raw: unknown, importer: Actor, now: string): ImportR
     };
     const tags = c.tags == null ? [] : kept('its tags were', () => cleanTags(c.tags), [] as string[]);
     const date = kept('its date was', () => cleanDate(c.date), '');
+    // Lots 31, 34 and 36: the request's words, the display, the caption and the connector.
+    const ask = text('ask', c.ask, where);
+    const caption = text('caption', c.caption, where);
+    const connector = text('connector', c.connector, where);
+    let display: CapsuleDisplay | null = null;
+    if (c.display != null) {
+      try { display = cleanDisplay(c.display); } catch (e) { if (e instanceof LayoutError) warn(`${where}: its display was left out (${e.message})`); else throw e; }
+    }
     return {
       id, title, type, status,
       topic: topicIds.get(c.topic) ?? INBOX,
@@ -108,6 +122,10 @@ export function importBoard(raw: unknown, importer: Actor, now: string): ImportR
       ...(written ? { text: written } : {}),
       ...(tags.length ? { tags } : {}),
       ...(date ? { date } : {}),
+      ...(ask ? { ask } : {}),
+      ...(display ? { display } : {}),
+      ...(caption ? { caption } : {}),
+      ...(connector ? { connector } : {}),
       origin: actor(c.origin),
       createdAt: iso(c.createdAt),
       updatedAt: iso(c.updatedAt),

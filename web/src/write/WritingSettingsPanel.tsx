@@ -16,6 +16,10 @@ export function WritingSettingsPanel({ open, onClose, writing, dispatch }: {
   const [style, setStyle] = useState(writing.style);
   const [length, setLength] = useState(writing.length == null ? '' : String(writing.length));
   const [language, setLanguage] = useState<PieceLang>(writing.language);
+  // Lot 36: the front matter.
+  const [subtitle, setSubtitle] = useState(writing.subtitle ?? '');
+  const [authors, setAuthors] = useState(writing.authors ?? '');
+  const [abstract, setAbstract] = useState(writing.abstract ?? '');
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -25,6 +29,9 @@ export function WritingSettingsPanel({ open, onClose, writing, dispatch }: {
     setStyle(writing.style);
     setLength(writing.length == null ? '' : String(writing.length));
     setLanguage(writing.language);
+    setSubtitle(writing.subtitle ?? '');
+    setAuthors(writing.authors ?? '');
+    setAbstract(writing.abstract ?? '');
     setError('');
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -33,7 +40,7 @@ export function WritingSettingsPanel({ open, onClose, writing, dispatch }: {
     const n = length.trim() === '' ? null : Number(length);
     // The language only when it changed: a board from before lot 6 that never chose one keeps
     // its AI writing in the language of the material.
-    const err = dispatch({ op: 'updateWriting', patch: { preset, citations, style, length: n, ...(language !== writing.language ? { language } : {}) } });
+    const err = dispatch({ op: 'updateWriting', patch: { preset, citations, style, length: n, ...(language !== writing.language ? { language } : {}), subtitle, authors, abstract } });
     if (err) { setError(err); return; }
     onClose();
   }
@@ -42,6 +49,18 @@ export function WritingSettingsPanel({ open, onClose, writing, dispatch }: {
   return (
     <SidePanel title={t('Writing settings')} onClose={onClose} className="panel--settings">
       <form className="form" onSubmit={save}>
+        <fieldset className="choices">
+          <legend>{t('Under the title')}</legend>
+          <Field label={t('Subtitle')} htmlFor="ws-subtitle">
+            <input id="ws-subtitle" value={subtitle} maxLength={WRITING_LIMITS.subtitle} onChange={(e) => setSubtitle(e.target.value)} />
+          </Field>
+          <Field label={t('Authors')} htmlFor="ws-authors" hint={t('As they should read, like “Ada Lovelace and Charles Babbage”.')}>
+            <input id="ws-authors" value={authors} maxLength={WRITING_LIMITS.authors} onChange={(e) => setAuthors(e.target.value)} />
+          </Field>
+          <Field label={t('Abstract')} htmlFor="ws-abstract" hint={t('Shown before the first section, under its own heading. Markdown, like a capsule’s text.')}>
+            <textarea id="ws-abstract" rows={5} value={abstract} maxLength={WRITING_LIMITS.abstract} onChange={(e) => setAbstract(e.target.value)} />
+          </Field>
+        </fieldset>
         <fieldset className="choices">
           <legend>{t('What you are writing')}</legend>
           {PRESETS.map((p) => (

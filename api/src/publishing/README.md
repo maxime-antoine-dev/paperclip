@@ -28,6 +28,13 @@ as `data-border`) and puts its caption above or below. Snapshots from before lot
 `figures` in their layout, and their figures keep the reader's look. Page breaks and the
 first page of each section are the printed piece's, not the page's.
 
+**Structure** (lot 36): the snapshot keeps the front matter (`front`, absent when there is
+none and on pieces published before), and a section with a hidden heading has `heading:
+''`, which the page leaves without one. Each block is a `piece__block` holding its figure
+and its text, so text wrapped around a figure ends with the block; on a narrow screen a
+wrapped figure takes the whole width. The link preview's description is the abstract's
+opening words when there is one.
+
 ## Routes
 
 | Method | Path | Who | Dispatches |

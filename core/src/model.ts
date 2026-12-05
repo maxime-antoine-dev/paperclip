@@ -95,6 +95,17 @@ export type CapsuleFields = {
    * saved before lot 34.
    */
   display?: CapsuleDisplay;
+  /**
+   * The figure's caption in the piece (lot 36), after its number, in place of the capsule's
+   * title. Absent when there is none, which includes every capsule saved before lot 36.
+   */
+  caption?: string;
+  /**
+   * How the capsule follows from the one before it in the piece (lot 36): a note for the
+   * writer, shown above its block in Write mode, never printed. Absent when there is none,
+   * which includes every capsule saved before lot 36.
+   */
+  connector?: string;
 };
 
 export type Capsule = CapsuleFields & {
@@ -109,7 +120,16 @@ export type Capsule = CapsuleFields & {
 
 export type TrashedCapsule = Capsule & { deletedAt: string; deletedBy: Actor };
 
-export type Topic = { id: string; title: string; blurb: string };
+/**
+ * A topic is a section of the piece. Lot 36 added `heading` (its title in the piece, over
+ * the name on the board), `hideHeading` (its text runs on from the section before, with no
+ * heading, number or line in the contents) and `newPage` (it starts a new page). All three
+ * are absent when unset, which includes every topic saved before lot 36.
+ */
+export type Topic = { id: string; title: string; blurb: string; heading?: string; hideHeading?: boolean; newPage?: boolean };
+
+/** What `updateTopic` may change (lot 36 added the last three). */
+export type TopicPatch = { title?: string; blurb?: string; heading?: string; hideHeading?: boolean; newPage?: boolean };
 
 export type Board = {
   schema: 1;
@@ -128,7 +148,7 @@ export const INBOX = 'inbox';
 export const LIMITS = {
   text: {
     title: 160, detail: 20000, source: 1000, link: 1000, ref: 400, next: 2000, check: 2000, image: 400, blurb: 2000,
-    locator: 200, text: 20000, ask: 1000,
+    locator: 200, text: 20000, ask: 1000, caption: 1000, connector: 1000,
   },
   /** Tags per capsule, and characters per tag (lot 6). */
   tags: 20,

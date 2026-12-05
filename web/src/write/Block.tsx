@@ -2,8 +2,8 @@
 // text is edited in place and saved as the capsule's `text` a moment after typing stops,
 // and when the block is left. A suggestion from the AI shows under it, to accept or reject.
 
-import { useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type RefObject } from 'react';
-import { ArrowDown, ArrowUp, Check, ExternalLink, Frame, GripVertical, MessageSquare, Scissors, Sparkles, Superscript, X } from 'lucide-react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type RefObject } from 'react';
+import { ArrowDown, ArrowUp, Check, CornerDownRight, ExternalLink, Frame, GripVertical, Link2, MessageSquare, Scissors, Sparkles, Superscript, X } from 'lucide-react';
 import { parseMarkdown, plainText } from '@paperclip/core/markdown';
 import { LIMITS, KINDS, newId, type Board } from '@paperclip/core/model';
 import type { Op } from '@paperclip/core/ops';
@@ -16,7 +16,7 @@ import type { Via } from '../charts/dataset.ts';
 import { imageUrl } from '../lib/sync.ts';
 import type { AnySource } from '../server/library.ts';
 import { MarkdownBlocks, MarkdownLine } from './Markdown.tsx';
-import { DocLayoutContext, useDocProps } from './doc-style.tsx';
+import { DocLayoutContext, reactStyle, useDocProps } from './doc-style.tsx';
 import { CAPSULE_DRAG, moveBy } from './moves.ts';
 import { movedText } from '../board/Board.tsx';
 import { hereLabel, useCapsuleMarks } from '../board/marks.ts';
@@ -60,9 +60,16 @@ type Props = {
   onDrop: (e: DragEvent) => void;
   /** Lot 34: its figure's caption as the piece prints it, "Figure 2." first when the layout numbers figures. */
   figureCaption: string;
+  /** Lot 36: what the piece's checks found on this block. */
+  checks: string[];
+  /** Lot 36: what a cross-reference can point to: the piece's figures and sections, named. */
+  targets: XrefTarget[];
 };
 
-export function Block({ block, board, notes, projectId, share, canEdit, dispatch, source, via, suggestion, onSuggestion, prompts, onPrompt, busy, onOpen, dropBefore, onDragOver, onDrop, figureCaption }: Props) {
+/** Something a cross-reference points to (lot 36): `{fig:<id>}` or `{sec:<id>}`, and how it reads. */
+export type XrefTarget = { code: string; label: string };
+
+export function Block({ block, board, notes, projectId, share, canEdit, dispatch, source, via, suggestion, onSuggestion, prompts, onPrompt, busy, onOpen, dropBefore, onDragOver, onDrop, figureCaption, checks, targets }: Props) {
   // Lot 5: open comments on its capsule, and who else has it open.
   const marks = useCapsuleMarks();
   const toast = useToast();
@@ -71,7 +78,7 @@ export function Block({ block, board, notes, projectId, share, canEdit, dispatch
   const c = block.capsule;
   // Lot 34: where its figure sits, from the layout and the capsule's own display.
   const shown = figureDisplay(layout ?? layoutOf({}), c.display);
-  const frame = { className: `block__figure${shown.border ? ' block__figure--border' : ''}`, style: figureCss(shown) as CSSProperties };
+  const frame = { className: `block__figure${shown.border ? ' block__figure--border' : ''}${shown.wrap ? ' block__figure--wrap' : ''}`, style: reactStyle(figureCss(shown)) };
   const caption = figureCaption ? <figcaption className="block__caption" {...captionStyle}><MarkdownLine text={figureCaption} /></figcaption> : null;
   const comments = marks.comments.get(c.id) ?? 0;
   const here = marks.here.get(c.id) ?? [];
@@ -135,6 +142,10 @@ export function Block({ block, board, notes, projectId, share, canEdit, dispatch
     if (button && document.activeElement !== button) button.focus();
   });
   const img = block.figure?.kind === 'image' ? imageUrl(c.image, projectId, share) : null;
+  // Lot 36: a cross-reference to paste into another block's text.
+  const copyRef = async (code: string) => {
+    try { await navigator.clipboard.writeText(code); toast(t('Copied {code}: paste it in a text, it reads as the figure’s number.', { code })); } catch { toast(code); }
+  };
   const cite = citeLine(block, notes);
 
   return (
@@ -164,6 +175,9 @@ export function Block({ block, board, notes, projectId, share, canEdit, dispatch
           {here.length > 0 && <span className="avatars block__here" title={hereLabel(here)}>{here.slice(0, 3).map((n) => <Avatar key={n} name={n} size={18} />)}</span>}
           <span className="block__words">{block.words ? tn(block.words, '{n} word', '{n} words') : ''}</span>
         </div>
+        {/* Lot 36: how it follows from the block before, a note for the writer, never printed. */}
+        {c.connector && <p className="block__connector"><CornerDownRight size={13} aria-hidden="true" /> <span className="visually-hidden">{t('Connector:')} </span>{c.connector}</p>}
+        {checks.map((m, i) => <p key={i} className="block__check" role="note"><Mark kind="check" bare /> {m}</p>)}
 
         {block.figure?.kind === 'chart' && c.chart && (
           <figure {...frame}>
@@ -181,7 +195,7 @@ export function Block({ block, board, notes, projectId, share, canEdit, dispatch
         )}
 
         {canEdit
-          ? <TextEditor capsuleId={c.id} text={c.text ?? ''} editor={editor} reset={reset} dispatch={change}
+          ? <TextEditor capsuleId={c.id} text={c.text ?? ''} editor={editor} reset={reset} dispatch={change} targets={targets}
             placeholder={block.figure ? t('A sentence about this figure, or nothing.') : c.detail ? t('Not written yet. {kind}: {detail}', { kind: KIND_LABEL[c.type] ?? '', detail: c.detail.replace(/\s+/g, ' ').slice(0, 140) }) : t('Not written yet. {kind}', { kind: KIND_LABEL[c.type] ?? '' })} />
           : block.blocks.length
             ? <div className="block__text block__text--read"><MarkdownBlocks blocks={block.blocks}
@@ -226,6 +240,15 @@ export function Block({ block, board, notes, projectId, share, canEdit, dispatch
                         {a === null ? t('As the layout') : a === 'left' ? t('Left') : a === 'right' ? t('Right') : t('Centred')}
                       </MenuItem>
                     ))}
+                    {/* Lot 36: the text beside a figure on a side, and a figure kept on its text's page. */}
+                    <MenuItem pick="toggle" checked={shown.wrap} disabled={shown.align === 'center' && !c.display?.wrap}
+                      onClick={() => { close(); setDisplay(c.display?.wrap ? { wrap: undefined } : { wrap: true, ...(shown.width > 70 ? { width: 50 } : {}) }); }}>
+                      {shown.align === 'center' && !c.display?.wrap ? t('Text around it (set a side first)') : t('Text around the figure')}
+                    </MenuItem>
+                    <MenuItem pick="toggle" checked={Boolean(c.display?.keep)} onClick={() => { close(); setDisplay({ keep: !c.display?.keep }); }}>
+                      {t('Keep with its text on one page')}
+                    </MenuItem>
+                    <MenuItem onClick={() => { close(); void copyRef(`{fig:${c.id}}`); }}><Link2 size={15} /> {t('Copy a reference to this figure')}</MenuItem>
                   </>
                 )}
                 <MenuItem pick="toggle" checked={Boolean(c.display?.breakBefore)} onClick={() => { close(); setDisplay({ breakBefore: !c.display?.breakBefore }); }}>
@@ -256,8 +279,8 @@ export function Block({ block, board, notes, projectId, share, canEdit, dispatch
  * nothing typed here is waiting, except under the cursor, which it never moves; it is
  * shown when the block is left. Two people typing in one block: the last whole text wins.
  */
-function TextEditor({ capsuleId, text, editor, reset, dispatch, placeholder }: {
-  capsuleId: string; text: string; editor: RefObject<HTMLTextAreaElement | null>;
+function TextEditor({ capsuleId, text, editor, reset, dispatch, placeholder, targets }: {
+  capsuleId: string; text: string; editor: RefObject<HTMLTextAreaElement | null>; targets: XrefTarget[];
   /** Set here: replaces what the editor holds, as typed and saved (a split). */
   reset: RefObject<((text: string) => void) | null>;
   dispatch: (op: Op) => boolean; placeholder: string;
@@ -321,6 +344,20 @@ function TextEditor({ capsuleId, text, editor, reset, dispatch, placeholder }: {
     requestAnimationFrame(() => { const at = a + 2 + chosen.length; el.focus(); el.setSelectionRange(at, at); });
   };
 
+  /** Lot 36: a cross-reference at the cursor, in place of what is selected. */
+  const addRef = (code: string) => {
+    const el = editor.current;
+    if (!el) return;
+    const { selectionStart: a, selectionEnd: b, value } = el;
+    if (value.length - (b - a) + code.length > LIMITS.text.text) return;
+    const v = `${value.slice(0, a)}${code}${value.slice(b)}`;
+    setDraft(v);
+    dirty.current = true;
+    stopTimer();
+    timer.current = window.setTimeout(() => save(v), SAVE_AFTER_MS);
+    requestAnimationFrame(() => { const at = a + code.length; el.focus(); el.setSelectionRange(at, at); });
+  };
+
   return (
     <div className="block__editor">
     <textarea ref={editor} className="block__text block__input" value={draft} placeholder={placeholder} maxLength={LIMITS.text.text}
@@ -342,6 +379,15 @@ function TextEditor({ capsuleId, text, editor, reset, dispatch, placeholder }: {
       title={t('A note at the foot of the page, written ^[like this]')}>
       <Superscript size={14} aria-hidden="true" /> {t('Note')}
     </button>
+    {targets.length > 0 && (
+      <span className="block__ref-btn" onMouseDown={(e) => e.preventDefault()}>
+        <Menu label={t('Refer to a figure or a section')} icon={<Link2 size={14} />} text={t('Reference')}>
+          {(close) => targets.map((x) => (
+            <MenuItem key={x.code} onClick={() => { close(); addRef(x.code); }}>{x.label}</MenuItem>
+          ))}
+        </Menu>
+      </span>
+    )}
     </div>
   );
 }

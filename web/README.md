@@ -369,6 +369,18 @@ panel ([`write/LayoutPanel.tsx`](src/write/LayoutPanel.tsx)) and by AI apps.
   block that asks for one; the paged preview breaks the same with CSS. Each block's menu in
   Write mode (**How this block is laid out**) sets its figure's width and side, and a new
   page before it; `MenuItem` says a picked choice (`pick`, `checked`).
+- **The piece's structure** (lot 36): Write mode shows the front matter (set in the writing
+  settings), each section's title in the piece, a menu per section (hide its heading, a
+  new page, copy a reference to it, move it to the start, earlier, later or to the end),
+  a block's connector and what the piece's checks found on it, and a **Reference** button
+  beside **Note** that puts `{fig:…}` or `{sec:…}` at the cursor. The block's layout menu
+  adds the text around a figure on a side and keeping it with its text. The board's topic
+  menu moves a topic to the start or the end, and its form sets the title in the piece.
+  The preview, once open, makes its pages again a moment after the board changes;
+  `loadFigures` keeps a cache of the figures it drew (`FigureCache`) and draws again only
+  those whose capsule or data changed. Word writes a wrapped picture as a floating table on
+  its side, a kept figure with `keepNext`, a hidden heading as none, and the front matter
+  under the title.
 
 ## Notes and headings
 

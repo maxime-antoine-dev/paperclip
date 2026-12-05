@@ -264,3 +264,22 @@
 .block__figure--border img { border: 0.5pt solid currentColor; border-radius: 0; }
 .block--break { border-top: 1px dashed var(--color-line-strong); padding-top: var(--space-3); }
 .block--break::before { content: attr(data-break); display: block; font-size: var(--text-xs); color: var(--color-ink-faint); margin-bottom: var(--space-2); }
+
+/* Lot 36: the front matter under the title; a section's hidden heading; a block's connector
+   and what the checks found; the cross-reference button beside the note button. */
+.piece__subtitle { margin: 0 0 var(--space-2); color: var(--color-ink-muted); }
+.piece__authors { margin: 0 0 var(--space-2); font-family: var(--font-sans); font-size: var(--text-sm); }
+.piece__abstract { margin: var(--space-4) 0; }
+.piece__section--hidden > .piece__head h2 { color: var(--color-ink-faint); }
+.block__connector { display: flex; gap: 4px; align-items: baseline; margin: 0 0 var(--space-1); font-family: var(--font-sans); font-size: var(--text-xs); color: var(--color-ink-muted); font-style: italic; }
+.block__check { margin: 0 0 var(--space-1); padding: 2px 8px; border-radius: var(--radius-sm); background: var(--color-warning-soft); font-family: var(--font-sans); font-size: var(--text-xs); color: var(--color-ink); }
+.block__ref-btn { display: inline-block; margin-left: var(--space-1); }
+.block__ref-btn > .menu > button { padding: 2px 8px; font-size: var(--text-xs); }
+.block__editor:not(:focus-within) .block__ref-btn { visibility: hidden; }
+/* Lot 36: a block holds the text wrapped around its figure; a long link in a caption wraps. */
+.block__body, .paged-piece .print-block { display: flow-root; }
+.block__caption { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .block__figure--wrap { float: none !important; width: 100% !important; margin: 18px 0 22px !important; }
+}
+.piece__end li, .block__cite { overflow-wrap: anywhere; }

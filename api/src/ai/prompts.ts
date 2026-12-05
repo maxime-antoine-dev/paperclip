@@ -22,11 +22,14 @@ export function formatSourcePrompt(input: { text: string } | { fields: Record<st
 
 export const OPS_GUIDE = `Changes are operations, applied in order:
 {"op":"addTopic","topic":{"id":"t-your-id","title":"...","blurb":"..."}}
-{"op":"updateTopic","id":"<topic id>","patch":{"title":"...","blurb":"..."}}
+{"op":"updateTopic","id":"<topic id>","patch":{"title":"...","blurb":"...","heading":"its title in the piece, when it differs from the name on the board","hideHeading":false,"newPage":false}} (hideHeading: the section runs on with no heading; newPage: it starts a new page)
+{"op":"moveTopic","id":"<topic id>","before":"<topic id it goes in front of, or null for the end>"} (or "dir": -1 or 1 for one place)
 {"op":"addCapsule","capsule":{"title":"...","type":"<kind>","topic":"<topic id, or inbox>","detail":"...","status":"new","sourceId":"<library source id>","locator":"p. 12","check":"...","before":null}}
-{"op":"updateCapsule","id":"<capsule id>","patch":{"status":"ready"}} (any of: title, type, status, detail, source, link, ref, next, check, optional, sourceId, locator, text: the capsule's written text in the piece, in Markdown, with "## " and "### " for headings inside a section and ^[a note] for a numbered note at the foot of the page; display: {"width": percent of the text width for its picture or chart, "align": "left", "center" or "right", "breakBefore": true to start a new page before it}, or null to follow the layout)
+{"op":"updateCapsule","id":"<capsule id>","patch":{"status":"ready"}} (any of: title, type, status, detail, source, link, ref, next, check, optional, sourceId, locator, text: the capsule's written text in the piece, in Markdown, with "## " and "### " for headings inside a section and ^[a note] for a numbered note at the foot of the page; display: {"width": percent of the text width for its picture or chart, "align": "left", "center" or "right", "wrap": true to run the text beside a figure on the left or right, "keep": true to keep the figure on the page of its text, "breakBefore": true to start a new page before it}, or null to follow the layout; caption: the figure's caption; connector: how the capsule follows from the one before, a note for the writer)
 {"op":"moveCapsule","id":"<capsule id>","topic":"<topic id>","before":null}
 {"op":"deleteCapsule","id":"<capsule id>"} (goes to the trash)
+{"op":"updateWriting","patch":{"subtitle":"...","authors":"...","abstract":"..."}} (the front matter under the title; the abstract is Markdown)
+In a capsule's text, {fig:<capsule id>} reads "Figure 3" and {sec:<topic id>} reads "Section 4", numbered from the piece's order: never write those numbers by hand.
 Kinds: event, quote, picture, study (a finding by others), external (a graph or data by others), analysis (own analysis), figure (own graph or table), text (something to write), idea (an idea or a question).
 Statuses: new (not started), todo, progress, ready, written.
 A new topic or capsule may take an id of your own (lowercase letters, digits and dashes, like t-methods) so that later changes in the same list can use it. A title is at most 160 characters; "before" is the capsule to insert in front of, or null for the end. To cite a source, use the id search_library gives.`;

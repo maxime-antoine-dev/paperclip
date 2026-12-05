@@ -128,8 +128,20 @@ async function imageFigure(b: PieceBlock, ctx: ExportContext): Promise<Figure> {
   return { kind: 'picture', ...p, alt: c.title, caption };
 }
 
+/**
+ * Figures drawn before, by capsule id, with what they were drawn from (lot 36): a preview
+ * that follows changes draws again only the figures that changed.
+ */
+export type FigureCache = Map<string, { key: string; figure: Figure }>;
+
+/** What a figure is drawn from: a change to any of it draws it again. */
+const figureKey = (b: PieceBlock, ctx: ExportContext) => JSON.stringify([
+  b.figure?.kind, b.figure?.caption, b.capsule.image, b.capsule.chart ?? null, b.capsule.sourceId ?? '',
+  b.capsule.sourceId ? ctx.sources.get(b.capsule.sourceId)?.file ?? null : null,
+]);
+
 /** Every figure of the piece, by capsule id. One that fails says why, in the document. */
-export async function loadFigures(piece: Piece, ctx: ExportContext): Promise<Map<string, Figure>> {
+export async function loadFigures(piece: Piece, ctx: ExportContext, cache?: FigureCache): Promise<Map<string, Figure>> {
   const todo = piece.sections.flatMap((s) => s.blocks).filter((b) => b.figure);
   const numbers = figureNumbers(piece);
   const out = new Map<string, Figure>();
@@ -138,7 +150,10 @@ export async function loadFigures(piece: Piece, ctx: ExportContext): Promise<Map
     while (next < todo.length) {
       const b = todo[next++];
       try {
-        const f = b.figure!.kind === 'chart' ? await chartFigure(b, ctx) : await imageFigure(b, ctx);
+        const key = figureKey(b, ctx);
+        const was = cache?.get(b.capsule.id);
+        const f = was?.key === key ? was.figure : b.figure!.kind === 'chart' ? await chartFigure(b, ctx) : await imageFigure(b, ctx);
+        cache?.set(b.capsule.id, { key, figure: f });
         // Lot 34: "Figure 2." before the caption, when the layout numbers figures; every output reads it from here.
         const n = numbers.get(b.capsule.id);
         const label = figureLabel(piece, n);
@@ -247,6 +262,8 @@ async function toDocx(piece: Piece, title: string, figures: ReadonlyMap<string, 
     named('Header', 'header', 'header'), named('Footer', 'footer', 'footer'),
     // The contents' own title: a heading's look, without being listed in the contents.
     named('ContentsTitle', 'Contents Title', 'h1'),
+    // Lot 36: the front matter's subtitle, in a heading 2's look, not listed in the contents.
+    named('Subtitle', 'Subtitle', 'h2'),
   ];
 
   const runs = (nodes: readonly Inline[], f: Style = {}): Child[] => nodes.flatMap((n): Child[] => {
@@ -259,6 +276,8 @@ async function toDocx(piece: Piece, title: string, figures: ReadonlyMap<string, 
       // Lot 27: a note of the author's, numbered with the others, as a real Word footnote.
       case 'ref': return [new d.FootnoteReferenceRun(n.n)];
       case 'note': return [];
+      // Lot 36: an assembled piece resolves cross-references; one left over shows as written.
+      case 'xref': return [new d.TextRun({ text: `{${n.kind}:${n.id}}`, ...f })];
     }
   });
   const line = (md: string, f: Style = {}) => runs(parseInline(md), f);
@@ -283,26 +302,45 @@ async function toDocx(piece: Piece, title: string, figures: ReadonlyMap<string, 
     }
   });
 
-  const caption = (text: string) => new d.Paragraph({ style: 'Caption', children: line(text) });
+  const caption = (text: string, keepNext = false) => new d.Paragraph({ style: 'Caption', keepNext, children: line(text) });
   // Lot 34: a figure's width, side, border and where its caption goes, from the layout and its capsule.
   const SIDE = { left: d.AlignmentType.LEFT, center: d.AlignmentType.CENTER, right: d.AlignmentType.RIGHT } as const;
   const edge = { style: d.BorderStyle.SINGLE, size: 4, color: PAPER_INK.slice(1), space: 2 };
   const figure = (f: Figure, own: CapsuleDisplay | undefined): Part[] => {
     const shown = figureDisplay(layout, own);
+    // Lot 36: kept with its text, the figure and its caption keep with the paragraph after them.
+    const keepNext = shown.keep;
     const placed = (parts: Part[], text: string) => {
-      const c = text ? [caption(text)] : [];
+      const c = text ? [caption(text, keepNext || shown.caption === 'above')] : [];
       return shown.caption === 'above' ? [...c, ...parts] : [...parts, ...c];
     };
     switch (f.kind) {
       case 'picture': {
         const scale = Math.min(1, (PAGE_WIDTH * shown.width) / 100 / f.width);
-        return placed([
-          new d.Paragraph({
-            alignment: SIDE[shown.align],
-            ...(shown.border ? { border: { top: edge, bottom: edge, left: edge, right: edge } } : {}),
-            children: [new d.ImageRun({ type: f.type, data: f.bytes, transformation: { width: Math.round(f.width * scale), height: Math.round(f.height * scale) }, altText: { name: f.alt, description: f.alt, title: f.alt } })],
-          }),
-        ], f.caption);
+        const picture = new d.Paragraph({
+          alignment: SIDE[shown.align],
+          keepNext: keepNext || (Boolean(f.caption) && shown.caption === 'below'),
+          ...(shown.border ? { border: { top: edge, bottom: edge, left: edge, right: edge } } : {}),
+          children: [new d.ImageRun({ type: f.type, data: f.bytes, transformation: { width: Math.round(f.width * scale), height: Math.round(f.height * scale) }, altText: { name: f.alt, description: f.alt, title: f.alt } })],
+        });
+        // Lot 36: text wrapped around it: the picture and its caption in a floating table on its side.
+        if (shown.wrap) {
+          const cells = (shown.caption === 'above' && f.caption ? [caption(f.caption)] : []).concat([picture], shown.caption !== 'above' && f.caption ? [caption(f.caption)] : []);
+          const none = { style: d.BorderStyle.NONE, size: 0, color: 'auto' };
+          const gap = 200;
+          return [new d.Table({
+            width: { size: shown.width, type: d.WidthType.PERCENTAGE },
+            borders: { top: none, bottom: none, left: none, right: none, insideHorizontal: none, insideVertical: none },
+            float: {
+              horizontalAnchor: d.TableAnchorType.MARGIN, relativeHorizontalPosition: shown.align === 'left' ? d.RelativeHorizontalPosition.LEFT : d.RelativeHorizontalPosition.RIGHT,
+              verticalAnchor: d.TableAnchorType.TEXT, absoluteVerticalPosition: 0,
+              leftFromText: shown.align === 'left' ? 0 : gap, rightFromText: shown.align === 'left' ? gap : 0, bottomFromText: gap / 2,
+              overlap: d.OverlapType.NEVER,
+            },
+            rows: [new d.TableRow({ children: [new d.TableCell({ borders: { top: none, bottom: none, left: none, right: none }, children: cells })] })],
+          })];
+        }
+        return placed([picture], f.caption);
       }
       case 'link':
         return placed([new d.Paragraph({ alignment: SIDE[shown.align], children: [new d.ExternalHyperlink({ link: f.href, children: [new d.TextRun({ text: `Picture: ${f.alt}`, style: 'Hyperlink' })] })] })], f.caption);
@@ -326,14 +364,28 @@ async function toDocx(piece: Piece, title: string, figures: ReadonlyMap<string, 
     }
   };
 
-  const titlePara = new d.Paragraph({ heading: d.HeadingLevel.TITLE, children: [new d.TextRun(title)] });
+  // Lot 36: the front matter goes with the title: its subtitle and authors under it.
+  const front = piece.front;
+  const titleParas: Part[] = [
+    new d.Paragraph({ heading: d.HeadingLevel.TITLE, children: [new d.TextRun(title)] }),
+    ...(front.subtitle ? [new d.Paragraph({ style: 'Subtitle', children: [new d.TextRun(front.subtitle)] })] : []),
+    ...(front.authors ? [new d.Paragraph({ children: [new d.TextRun(front.authors)] })] : []),
+  ];
   const body: Part[] = [];
+  // The abstract opens the text, under a heading the contents do not list.
+  if (front.abstract.length) {
+    body.push(new d.Paragraph({ style: 'ContentsTitle', children: [new d.TextRun(terms.abstract)] }), ...blocksOf(front.abstract, [], []));
+  }
   let opened = 0;
   for (const s of piece.sections) {
     if (!s.blocks.length) continue;
-    // Lot 34: each section from a new page, when the layout says so (the first follows the title).
-    const newPage = layout.page.sectionBreak && opened++ > 0;
-    body.push(new d.Paragraph({ heading: d.HeadingLevel.HEADING_1, pageBreakBefore: newPage, children: [new d.TextRun(sectionHeading(piece, s))] }));
+    // Lot 34: each section from a new page, when the layout says so (the first follows the
+    // title); lot 36: or when the section says so itself.
+    const first = opened++ === 0;
+    const newPage = (layout.page.sectionBreak && !first) || (s.newPage && (!first || body.length > 0));
+    // Lot 36: a hidden heading leaves the section without one (a page break of its own when it starts a page).
+    if (s.hidden) { if (newPage) body.push(new d.Paragraph({ children: [new d.PageBreak()] })); }
+    else body.push(new d.Paragraph({ heading: d.HeadingLevel.HEADING_1, pageBreakBefore: newPage, children: [new d.TextRun(sectionHeading(piece, s))] }));
     for (const b of s.blocks) {
       // Lot 34: a page break before a block, set on its capsule.
       if (b.capsule.display?.breakBefore) body.push(new d.Paragraph({ children: [new d.PageBreak()] }));
@@ -385,7 +437,7 @@ async function toDocx(piece: Piece, title: string, figures: ReadonlyMap<string, 
   let pageNo = 1;
   const numberFor = (first: number) => pg.numbers.start + (first - pg.numbers.from);
   if (pg.titlePage) {
-    sections.push({ properties: { page: pageProps }, children: [titlePara] });
+    sections.push({ properties: { page: pageProps }, children: titleParas });
     pageNo += 1;
   }
   if (pg.contents.show) {
@@ -394,7 +446,7 @@ async function toDocx(piece: Piece, title: string, figures: ReadonlyMap<string, 
       properties: { page: { ...pageProps, ...(shows ? { pageNumbers: { start: numberFor(pageNo), formatType } } : {}) } },
       ...headers(shows),
       children: [
-        ...(pg.titlePage ? [] : [titlePara]),
+        ...(pg.titlePage ? [] : titleParas),
         new d.Paragraph({ style: 'ContentsTitle', children: [new d.TextRun(pg.contents.title || terms.contents)] }),
         new d.TableOfContents(pg.contents.title || terms.contents, { hyperlink: true, headingStyleRange: `1-${pg.contents.depth}` }),
       ],
@@ -412,7 +464,7 @@ async function toDocx(piece: Piece, title: string, figures: ReadonlyMap<string, 
   sections.push({
     properties: { page: { ...pageProps, ...(shows ? { pageNumbers: { start: startAt, formatType } } : {}) }, ...(bareFirst ? { titlePage: true } : {}) },
     ...textHeaders,
-    children: [...(pg.titlePage || pg.contents.show ? [] : [titlePara]), ...body],
+    children: [...(pg.titlePage || pg.contents.show ? [] : titleParas), ...body],
   });
 
   const fonts = (await Promise.all(layoutFonts(layout).map(embeddedFont))).filter((f): f is NonNullable<typeof f> => f != null);

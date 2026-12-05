@@ -78,6 +78,8 @@ function inline(nodes: readonly Inline[]): string {
       // Lot 27: a note of the author's, called where it was written, listed with the others.
       case 'ref': return `<sup class="note-call"><a href="#note-${n.n}" id="call-${n.n}" aria-label="Note ${n.n}">${n.n}</a></sup>`;
       case 'note': return '';
+      // Lot 36: an assembled piece resolves cross-references; one left over shows as written.
+      case 'xref': return e(`{${n.kind}:${n.id}}`);
     }
   }).join('');
 }
@@ -217,10 +219,20 @@ export function renderPage(snap: Snapshot, page: PageContext): string {
       const text = b.blocks.length
         ? `<div class="block${b.readOut ? ' block--readout' : ''}">${b.readOut ? `<p class="block__readout">${e(w.readOut)}</p>` : ''}${blocks(b.blocks, citeOf(b), st)}</div>`
         : '';
-      return fig + text;
+      // Lot 36: a block holds its figure and its text, so text wrapped around a figure stops at the block's end.
+      return `<div class="piece__block">${fig}${text}</div>`;
     }).join('');
-    return `<section class="piece__section"><h2${st('h1')}>${e(s.heading)}</h2>${body}</section>`;
+    // Lot 36: a hidden heading leaves the section without one.
+    return `<section class="piece__section">${s.heading ? `<h2${st('h1')}>${e(s.heading)}</h2>` : ''}${body}</section>`;
   }).join('');
+  // Lot 36: the front matter, under the title.
+  const fr = snap.front;
+  const front = fr
+    ? `${fr.subtitle ? `<p class="reader__subtitle"${st('h2')}>${e(fr.subtitle)}</p>` : ''}${fr.authors ? `<p class="reader__authors">${e(fr.authors)}</p>` : ''}`
+    : '';
+  const abstract = fr?.abstract.length
+    ? `<section class="piece__abstract"><h2${st('h1')}>${e(w.abstract)}</h2>${blocks(fr.abstract, '', st)}</section>`
+    : '';
 
   const notes = snap.notes.length
     ? `<section class="piece__end"><h2${st('h1')}>${e(w.notes)}</h2><ol class="notes">${snap.notes.map((n, i) => `<li id="note-${i + 1}"${st('note')}>${line(n)} <a href="#call-${i + 1}" class="note-back" aria-label="${e(w.backToText)}">↩</a></li>`).join('')}</ol></section>`
@@ -234,9 +246,9 @@ export function renderPage(snap: Snapshot, page: PageContext): string {
   const updated = ctx.updatedAt.slice(0, 10) !== ctx.publishedAt.slice(0, 10) ? ` · ${w.updated} ${dayOf(ctx.updatedAt, lang)}` : '';
 
   return `${head(snap.title, meta, ctx, lang)}<body class="reader-page"><main class="reader"><article class="piece piece--published${snap.layout ? ' piece--styled' : ''}">`
-    + `<header class="reader__head"><h1 class="piece__title"${st('title')}>${e(snap.title)}</h1>`
+    + `<header class="reader__head"><h1 class="piece__title"${st('title')}>${e(snap.title)}</h1>${front}`
     + `<p class="reader__meta">${ctx.author ? `${e(w.by)} ${e(ctx.author)} · ` : ''}${readingMinutes(snap.words)} ${e(w.minRead)} · ${e(w.published)} ${dayOf(ctx.publishedAt, lang)}${e(updated)}</p></header>`
-    + `${sections}${notes}${refs}${annex}</article>`
+    + `${abstract}${sections}${notes}${refs}${annex}</article>`
     + `<footer class="reader__foot">${e(w.publishedWith)} <a href="${e(ctx.appUrl)}/">paperclip</a>. `
     + `<a class="reader__report" href="${e(ctx.appUrl)}/report/${e(ctx.id)}" rel="nofollow">${e(REPORT[lang === 'fr' ? 'fr' : 'en'])}</a></footer></main></body></html>\n`;
 }

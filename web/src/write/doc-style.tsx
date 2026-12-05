@@ -21,4 +21,8 @@ export function docProps(layout: Layout | null, kind: TextKind, extra?: CSSPrope
   return { style: { ...style, ...extra }, ...(layout.styles[kind].color ? { 'data-colored': '' as const } : {}) };
 }
 
+/** CSS declarations (property names as in CSS) as a React style: a figure's frame (lots 34 and 36). */
+export const reactStyle = (css: Readonly<Record<string, string>>): CSSProperties =>
+  Object.fromEntries(Object.entries(css).map(([k, v]) => [camel(k), v])) as CSSProperties;
+
 export const useDocProps = (kind: TextKind, extra?: CSSProperties): DocProps => docProps(useContext(DocLayoutContext), kind, extra);

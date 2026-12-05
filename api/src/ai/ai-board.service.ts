@@ -34,9 +34,11 @@ function topicsByTitle(raw: unknown, board: Board): unknown {
     case 'moveCapsule':
       return { ...raw, topic: resolve(raw.topic) };
     case 'updateTopic':
-    case 'moveTopic':
     case 'deleteTopic':
       return { ...raw, id: resolve(raw.id) };
+    case 'moveTopic':
+      // Lot 36: the topic it goes in front of, too.
+      return { ...raw, id: resolve(raw.id), ...('before' in raw && raw.before != null ? { before: resolve(raw.before) } : {}) };
     default:
       return raw;
   }
@@ -79,6 +81,8 @@ export class AiBoardService {
         picture: pictureOf(c.image), chart: c.chart ?? null,
         // Lot 31: what the person asks an AI to do with it, and whether an AI did.
         aiRequest: c.aiRequest ?? null, ask: c.ask || null,
+        // Lots 34 and 36: how its figure sits, its caption, and how it follows from the one before.
+        display: c.display ?? null, caption: c.caption || null, connector: c.connector || null,
       };
     });
     return JSON.stringify(out, null, 1);

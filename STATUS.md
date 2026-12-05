@@ -28,6 +28,7 @@
 | 33 | Sources' text: the text of PDF, Word, OpenDocument, EPUB and text documents read when stored, searched in the library, and read by AI apps page by page | **Done**, not yet deployed |
 | 34 | Figure and paragraph display: figures' width, alignment, caption above or below, numbering and border; a first-line indent; sections from a new page; per-figure width, alignment and a page break, for every output and AI apps | **Done**, not yet deployed |
 | 35 | More chart kinds: a chronology (events and periods on a time line, in lanes), and a treemap, a radar, a box plot, flows (Sankey) and a waterfall, in the graph maker, every output and for AI apps | **Done**, not yet deployed |
+| 36 | The piece's structure: sections reordered anywhere (and by AI apps), front matter (subtitle, author, abstract) on the title page, cross-references to figures and sections, a caption per figure, Ibid. and short notes, a section's title in the piece and a hidden heading, a section from a new page, a connector per capsule and a flow check, a figure kept with its text, text wrapped around a figure, a preview that follows changes | In progress, on its branch |
 
 Lots 1 to 13 and 25 to 28 are done and run on the owner's server (below), open to
 sign-ups since its operator, terms and email were set. Lots 29 to 35 (AI apps first, the
@@ -37,6 +38,53 @@ after (all in [docs/brainstorm.md](docs/brainstorm.md)). Decisions so far are li
 [docs/brainstorm.md](docs/brainstorm.md#decided).
 
 The scope of each proposed lot is in [docs/brainstorm.md](docs/brainstorm.md).
+
+## Lot 36: the boundary
+
+Asked by the owner on 2026-12-05, from a writing session with an AI app on a real piece,
+plus "a section can start on a new page". One branch, as asked. In:
+
+- **Sections moved anywhere**: `moveTopic` takes `before` (a topic id, or null for the
+  end) as well as `dir`, on the board's topic menu (to the start, to the end) and for AI
+  apps through `change_board`, which did not list topic moves at all.
+- **Front matter**: a subtitle, the authors and an abstract, in the writing settings
+  (`updateWriting`), shown under the title (on the title page when there is one) in Write
+  mode, the preview and PDF, Word, Markdown, published pages and `read_piece`.
+- **Cross-references**: `{fig:<capsule id>}` and `{sec:<topic id>}` in a capsule's text
+  become "Figure 3" and "Section 4", numbered from the piece's real order in every output;
+  one that points nowhere reads "Figure ??" and is listed in the piece's checks.
+- **A caption per figure**: a capsule's `caption`, used in place of its title after the
+  figure's number; the source line under a figure no longer carries the raw link (the
+  link stays in the notes and references), and captions wrap.
+- **Repeated sources in notes**: a citation note that follows one to the same source
+  reads "Ibid." (with its own page); a later one to a source already cited in full reads
+  as a short form (family names, short title, page).
+- **A section's own title in the piece** (`heading`, over the topic's name on the board)
+  and a **hidden heading** (`hideHeading`): the section's text runs on from the previous
+  one, without a heading, a number or a line in the contents.
+- **A section from a new page** (`newPage` on a topic), over the layout's "each section on
+  a new page".
+- **A connector per capsule** (`connector`): how it follows from the previous one, shown
+  above its block in Write mode, never printed; and **the piece's checks**: broken
+  cross-references, figures referred to while unnumbered, and written blocks that start
+  with no link to the one before (no connector, no linking word in English or French).
+- **A figure kept with its text** (`display.keep`): the figure and the text of its block
+  on the same page, in the preview and PDF, and in Word.
+- **Text wrapped around a figure** (`display.wrap`, asked during the lot): a figure set to
+  the left or the right, narrower than the text, with the block's text running beside it,
+  in Write mode, the preview and PDF, Word and published pages.
+- **The preview follows changes**: an open preview makes its pages again when the board
+  changes (an AI app's or a collaborator's edit), keeping its place.
+
+## Follow-ups (out of lot 36)
+
+- **Avoiding the gap a figure leaves at the foot of a page** by letting the text run on
+  past it (a float to the next page's top): Paged.js has no page float, so it needs a
+  layout pass of its own. A figure kept with its text is what this lot gives.
+- **A preview beside the editor**: the preview stays a dialog over the app; it now follows
+  changes made elsewhere (AI apps, collaborators), not typing in the same window.
+- **Cross-references as links** in Write mode, published pages and Word: they read as
+  text ("Figure 3"); links need an anchor per figure in every output.
 
 ## Lots 29 to 35: what the review found
 

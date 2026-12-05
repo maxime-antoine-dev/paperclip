@@ -105,6 +105,13 @@ version or run your own.
   Export to Word (with real footnotes), PDF or Markdown, laid out as the preset says: an
   annex of sources for an investigation, a script with timings and show notes for a
   podcast.
+- **Shape the piece**: a subtitle, the authors and an abstract under the title; a section's
+  own title in the piece, a hidden heading, a new page; sections moved anywhere; "see
+  {fig:…}" and "{sec:…}" references that read "Figure 3" and "Section 4" in the real order;
+  a caption per figure; "Ibid." and short forms in the notes; a figure on a side with the
+  text around it, or kept with its text; a connector per block and checks that point out
+  broken references and blocks with no link to the one before; a preview that follows
+  changes made by AI apps or others.
 - **Publish the piece online**: the owner publishes it at an address that never changes,
   for their friends, signed in (always), or, unless the server turns it off
   (`PUBLISHING=off`), for anyone with the link or listed by search engines. Readers get a page made for reading, light or dark, with its notes and

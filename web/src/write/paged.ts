@@ -73,6 +73,13 @@ export function pageCss(layout: Layout): string {
 .paged-piece h2, .paged-piece h3, .paged-piece h4 { break-after: avoid; }
 .paged-piece figure, .paged-piece .print-table { break-inside: avoid; }
 .paged-piece .paged-break { break-before: page; }
+/* Lot 36: a figure kept with its text stays on the page of the text's first lines; a block
+   holds the text wrapped around its figure; long links in notes and references wrap. */
+.paged-piece .paged-keep > figure { break-after: avoid; }
+.paged-piece .paged-keep > .block__text > :first-child { break-before: avoid; }
+.paged-note, .paged-piece .piece__refs li { overflow-wrap: anywhere; }
+.paged-piece .print-block { display: flow-root; }
+.paged-piece figcaption { overflow-wrap: anywhere; }
 ${layout.page.sectionBreak ? '.paged-piece .piece__section + .piece__section { break-before: page; }\n' : ''}`;
 }
 

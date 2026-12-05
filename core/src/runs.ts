@@ -12,9 +12,9 @@ import { writingOf, type Writing } from './writing.ts';
 /** Every field a change can set (as undo.ts lists them), and what "none" is for those that may be absent. */
 const FIELDS: (keyof CapsuleFields)[] = [
   'title', 'type', 'status', 'detail', 'source', 'link', 'ref', 'image', 'next', 'check', 'optional', 'aiRequest',
-  'sourceId', 'locator', 'chart', 'text', 'tags', 'date', 'ask', 'display',
+  'sourceId', 'locator', 'chart', 'text', 'tags', 'date', 'ask', 'display', 'caption', 'connector',
 ];
-const NONE: Partial<Record<keyof CapsuleFields, unknown>> = { chart: null, aiRequest: null, optional: false, tags: [], sourceId: '', locator: '', text: '', date: '', ask: '', display: null };
+const NONE: Partial<Record<keyof CapsuleFields, unknown>> = { chart: null, aiRequest: null, optional: false, tags: [], sourceId: '', locator: '', text: '', date: '', ask: '', display: null, caption: '', connector: '' };
 /** Fields a later lot adds are compared and put back too: they are read from the capsule as they are. */
 const fieldsOf = (c: object): Record<string, unknown> => {
   const out: Record<string, unknown> = {};
@@ -22,11 +22,14 @@ const fieldsOf = (c: object): Record<string, unknown> => {
   return out;
 };
 const SKIP: ReadonlySet<string> = new Set(['id', 'topic', 'order', 'origin', 'createdAt', 'updatedAt', 'history', 'deletedAt', 'deletedBy']);
+/** What a topic's change may touch (lot 36 added the last three). */
+const TOPIC_KEYS = ['title', 'blurb', 'heading', 'hideHeading', 'newPage'] as const;
 const blank = (v: unknown) => (v == null || v === false || (Array.isArray(v) && v.length === 0) ? '' : v);
 const same = (a: unknown, b: unknown) => JSON.stringify(blank(a)) === JSON.stringify(blank(b));
 
 export type CapsuleShot = { fields: Record<string, unknown>; topic: string; next: string | null; trashed: boolean };
-export type TopicShot = { title: string; blurb: string; index: number };
+/** Lot 36 added `heading`, `hideHeading` and `newPage`; shots kept before it have none, which reads as unset. */
+export type TopicShot = { title: string; blurb: string; index: number; heading?: string; hideHeading?: boolean; newPage?: boolean };
 type Pair<T> = { before: T | null; after: T | null };
 
 /** What one call touched, before and after it. */
@@ -48,7 +51,12 @@ function capsuleShot(board: Board, id: string): CapsuleShot | null {
 
 function topicShot(board: Board, id: string): TopicShot | null {
   const index = board.topics.findIndex((t) => t.id === id);
-  return index < 0 ? null : { title: board.topics[index].title, blurb: board.topics[index].blurb, index };
+  if (index < 0) return null;
+  const t = board.topics[index];
+  return {
+    title: t.title, blurb: t.blurb, index,
+    ...(t.heading ? { heading: t.heading } : {}), ...(t.hideHeading ? { hideHeading: true } : {}), ...(t.newPage ? { newPage: true } : {}),
+  };
 }
 
 /** What `ops` touched, from the board before them and after them. */
@@ -143,15 +151,15 @@ export function undoRun(board: Board, run: RunShot): { ops: Op[]; kept: number }
     if (!before) {
       // Added by the run: it goes if it is as the run left it and empty (its capsules undone above).
       if (!after || !now) continue;
-      if (now.title === after.title && now.blurb === after.blurb) { if (!tryOp({ op: 'deleteTopic', id })) keep(); } else keep();
+      if (TOPIC_KEYS.every((k) => same(now[k], after[k]))) { if (!tryOp({ op: 'deleteTopic', id })) keep(); } else keep();
       continue;
     }
     if (!after) continue;
     if (!now) { keep(); continue; }
-    const patch: { title?: string; blurb?: string } = {};
-    for (const k of ['title', 'blurb'] as const) {
-      if (before[k] === after[k]) continue;
-      if (now[k] === after[k]) patch[k] = before[k]; else keep();
+    const patch: Record<string, unknown> = {};
+    for (const k of TOPIC_KEYS) {
+      if (same(before[k], after[k])) continue;
+      if (same(now[k], after[k])) patch[k] = before[k] ?? (k === 'heading' ? '' : false); else keep();
     }
     if (Object.keys(patch).length && !tryOp({ op: 'updateTopic', id, patch })) keep();
     if (before.index !== after.index) {
@@ -165,9 +173,9 @@ export function undoRun(board: Board, run: RunShot): { ops: Op[]; kept: number }
     const { before, after } = run.writing;
     const now = writingOf(work);
     const patch: Partial<Record<keyof Writing, unknown>> = {};
-    for (const k of ['preset', 'citations', 'style', 'length', 'language'] as const) {
+    for (const k of ['preset', 'citations', 'style', 'length', 'language', 'subtitle', 'authors', 'abstract'] as const) {
       if (same(before[k], after[k])) continue;
-      if (same(now[k], after[k])) patch[k] = before[k]; else keep();
+      if (same(now[k], after[k])) patch[k] = before[k] ?? ''; else keep();
     }
     if (JSON.stringify(before.layout ?? null) !== JSON.stringify(after.layout ?? null)) {
       const back = JSON.stringify(now.layout ?? null) === JSON.stringify(after.layout ?? null) ? layoutUndo(before.layout, after.layout) : null;

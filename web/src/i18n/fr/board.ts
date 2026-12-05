@@ -227,4 +227,15 @@ export const board: Readonly<Record<string, string>> = {
   'Change the request': 'Modifier la demande',
   'Ask an AI…': 'Demander à une IA…',
   'via {app}': 'via {app}',
+  // Lot 36.
+  'Title in the piece': 'Titre dans le texte',
+  'Title in the piece, if not its name (optional)': 'Titre dans le texte, s’il diffère du nom (facultatif)',
+  'Move to the start': 'Placer au début',
+  'Move to the end': 'Placer à la fin',
+  'Connector: {text}': 'Transition\u00a0: {text}',
+  'Caption: {text}': 'Légende\u00a0: {text}',
+  'Under the picture or the chart in the piece, in place of the title.': 'Sous l’image ou le graphique dans le texte, à la place du titre.',
+  'Connector': 'Transition',
+  'How it follows from the capsule before it in the piece: a note for you, shown in Write mode, never printed.': 'Comment elle s’enchaîne avec la capsule précédente dans le texte\u00a0: une note pour vous, montrée en mode Rédaction, jamais imprimée.',
+  'e.g. “But the numbers tell another story”': 'par ex. «\u00a0Mais les chiffres racontent autre chose\u00a0»',
 };

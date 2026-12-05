@@ -4,33 +4,46 @@
 // Drafts and checks from your AI arrive as suggestions on the blocks, to accept or reject.
 // Its owner publishes it from here (lot 9).
 
-import { useContext, useMemo, useRef, useState, type DragEvent } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router';
-import { BookOpen, CircleStop, Download, Eye, FileText, Globe, LayoutGrid, MoreHorizontal, Printer, Settings2, Sparkles, Type } from 'lucide-react';
+import { BookOpen, CircleStop, Download, Eye, EyeOff, FileText, Globe, LayoutGrid, Link2, MoreHorizontal, Printer, Settings2, Sparkles, Type } from 'lucide-react';
 import { layoutOf } from '@paperclip/core/layout';
 import type { Board } from '@paperclip/core/model';
 import type { Op } from '@paperclip/core/ops';
 import { BUILT_IN_PROMPTS, fillPrompt, promptVariables, type PromptScope, type PromptTarget } from '@paperclip/core/prompts';
-import { assemblePiece, figureNumbers, numberedCaption, pieceTerms, presetOf, CITATION_STYLES, type CiteSource, type ExportFormat, type Piece } from '@paperclip/core/writing';
-import { Button, Menu, MenuItem, Spinner, StatusSwatch, useToast } from '../components/ui.tsx';
+import { assemblePiece, figureNumbers, numberedCaption, pieceTerms, presetOf, CITATION_STYLES, type CiteSource, type ExportFormat, type Piece, type PieceCheck } from '@paperclip/core/writing';
+import { Button, Menu, MenuItem, MenuSeparator, Spinner, StatusSwatch, useToast } from '../components/ui.tsx';
 import { lang, t, tn } from '../lib/i18n.ts';
 import { ChartSourcesContext } from '../charts/ChartThumb.tsx';
 import { ApiError, errorText } from '../server/client.ts';
 import type { AnySource } from '../server/library.ts';
 import { usePublication } from '../server/publishing.ts';
 import { runWrite, usePrompts } from '../server/writing.ts';
-import { Block, type PromptChoice, type Suggestion } from './Block.tsx';
+import { Block, type PromptChoice, type Suggestion, type XrefTarget } from './Block.tsx';
 import { DocLayoutContext, docProps } from './doc-style.tsx';
 import { LayoutPanel } from './LayoutPanel.tsx';
-import { downloadPiece, exportedPiece, loadFigures, type ExportContext, type Figure } from './export.ts';
-import { MarkdownLine } from './Markdown.tsx';
+import { downloadPiece, exportedPiece, loadFigures, type ExportContext, type Figure, type FigureCache } from './export.ts';
+import { MarkdownBlocks, MarkdownLine } from './Markdown.tsx';
 import { CAPSULE_DRAG, isCapsuleDrag } from './moves.ts';
 import { PreviewPiece } from './PreviewPiece.tsx';
 import { PromptsDialog } from './PromptsDialog.tsx';
 import { publishedCharts } from './publish.ts';
 import { PublishDialog } from './PublishDialog.tsx';
 import { WritingSettingsPanel } from './WritingSettingsPanel.tsx';
+
+/** What the piece's checks found (lot 36), in the interface's language. */
+function checkText(c: PieceCheck): string {
+  const v = { ref: c.ref ?? '', title: c.title ?? '' };
+  switch (c.code) {
+    case 'fig-nothing': return t('{ref} points to no capsule: it reads “Figure ??”.', v);
+    case 'fig-no-figure': return t('{ref} points to “{title}”, which has no picture or chart in the piece.', v);
+    case 'sec-nothing': return t('{ref} points to no section: it reads “Section ??”.', v);
+    case 'sec-hidden': return t('{ref} points to “{title}”, whose heading is hidden.', v);
+    case 'numbering': return t('The text refers to figures by number, but their captions are not numbered: turn on numbering in the layout’s figures.');
+    case 'flow': return t('No link to the block before: write a connector on the capsule, or open the text with a linking word.');
+  }
+}
 
 export type Choice = PromptChoice & { scope: PromptScope[]; body: string };
 
@@ -87,6 +100,28 @@ export function WriteView({ board, title, projectId, share, canEdit, canAsk, mem
   const piece = useMemo(() => assemblePiece(board, cites, { all: true }), [board, cites]);
   // Lot 34: the figures' numbers, as every output numbers them.
   const figureNos = useMemo(() => figureNumbers(piece), [piece]);
+  // Lot 36: what a cross-reference can point to, and what the piece's checks found, by block.
+  const terms = pieceTerms(piece.writing.language);
+  const targets = useMemo<XrefTarget[]>(() => {
+    const figureWord = layoutOf(piece.writing).figures.label || terms.figure;
+    let shown = 0;
+    return [
+      ...piece.sections.flatMap((s) => s.blocks.filter((b) => b.figure).map((b) => ({ code: `{fig:${b.capsule.id}}`, label: `${figureWord} ${figureNos.get(b.capsule.id)}: ${b.capsule.caption || b.capsule.chart?.title || b.capsule.title}` }))),
+      ...piece.sections.flatMap((s) => (s.hidden ? [] : [{ code: `{sec:${s.topic.id}}`, label: `${terms.section} ${++shown}: ${s.title}` }])),
+    ];
+  }, [piece, figureNos, terms]);
+  const checksOf = useMemo(() => {
+    const m = new Map<string, string[]>();
+    for (const c of piece.checks) if (c.capsuleId) m.set(c.capsuleId, [...(m.get(c.capsuleId) ?? []), checkText(c)]);
+    return m;
+  }, [piece]);
+  const pieceChecks = piece.checks.filter((c) => !c.capsuleId);
+  const setTopic = (id: string, patch: { hideHeading?: boolean; newPage?: boolean }) => { const err = dispatch({ op: 'updateTopic', id, patch }); if (err) toast(err); };
+  const moveSection = (id: string, before: string | null) => { const err = dispatch({ op: 'moveTopic', id, before }); if (err) toast(err); };
+  const copySection = async (id: string) => {
+    const code = `{sec:${id}}`;
+    try { await navigator.clipboard.writeText(code); toast(t('Copied {code}: paste it in a text, it reads as the section’s number.', { code })); } catch { toast(code); }
+  };
   const preset = presetOf(piece.writing.preset);
   // The document's styles (lot 26): the page shows them as they are set.
   const layout = useMemo(() => layoutOf(piece.writing), [piece.writing]);
@@ -167,11 +202,27 @@ export function WriteView({ board, title, projectId, share, canEdit, canAsk, mem
   const exportContext = (): ExportContext => ({ board, title, cites, sources, projectId, share, via: (id) => viaOf(id) });
 
   /** The pages as the PDF prints them (lot 28), printed at once for the PDF. */
+  const figureCache = useRef<FigureCache>(new Map());
   async function openPreview(print: boolean) {
     const ctx = exportContext();
     const p = exportedPiece(ctx);
-    setPreview({ piece: p, figures: await loadFigures(p, ctx), print });
+    setPreview({ piece: p, figures: await loadFigures(p, ctx, figureCache.current), print });
   }
+  // Lot 36: an open preview follows the board (an AI app's or someone else's change), a
+  // moment after the changes stop, drawing again only the figures that changed.
+  const previewOpen = preview != null;
+  useEffect(() => {
+    if (!previewOpen) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      const ctx = exportContext();
+      const p = exportedPiece(ctx);
+      loadFigures(p, ctx, figureCache.current)
+        .then((figures) => { if (!cancelled) setPreview((now) => (now ? { piece: p, figures, print: false } : now)); })
+        .catch(() => undefined);
+    }, 1200);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [board, sources]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function exportAs(format: ExportFormat) {
     setExporting(true);
@@ -308,7 +359,7 @@ export function WriteView({ board, title, projectId, share, canEdit, canAsk, mem
           <section key={s.topic.id} className="outline__section" onDragOver={(e) => dragOver(e, s.topic.id, null)} onDrop={dropped}>
             <h3 className="outline__topic">
               <button type="button" onClick={() => document.getElementById(`sec-${s.topic.id}`)?.scrollIntoView({ behavior: 'smooth' })}>
-                <span className="outline__title">{s.number ? `${s.number}. ` : ''}{s.topic.title}</span>
+                <span className="outline__title">{s.number ? `${s.number}. ` : ''}{s.title}</span>
                 <span className="outline__words num"><span aria-hidden="true">{s.words}</span><span className="visually-hidden">{tn(s.words, '{n} word', '{n} words')}</span></span>
               </button>
             </h3>
@@ -341,17 +392,45 @@ export function WriteView({ board, title, projectId, share, canEdit, canAsk, mem
         <DocLayoutContext.Provider value={layout}>
         <article className="piece piece--styled" lang={piece.writing.language}>
           <h1 className="piece__title" {...docProps(layout, 'title')}>{title}</h1>
+          {/* Lot 36: the front matter, as the piece prints it. */}
+          {piece.front.subtitle && <p className="piece__subtitle" {...docProps(layout, 'h2')}>{piece.front.subtitle}</p>}
+          {piece.front.authors && <p className="piece__authors">{piece.front.authors}</p>}
           <p className="piece__meta">{settingsLine}</p>
+          {pieceChecks.map((c, i) => <p key={i} className="block__check" role="note">{checkText(c)}</p>)}
+          {piece.front.abstract.length > 0 && (
+            <section className="piece__abstract" aria-label={terms.abstract}>
+              <h2 {...docProps(layout, 'h1')}>{terms.abstract}</h2>
+              <MarkdownBlocks blocks={piece.front.abstract} />
+            </section>
+          )}
           {/* The outline is hidden on narrow screens: the reminder shows here instead. */}
           <div className="write__narrow">{unsorted}</div>
           {!piece.sections.length && (
             <p className="block__empty">{t('This board has no sections yet. Add topics on the board: each one is a section of the piece.')}</p>
           )}
-          {piece.sections.map((s) => (
-            <section key={s.topic.id} id={`sec-${s.topic.id}`} className="piece__section"
+          {piece.sections.map((s, si) => (
+            <section key={s.topic.id} id={`sec-${s.topic.id}`} className={`piece__section${s.newPage ? ' block--break' : ''}${s.hidden ? ' piece__section--hidden' : ''}`}
+              data-break={s.newPage ? t('A new page starts here') : undefined}
               onDragOver={(e) => dragOver(e, s.topic.id, null)} onDrop={dropped}>
               <div className="piece__head">
-                <h2 {...docProps(layout, 'h1', { margin: 0 })}>{s.number ? `${s.number}. ` : ''}{s.topic.title}</h2>
+                <h2 {...docProps(layout, 'h1', { margin: 0 })}>{s.number ? `${s.number}. ` : ''}{s.title}</h2>
+                {s.hidden && <span className="chip" title={t('This heading is not printed: the section runs on from the one before.')}><EyeOff size={13} aria-hidden="true" /> {t('Heading hidden')}</span>}
+                {canEdit && (
+                  <Menu label={t('How “{title}” shows in the piece', { title: s.title })} icon={<MoreHorizontal size={15} />}>
+                    {(close) => (
+                      <>
+                        <MenuItem pick="toggle" checked={s.hidden} onClick={() => { close(); setTopic(s.topic.id, { hideHeading: !s.hidden }); }}>{t('Hide the heading')}</MenuItem>
+                        <MenuItem pick="toggle" checked={s.newPage} onClick={() => { close(); setTopic(s.topic.id, { newPage: !s.newPage }); }}>{t('Start the section on a new page')}</MenuItem>
+                        {!s.hidden && <MenuItem onClick={() => { close(); void copySection(s.topic.id); }}><Link2 size={15} /> {t('Copy a reference to this section')}</MenuItem>}
+                        <MenuSeparator />
+                        <MenuItem disabled={si === 0} onClick={() => { close(); moveSection(s.topic.id, piece.sections[0]?.topic.id ?? null); }}>{t('Move to the start')}</MenuItem>
+                        <MenuItem disabled={si === 0} onClick={() => { close(); moveSection(s.topic.id, piece.sections[si - 1].topic.id); }}>{t('Move earlier')}</MenuItem>
+                        <MenuItem disabled={si === piece.sections.length - 1} onClick={() => { close(); moveSection(s.topic.id, piece.sections[si + 2]?.topic.id ?? null); }}>{t('Move later')}</MenuItem>
+                        <MenuItem disabled={si === piece.sections.length - 1} onClick={() => { close(); moveSection(s.topic.id, null); }}>{t('Move to the end')}</MenuItem>
+                      </>
+                    )}
+                  </Menu>
+                )}
                 <span className="muted num">{s.words ? tn(s.words, '{n} word', '{n} words') : ''}{preset.export.script && s.words ? ` · ${s.minutes} min` : ''}</span>
                 {offered('topic').length > 0 && s.blocks.length > 0 && (
                   <Menu label={t('Ask your AI about “{title}”', { title: s.topic.title })} icon={<Sparkles size={15} />} disabled={Boolean(running)}>
@@ -368,6 +447,7 @@ export function WriteView({ board, title, projectId, share, canEdit, canAsk, mem
               {s.blocks.map((b, i) => (
                 <Block key={b.capsule.id} block={b} board={board} notes={piece.notes} projectId={projectId} share={share} canEdit={canEdit}
                   figureCaption={numberedCaption(piece, b, figureNos.get(b.capsule.id), b.figure?.kind === 'image' ? b.figure.caption : '')}
+                  checks={checksOf.get(b.capsule.id) ?? []} targets={targets.filter((x) => x.code !== `{fig:${b.capsule.id}}`)}
                   dispatch={dispatch} source={b.capsule.sourceId ? sources.get(b.capsule.sourceId) : undefined}
                   via={b.capsule.sourceId ? viaOf(b.capsule.sourceId) : null}
                   suggestion={suggested.get(b.capsule.id)} onSuggestion={(x) => setSuggestion(b.capsule.id, x)}
