@@ -346,7 +346,7 @@ describe('tags and a date on a capsule (lot 6)', () => {
     expect(b.capsules[0]).not.toHaveProperty('caption');
     expect(b.capsules[0]).not.toHaveProperty('connector');
     expect(b.capsules[0]).not.toHaveProperty('display');
-    expect(() => run(b, { op: 'updateCapsule', id: 'c-a', patch: { display: { float: true } as never } })).toThrow(/keep and wrap/);
+    expect(() => run(b, { op: 'updateCapsule', id: 'c-a', patch: { display: { float: true } as never } })).toThrow(/keep, wrap and space/);
   });
 
   it('keeps the front matter in the writing settings, an emptied one leaving no trace (lot 36)', () => {

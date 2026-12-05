@@ -124,7 +124,11 @@ export type Layout = { styles: Record<TextKind, TextStyle>; page: PageLayout; fi
  * (lot 36) keeps the figure on the same page as its block's text, and `wrap` (lot 36) lets
  * the text run beside a figure set to the left or the right; both absent before lot 36.
  */
-export type CapsuleDisplay = { width?: number; align?: FigureAlign; breakBefore?: boolean; keep?: boolean; wrap?: boolean };
+export type CapsuleDisplay = {
+  width?: number; align?: FigureAlign; breakBefore?: boolean; keep?: boolean; wrap?: boolean;
+  /** Room added around the figure, in points (lot 37): above and below it, and beside it when the text wraps. */
+  space?: number;
+};
 
 /** The ink of text with no colour of its own, on paper: in print, PDF and Word. */
 export const PAPER_INK = '#1a1a1a';
@@ -139,7 +143,7 @@ export type LayoutPatch = DeepPartial<Layout>;
 export const LAYOUT_LIMITS = {
   size: [6, 96], lineHeight: [0.8, 3], space: [0, 96], indent: [0, 144], margin: [5, 80],
   from: [1, 999], start: [0, 9999], line: 200, contentsTitle: 100,
-  firstLine: [0, 72], figureWidth: [20, 100], figureLabel: 30,
+  firstLine: [0, 72], figureWidth: [20, 100], figureLabel: 30, figureSpace: [0, 72],
 } as const;
 
 // ---- The presets' sheets ---------------------------------------------------------------------
@@ -396,7 +400,7 @@ function cleanFigures(raw: unknown): DeepPartial<FigureLayout> | null {
 /** Checks a capsule's own display (lot 34); null takes it away. */
 export function cleanDisplay(raw: unknown): CapsuleDisplay | null {
   if (raw === null) return null;
-  if (!isObj(raw)) return fail('A display is an object with width, align, breakBefore, keep and wrap.');
+  if (!isObj(raw)) return fail('A display is an object with width, align, breakBefore, keep, wrap and space.');
   const out: CapsuleDisplay = {};
   for (const [k, v] of Object.entries(raw)) {
     if (v === null || v === undefined) continue;
@@ -406,7 +410,8 @@ export function cleanDisplay(raw: unknown): CapsuleDisplay | null {
       case 'breakBefore': if (bool(v, 'A page break before it')) out.breakBefore = true; break;
       case 'keep': if (bool(v, 'Keeping the figure with its text')) out.keep = true; break;
       case 'wrap': if (bool(v, 'Text around the figure')) out.wrap = true; break;
-      default: fail(`A display has no "${k}". It has width, align, breakBefore, keep and wrap.`);
+      case 'space': { const n = num(v, LAYOUT_LIMITS.figureSpace, 1, 'The room around the figure (points)'); if (n) out.space = n; break; }
+      default: fail(`A display has no "${k}". It has width, align, breakBefore, keep, wrap and space.`);
     }
   }
   return Object.keys(out).length ? out : null;
@@ -419,27 +424,31 @@ export const WRAP_MAX_WIDTH = 70;
  * A figure's display: its capsule's own over the layout's (lot 34). `wrap` (lot 36) holds
  * only for a figure on a side and narrower than the text; it is then at most 70% wide.
  */
-export function figureDisplay(layout: Layout, own: CapsuleDisplay | undefined): { width: number; align: FigureAlign; border: boolean; caption: CaptionPlace; wrap: boolean; keep: boolean } {
+export function figureDisplay(layout: Layout, own: CapsuleDisplay | undefined): { width: number; align: FigureAlign; border: boolean; caption: CaptionPlace; wrap: boolean; keep: boolean; space: number } {
   const align = own?.align ?? layout.figures.align;
   const width = own?.width ?? layout.figures.width;
   const wrap = Boolean(own?.wrap) && align !== 'center';
-  return { width: wrap ? Math.min(width, WRAP_MAX_WIDTH) : width, align, border: layout.figures.border, caption: layout.figures.caption, wrap, keep: Boolean(own?.keep) };
+  return { width: wrap ? Math.min(width, WRAP_MAX_WIDTH) : width, align, border: layout.figures.border, caption: layout.figures.caption, wrap, keep: Boolean(own?.keep), space: own?.space ?? 0 };
 }
 
 /** Where a figure sits, as CSS for its frame: its width, and its side (or the middle); floated when the text wraps around it (lot 36). */
-export function figureCss(d: { width: number; align: FigureAlign; wrap?: boolean }): Record<string, string> {
+export function figureCss(d: { width: number; align: FigureAlign; wrap?: boolean; space?: number }): Record<string, string> {
+  // Lot 37: a figure's own room, added to the gaps it has anyway.
+  const plus = (base: string) => (d.space ? `calc(${base} + ${d.space}pt)` : base);
   if (d.wrap) {
     const left = d.align === 'left';
     return {
       width: `${d.width}%`, float: left ? 'left' : 'right',
       // The gap to the text beside it, and under it before the text runs full width again.
-      'margin-left': left ? '0' : '2em', 'margin-right': left ? '2em' : '0', 'margin-top': '0.4em', 'margin-bottom': '1.2em',
+      'margin-left': left ? '0' : plus('2em'), 'margin-right': left ? plus('2em') : '0', 'margin-top': plus('0.4em'), 'margin-bottom': plus('1.2em'),
     };
   }
   return {
     width: `${d.width}%`,
     'margin-left': d.align === 'left' ? '0' : 'auto',
     'margin-right': d.align === 'right' ? '0' : 'auto',
+    // Padding, so it adds to the margins the page's style sheet gives a figure.
+    ...(d.space ? { 'padding-top': `${d.space}pt`, 'padding-bottom': `${d.space}pt` } : {}),
   };
 }
 
@@ -537,6 +546,6 @@ export const LAYOUT_GUIDE = `A project's layout has two parts.
 "page": size (a4 or letter), margins ({top, right, bottom, left} in millimetres, ${LAYOUT_LIMITS.margin.join(' to ')}), titlePage (the title alone on the first page), numbers ({show, from: the first page that shows a number, counting the title page and the contents; start: the number it shows; place: bottom-center, bottom-right, bottom-left, top-center, top-right or top-left; style: arabic or roman}), header and footer (one line on every page but the title page; "{title}" is the piece's title), contents ({show, depth: 1 to 3 heading levels, title: "" for the word in the piece's language}), sectionBreak (each section starts a new page).
 "figures": how pictures and charts sit: width (percent of the text width, ${LAYOUT_LIMITS.figureWidth.join(' to ')}), align (left, center, right), caption (below or above), numbered ("Figure 1." before each caption), label (the word before the number, "" for "Figure" in the piece's language), border (a thin line around pictures).
 A text style's firstLine (points, ${LAYOUT_LIMITS.firstLine.join(' to ')}) sets the first line of each paragraph further in.
-One figure's own width and alignment, a page break before any block, and keeping a figure on the same page as its text are set on its capsule with change_board: {"op": "updateCapsule", "id": "<capsule id>", "patch": {"display": {"width": 40, "align": "right", "wrap": true, "breakBefore": true, "keep": true}}}; "wrap" lets the text run beside a figure on the left or the right (at most 70% wide); "display": null takes them away. A figure's caption is the capsule's "caption" field.
+One figure's own width and alignment, a page break before any block, and keeping a figure on the same page as its text are set on its capsule with change_board: {"op": "updateCapsule", "id": "<capsule id>", "patch": {"display": {"width": 40, "align": "right", "wrap": true, "breakBefore": true, "keep": true}}}; "wrap" lets the text run beside a figure on the left or the right (at most 70% wide), and the text of the blocks after it too; "space" adds room around one figure, in points (0 to 72): above and below it, and beside it when the text wraps; "display": null takes them away. A figure's caption is the capsule's "caption" field.
 A section starts a new page with {"op": "updateTopic", "id": "<topic id>", "patch": {"newPage": true}}. The subtitle, authors and abstract shown under the title are writing settings: {"op": "updateWriting", "patch": {"subtitle": "...", "authors": [{"name": "Ada Lovelace", "affiliation": "University of London"}, {"name": "Charles Babbage"}], "abstract": "..."}}; the authors in order, an affiliation shared by several written once, numbered when there are more than one. Their look is the subtitle, authors, affiliation and abstract text types.
 A change gives only what changes, as nested objects; null puts a setting back to the preset's.`;

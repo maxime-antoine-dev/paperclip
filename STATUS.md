@@ -60,10 +60,17 @@ that comes before it in the board.
   Word (already so) and published pages, the text after a wrapped figure runs beside it until
   the next figure or the section's end. Write mode keeps it inside the figure's block.
 
+- **Room around one figure** (`display.space`, asked after the lot shipped): points added
+  above and below a figure, and beside it when the text wraps; set by AI apps with
+  `change_board` (Write mode's menu does not offer it yet, see below). Word puts an empty line
+  of that height above and below, or widens the floating table's distance from the text.
+
 ## Follow-ups (out of lot 37)
 
 - **Other front matter** (keywords, a date, a corresponding author's address, ORCID): asked
   as "etc." and left out until a piece needs one; keywords can stay the abstract's last line.
+- **The room around a figure in Write mode's layout menu**: set through AI apps for now; a
+  number field in a menu wants a small control of its own.
 - **Write mode running later blocks beside a figure**: each block there has its editor and
   its tools, which a float across blocks would cover; the preview shows the real page.
 
