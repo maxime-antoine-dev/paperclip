@@ -331,14 +331,15 @@ async function toDocx(piece: Piece, title: string, figures: ReadonlyMap<string, 
         if (shown.wrap) {
           const cells = (shown.caption === 'above' && f.caption ? [caption(f.caption)] : []).concat([picture], shown.caption !== 'above' && f.caption ? [caption(f.caption)] : []);
           const none = { style: d.BorderStyle.NONE, size: 0, color: 'auto' };
-          const gap = 200;
+          // About 20 points beside the text, as the preview's 2em.
+          const gap = 400;
           return [new d.Table({
             width: { size: shown.width, type: d.WidthType.PERCENTAGE },
             borders: { top: none, bottom: none, left: none, right: none, insideHorizontal: none, insideVertical: none },
             float: {
               horizontalAnchor: d.TableAnchorType.MARGIN, relativeHorizontalPosition: shown.align === 'left' ? d.RelativeHorizontalPosition.LEFT : d.RelativeHorizontalPosition.RIGHT,
               verticalAnchor: d.TableAnchorType.TEXT, absoluteVerticalPosition: 0,
-              leftFromText: shown.align === 'left' ? 0 : gap, rightFromText: shown.align === 'left' ? gap : 0, bottomFromText: gap / 2,
+              leftFromText: shown.align === 'left' ? 0 : gap, rightFromText: shown.align === 'left' ? gap : 0, bottomFromText: Math.round(gap * 0.6),
               overlap: d.OverlapType.NEVER,
             },
             rows: [new d.TableRow({ children: [new d.TableCell({ borders: { top: none, bottom: none, left: none, right: none }, children: cells })] })],

@@ -432,7 +432,8 @@ export function figureCss(d: { width: number; align: FigureAlign; wrap?: boolean
     const left = d.align === 'left';
     return {
       width: `${d.width}%`, float: left ? 'left' : 'right',
-      'margin-left': left ? '0' : '1.2em', 'margin-right': left ? '1.2em' : '0', 'margin-top': '0.3em', 'margin-bottom': '0.6em',
+      // The gap to the text beside it, and under it before the text runs full width again.
+      'margin-left': left ? '0' : '2em', 'margin-right': left ? '2em' : '0', 'margin-top': '0.4em', 'margin-bottom': '1.2em',
     };
   }
   return {
