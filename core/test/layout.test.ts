@@ -92,7 +92,7 @@ describe('figure and paragraph display (lot 34)', () => {
     expect(base.figures).toEqual({ width: 100, align: 'center', caption: 'below', numbered: false, label: '', border: false });
     expect(base.page.sectionBreak).toBe(false);
     const layout = layoutOf({ preset: 'article', layout: { figures: { width: 70, align: 'left', border: true } } });
-    expect(figureDisplay(layout, undefined)).toEqual({ width: 70, align: 'left', border: true, caption: 'below', wrap: false, keep: false });
+    expect(figureDisplay(layout, undefined)).toEqual({ width: 70, align: 'left', border: true, caption: 'below', wrap: false, keep: false, space: 0 });
     expect(figureDisplay(layout, { width: 40, align: 'right' })).toMatchObject({ width: 40, align: 'right' });
     expect(figureCss({ width: 40, align: 'right' })).toEqual({ width: '40%', 'margin-left': 'auto', 'margin-right': '0' });
     expect(figureCss({ width: 70, align: 'center' })).toEqual({ width: '70%', 'margin-left': 'auto', 'margin-right': 'auto' });

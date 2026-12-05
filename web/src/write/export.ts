@@ -314,9 +314,12 @@ async function toDocx(piece: Piece, title: string, figures: ReadonlyMap<string, 
     const shown = figureDisplay(layout, own);
     // Lot 36: kept with its text, the figure and its caption keep with the paragraph after them.
     const keepNext = shown.keep;
+    // Lot 37: the figure's own room, as an empty line of that height above and below it.
+    const room = (keepNext: boolean) => new d.Paragraph({ keepNext, spacing: { before: 0, after: 0, line: Math.round(shown.space * TWIPS_PER_PT), lineRule: d.LineRuleType.EXACT }, children: [] });
     const placed = (parts: Part[], text: string) => {
       const c = text ? [caption(text, keepNext || shown.caption === 'above')] : [];
-      return shown.caption === 'above' ? [...c, ...parts] : [...parts, ...c];
+      const all = shown.caption === 'above' ? [...c, ...parts] : [...parts, ...c];
+      return shown.space ? [room(true), ...all, room(keepNext)] : all;
     };
     switch (f.kind) {
       case 'picture': {
@@ -331,8 +334,8 @@ async function toDocx(piece: Piece, title: string, figures: ReadonlyMap<string, 
         if (shown.wrap) {
           const cells = (shown.caption === 'above' && f.caption ? [caption(f.caption)] : []).concat([picture], shown.caption !== 'above' && f.caption ? [caption(f.caption)] : []);
           const none = { style: d.BorderStyle.NONE, size: 0, color: 'auto' };
-          // About 20 points beside the text, as the preview's 2em.
-          const gap = 400;
+          // About 20 points beside the text, as the preview's 2em, and the figure's own room (lot 37).
+          const gap = 400 + Math.round(shown.space * TWIPS_PER_PT);
           return [new d.Table({
             width: { size: shown.width, type: d.WidthType.PERCENTAGE },
             borders: { top: none, bottom: none, left: none, right: none, insideHorizontal: none, insideVertical: none },

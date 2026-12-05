@@ -2,7 +2,7 @@
 // the front matter's own text types.
 
 import { describe, expect, it } from 'vitest';
-import { layoutOf, TEXT_KINDS } from '../src/layout.ts';
+import { cleanDisplay, figureCss, figureDisplay, layoutOf, TEXT_KINDS } from '../src/layout.ts';
 import { emptyBoard, type Actor, type Board } from '../src/model.ts';
 import { applyOp, type Op } from '../src/ops.ts';
 import { pieceMarkdown } from '../src/piece-markdown.ts';
@@ -81,5 +81,18 @@ describe('the front matter’s text types (lot 37)', () => {
     expect(layoutOf({ preset: 'thesis', layout: { styles: { body: { size: 12 } } } }).styles.subtitle.italic).toBe(true);
     const b = run(board(), { op: 'updateWriting', patch: { layout: { styles: { authors: { bold: true, caps: 'small' } } } } });
     expect(layoutOf(writingOf(b)).styles.authors).toMatchObject({ bold: true, caps: 'small' });
+  });
+});
+
+describe('room around one figure (lot 37)', () => {
+  it('is kept in points, added above and below a figure, and beside one the text wraps', () => {
+    expect(cleanDisplay({ space: 18.04 })).toEqual({ space: 18 });
+    expect(cleanDisplay({ space: 0 })).toBeNull();
+    expect(() => cleanDisplay({ space: 100 })).toThrow();
+    const layout = layoutOf({ preset: 'blank' });
+    expect(figureDisplay(layout, undefined).space).toBe(0);
+    expect(figureCss(figureDisplay(layout, { space: 18 }))).toMatchObject({ 'padding-top': '18pt', 'padding-bottom': '18pt' });
+    expect(figureCss(figureDisplay(layout, undefined))).not.toHaveProperty('padding-top');
+    expect(figureCss(figureDisplay(layout, { align: 'right', wrap: true, width: 40, space: 12 }))).toMatchObject({ 'margin-left': 'calc(2em + 12pt)', 'margin-bottom': 'calc(1.2em + 12pt)' });
   });
 });
